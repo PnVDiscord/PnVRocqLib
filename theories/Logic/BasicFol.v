@@ -1,3 +1,15 @@
+(** The treatment of substitution and alpha-equivalence in the section
+    FOL_SYNTAX follows formalmetatheory-stoughton
+    (https://github.com/ernius/formalmetatheory-stoughton), the Agda
+    formalisation of the metatheory of the lambda calculus based on Stoughton's
+    multiple substitution by Álvaro Tasistro, Nora Szasz, and Ernesto Copello,
+    adapted here to first-order logic. The development is documented in
+    "Formal metatheory of the Lambda calculus using Stoughton's substitution",
+    Theoretical Computer Science 685 (2017) 65-82, and "Formalisation in
+    Constructive Type Theory of Stoughton's Substitution for the Lambda
+    Calculus", Electronic Notes in Theoretical Computer Science 312 (2015)
+    215-230. *)
+
 Require Import PnV.Prelude.Prelude.
 Require Import PnV.Prelude.PnVTacs.
 Require Import PnV.Prelude.ConstructiveFacts.

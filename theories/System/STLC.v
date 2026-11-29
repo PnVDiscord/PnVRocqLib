@@ -1,3 +1,8 @@
+(** The normalisation by evaluation in the section WEAK_NORMALISATION follows
+    the construction with Kripke logical relations in
+    stlc/src/Full/Semantics.agda of Logos (https://github.com/damhiya/Logos)
+    by Soonwon Moon. *)
+
 Require Import PnV.Prelude.Prelude.
 Require Import PnV.Prelude.PnVTacs.
 Require Import PnV.Prelude.ConstructiveFacts.
