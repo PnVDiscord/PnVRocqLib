@@ -454,4 +454,14 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 ## 6. License
 
-PnVRocqLib is distributed under the BSD 2-Clause License; see [`LICENSE`](LICENSE). [`SfLib.v`](theories/Prelude/SfLib.v) is derived from [sflib](https://github.com/snu-sf/sflib) and carries sflib's own BSD 2-Clause notice in its header.
+PnVRocqLib is distributed under the BSD 2-Clause License; see [`LICENSE`](LICENSE). The following files contain code adapted from other projects, and their headers carry the notices of those projects:
+
+- [`SfLib.v`](theories/Prelude/SfLib.v) : [sflib](https://github.com/snu-sf/sflib) (BSD 2-Clause).
+
+- [`ConstructiveFacts.v`](theories/Prelude/ConstructiveFacts.v) : [std++](https://gitlab.mpi-sws.org/iris/stdpp) (BSD 3-Clause) and [mathlib4](https://github.com/leanprover-community/mathlib4) (Apache 2.0; see [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)).
+
+- [`PrimRec.v`](theories/Logic/PrimRec.v) and [`HilbertFol.v`](theories/Logic/HilbertFol.v) : [goedel](https://github.com/rocq-community/goedel) (MIT).
+
+- [`ITree.v`](theories/Data/ITree.v) and [`BasicITreeTh.v`](theories/System/BasicITreeTh.v) : [Interaction Trees](https://github.com/DeepSpec/InteractionTrees) (MIT).
+
+- [`Aczel.v`](theories/Data/Aczel.v), [`SetTheory.v`](theories/Math/SetTheory.v), [`ClassicalSetTheory.v`](theories/Math/ClassicalSetTheory.v), and [`ClassicalCardinal.v`](theories/Math/ClassicalCardinal.v) : [Ordinal](https://github.com/snu-sf/Ordinal) (MIT).
