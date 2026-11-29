@@ -17,10 +17,10 @@ Lemma Quot_ind_aux {Y : Type} (f : X -> Y) (p : Y -> Q)
   (f_cong : forall x1, forall x2, x1 == x2 -> f x1 = f x2)
   (f_respect : forall x, p (f x) = mk x)
   : forall q, p (lift f f_cong q) = q.
-Proof .
+Proof.
   assert (claim1 : forall q, p (lift f f_cong q) = lift mk sound q).
   { eapply lift_unique. intro x. rewrite lift_compute. eapply f_respect. }
-  intro q. specialize claim1 with (q := q). rewrite claim1. symmetry.
+  intro q. rewrite claim1 with (q := q). symmetry.
   exact (lift_unique mk sound (fun q => q) (fun x => eq_refl) q).
 Qed.
 
@@ -31,7 +31,7 @@ Theorem Quot_ind (phi : Q -> Type)
 Proof.
   pose (f' := fun x => @existT Q phi (mk x) (f x)).
   assert (f'_cong : forall x1, forall x2, x1 == x2 -> f' x1 = f' x2).
-  { intros x1 x2 EQUIV. subst f'. eapply eq_sigT_sig_eq. exists (sound x1 x2 EQUIV). eapply f_cong. }
+  { intros x1 x2 EQUIV. subst f'. rewrite eq_sigT_sig_eq. exists (sound x1 x2 EQUIV). eapply f_cong. }
   pose (g := fun q => projT2 (lift f' f'_cong q)).
   pose proof (Quot_ind_aux f' (fun x => projT1 x) f'_cong (fun x => @eq_refl _ (mk x))) as claim1.
   intro q. exact (subst Q phi (projT1 (lift f' f'_cong q)) q (claim1 q) (g q)).
@@ -43,13 +43,13 @@ End INDUCTION.
 Parameter t@{u} : forall X : Type@{u}, isSetoid X -> Type@{u}.
 
 #[universes(polymorphic=yes)]
-Axiom Quotient_always_exists : forall X : Type, forall SETOID : isSetoid X, isQuotientOf (Quotient.t@{U_discourse} X SETOID) X (SETOID := SETOID).
+Axiom Quotient_always_exists@{u | u <= U_discourse} : forall X : Type@{u}, forall SETOID : isSetoid X, isQuotientOf (Quotient.t@{U_discourse} X SETOID) X (SETOID := SETOID).
 
 #[global] Existing Instance Quotient_always_exists.
 
 End Quotient.
 
-Abbreviation Quot := Quotient.t@{_}.
+Abbreviation Quot := Quotient.t.
 
 Section UNIVERSE_TEST.
 

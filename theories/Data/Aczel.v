@@ -2,12 +2,6 @@ Require Import PnV.Prelude.Prelude.
 Require Import PnV.Math.OrderTheory.
 Require Import PnV.Prelude.ConstructiveFacts.
 
-Universe Set_u.
-
-Universe Set_V.
-
-Constraint Set_u < Set_V.
-
 Create HintDb aczel_hints.
 
 Inductive Tree : Type@{Set_V} :=
@@ -423,8 +417,8 @@ Proof.
   ii; eapply eqTree_intro; ii; rewrite union_spec in *; [rewrite <- x_EQ, <- y_EQ | rewrite -> x_EQ, -> y_EQ]; eauto with *.
 Qed.
 
-Definition intersection (x : Tree) (y : Tree) : Tree :=
-  filter (fun z => z \in x) y.
+Definition intersection (x : Tree) : Tree -> Tree :=
+  filter (fun z => z \in x).
 
 Theorem intersection_spec x y
   : forall z, z \in intersection x y <-> (z \in x /\ z \in y).
@@ -652,14 +646,14 @@ Qed.
 
 Section STRONG_COLLECTION.
 
-(* << A Sketch of the Proof of Strong Collection >>
-  -- Advice of "Hanul Jeon"
-  > Aczel의 Strong Collection의 증명을 스케치해보면,
-  > 우선 forall x:X, exists y, phi(x,y)가 성립한다고 합시다.
-  > 여기서 AC를 적용해서 forall x:X, phi(x,f(x))인 f를 찾고,
-  > base set을 X의 base와 똑같이 잡을 겁니다.
-  > 그리고 원소는 f(x)에 대응하게끔 잡을 거고요.
-  > 문제는 AC가 Coq에서 작동할 것 같지 않다는 거네요.
+(** << A Sketch of the Proof of Strong Collection >>
+    -- Advice of "Hanul Jeon"
+    > Aczel의 Strong Collection의 증명을 스케치해보면,
+    > 우선 forall x:X, exists y, phi(x, y)가 성립한다고 합시다.
+    > 여기서 AC를 적용해서 forall x:X, phi(x, f(x))인 f를 찾고,
+    > base set을 X의 base와 똑같이 잡을 겁니다.
+    > 그리고 원소는 f(x)에 대응하게끔 잡을 거고요.
+    > 문제는 AC가 Coq에서 작동할 것 같지 않다는 거네요.
 *)
 
 Hypothesis AC : forall A : Type, forall B : Type, forall P : A -> B -> Prop, (forall x, exists y, P x y) -> (exists f, forall x, P x (f x)).
@@ -735,8 +729,8 @@ Instance rLe_PreOrder : PreOrder rLe :=
 Definition rEq_asSetoid : isSetoid Tree :=
   mkSetoidFromPreOrder rLe_PreOrder.
 
-Definition rEq (lhs : Tree) (rhs : Tree) : Prop :=
-  rEq_asSetoid.(eqProp) lhs rhs.
+Definition rEq : Tree -> Tree -> Prop :=
+  rEq_asSetoid.(eqProp).
 
 Infix "=ᵣ" := rEq (at level 70, no associativity) : type_scope.
 
@@ -820,10 +814,10 @@ Proof.
   destruct H_rLt as [[cy H_rLe]].
   rewrite -> H_rLe. clear x H_rLe.
   induction y as [csy tsy IH]. simpl in *.
-  specialize IH with (c := cy).
+  pose proof (IH cy) as IH_cy.
   destruct (tsy cy) as [csz tsz] eqn: cy_EQ_z.
-  econs. intros cz. specialize IH with (cy := cz).
-  rewrite <- cy_EQ_z in IH. eauto with *.
+  econs. intros cz. pose proof (IH_cy cz) as IH_cz.
+  rewrite <- cy_EQ_z in IH_cz. eauto with *.
 Qed.
 
 Lemma member_implies_rLt x y
@@ -1177,7 +1171,7 @@ Proof.
     eapply fromWf_eq_fromWf_intro with (f := @proj1_sig A (fun y => R y x)). intros [a R_a_x] b. simpl. split.
     + intros [[c R_c_x] [H_c H_b]]. simpl in *. red in H_c. simpl in *. subst c. exists a. split; eauto.
     + intros [c [H_c H_b]]. subst c. exists (@exist _ _ b (R_Transitive b a x H_c R_a_x)). split; simpl; eauto.
-  - intros [y z_eq]. simpl in *. rewrite z_eq. eapply fromWf_unfold. destruct y as [y H_y]. exists y. split; eauto.
+  - intros [y z_eq]. simpl in *. rewrite z_eq. rewrite fromWf_unfold. destruct y as [y H_y]. exists y. split; eauto.
     eapply fromWf_eq_fromWf_intro with (f := @proj1_sig A (fun y => R y x)). intros [a R_a_x] b. simpl. split.
     + intros [[c R_c_x] [H_c H_b]]. simpl in *. red in H_c. simpl in *. subst c. exists a. split; eauto.
     + intros [c [H_c H_b]]. subst c. exists (@exist _ _ b (R_Transitive b a x H_c R_a_x)). split; simpl; eauto. 
@@ -1285,8 +1279,6 @@ Proof.
 Qed.
 
 Section ORDINAL_basic1.
-
-#[local] Transparent eqProp.
 
 Variant isOrdinal (alpha : Tree) : Prop :=
   | transitive_set_of_transitive_sets_isOrdinal
@@ -1401,8 +1393,8 @@ Proof.
     split. { now inv ORDINAL. }
     split. { eapply relation_on_image_liftsWellFounded with (R := member) (f := childnodes alpha). exact member_wf. }
     split. { inv ORDINAL. ii. unfold R in *. eapply TRANS' with (beta := childnodes alpha z); eauto with *. }
-    split. { ii. unfold R; do 2 red. destruct alpha as [cs ts]; simpl in *. unred_eqTree. now rewrite x_EQ, y_EQ. }
-    unfold R; intros x y EXT. eapply extensionality. destruct alpha as [cs ts]; simpl in *. inversion ORDINAL.
+    split. { ii. unfold R; do 2 red. destruct alpha as [cs ts]; simpl in *. change (ts x1 == ts x2) in x_EQ. change (ts y1 == ts y2) in y_EQ. now rewrite x_EQ, y_EQ. }
+    unfold R; intros x y EXT. change (childnodes alpha x == childnodes alpha y). eapply extensionality. destruct alpha as [cs ts]; simpl in *. inversion ORDINAL.
     enough (claim1 : ts x == ts y) by now intros z; rewrite claim1.
     eapply extensionality; intros z; split; intros [c z_eq]; rewrite z_eq; clear z z_eq.
     + assert (childnodes (ts x) c \in mkNode cs ts) as [k EQ].
@@ -1451,245 +1443,6 @@ Instance children_isWoset (alpha : Tree) (ORDINAL : isOrdinal alpha) : isWoset (
 End ORDINAL_EQUIV_DEF_1.
 
 End ORDINAL_basic1.
-
-Module Totalify.
-
-Section well_founded_to_Woset.
-
-Context {A : Type@{Set_u}} (R : A -> A -> Prop) (R_wf : well_founded R).
-
-#[local] Abbreviation hash := (@fromWf A R R_wf).
-
-#[local]
-Instance mkSetoid_from_wellfounded : isSetoid A :=
-  { eqProp x y := hash x =ᵣ hash y 
-  ; eqProp_Equivalence := relation_on_image_liftsEquivalence rEq_asSetoid.(eqProp_Equivalence) hash
-  }.
-
-Definition hash_rLt (x : A) (y : A) : Prop :=
-  hash x <ᵣ hash y.
-
-#[local]
-Instance mkWellPoset_from_wellfounded : isWellPoset A :=
-  { wltProp := hash_rLt
-  ; wltProp_well_founded := relation_on_image_liftsWellFounded rLt hash rLt_wf
-  ; wltProp_Transitive x y z := rLt_StrictOrder.(StrictOrder_Transitive) (hash x) (hash y) (hash z)
-  }.
-
-Lemma hash_rLt_eqPropCompatible2
-  : eqPropCompatible2 hash_rLt.
-Proof.
-  ii. change (hash x1 <ᵣ hash y1 <-> hash x2 <ᵣ hash y2).
-  change (hash x1 =ᵣ hash x2) in x_EQ.
-  change (hash y1 =ᵣ hash y2) in y_EQ.
-  now rewrite -> x_EQ, -> y_EQ.
-Qed.
-
-Lemma hash_preserves (x : A) (y : A)
-  (H_R : R x y)
-  : hash_rLt x y.
-Proof.
-  red. eapply member_implies_rLt.
-  unfold fromWf. now eapply fromAcc_member_fromAcc_intro.
-Qed.
-
-Lemma hash_rLt_extensionality (x : A) (y : A)
-  (EXT_EQ : forall z, hash_rLt z x <-> hash_rLt z y)
-  : hash x =ᵣ hash y.
-Proof.
-  eapply rEq_ext. intros z.
-  unfold hash_rLt in EXT_EQ.
-  split; intros H_rLt.
-  - unfold fromWf in H_rLt.
-    destruct (R_wf x) as [H_Acc_inv]; simpl in H_rLt.
-    destruct H_rLt as [[[c R_c_x] H_rLe]]; simpl in *.
-    pose proof (hash_preserves c x R_c_x) as claim1. red in claim1.
-    eapply rLe_rLt_rLt; eauto.
-    rewrite -> EXT_EQ in claim1. erewrite fromAcc_pirrel. exact claim1.
-  - unfold fromWf in H_rLt.
-    destruct (R_wf y) as [H_Acc_inv]; simpl in H_rLt.
-    destruct H_rLt as [[[c R_c_y] H_rLe]]; simpl in *.
-    pose proof (hash_preserves c y R_c_y) as claim1. red in claim1.
-    eapply rLe_rLt_rLt; eauto.
-    rewrite <- EXT_EQ in claim1. erewrite fromAcc_pirrel. exact claim1.
-Qed.
-
-#[local]
-Instance mkWoset_from_wellfounded : isWoset A :=
-  { Woset_isWellPoset := mkWellPoset_from_wellfounded
-  ; Woset_eqPropCompatible2 := hash_rLt_eqPropCompatible2
-  ; Woset_ext_eq := hash_rLt_extensionality
-  }.
-
-Lemma fromWf_rEq (x : A)
-  : @fromWf A R R_wf x =ᵣ @fromWf A wltProp wltProp_well_founded x.
-Proof.
-  enough (WTS : forall t : Tree, forall x : A, @fromWf A R R_wf x <ᵣ t -> @fromWf A R R_wf x =ᵣ @fromWf A wltProp wltProp_well_founded x).
-  { eapply WTS with (t := succ (@fromWf A R R_wf x)). eapply rLt_succ_intro. }
-  intros t. rename x into a. pose proof (rLt_wf t) as H_Acc. induction H_Acc as [t H_Acc_inv IH]; intros x H_rLt. split.
-  - eapply fromWf_isMonotonic. intros b c H_R. red. red. eapply hash_preserves. exact H_R.
-  - eapply fromWf_isSupremum. intros y y_wlt_x. do 2 red in y_wlt_x. rewrite <- IH with (y := @fromWf A R R_wf x); eauto.
-Qed.
-
-Lemma fromWfSet_rEq
-  : @fromWfSet A R R_wf =ᵣ @fromWfSet A wltProp wltProp_well_founded.
-Proof.
-  now split; simpl; econs; simpl; intros c; econs; simpl; exists c; rewrite fromWf_rEq.
-Qed.
-
-End well_founded_to_Woset.
-
-End Totalify.
-
-Section toWellPoset.
-
-Inductive le_insert_top {A : Type} (le : A -> A -> Prop) (x : option A) : option A -> Prop :=
-  | le_insert_top_rhs_None
-    : le_insert_top le x None
-  | le_insert_top_rhs_Some x' y'
-    (EQ : x = Some x')
-    (LE : le x' y')
-    : le_insert_top le x (Some y').
-
-#[local] Hint Constructors le_insert_top : simplication_hints.
-
-Definition toWellPoset_lt {Idx : Type@{Set_u}} {A : Idx -> Type} (lt : forall i : Idx, A i -> A i -> Prop) (lhs : { i : Idx & option (A i) }) (rhs : { i : Idx & option (A i) }) : Prop :=
-  exists x : option (A (projT1 rhs)), le_insert_top (fun a : A (projT1 rhs) => fun a' : A (projT1 rhs) => lt (projT1 rhs) a a' \/ a = a') x (projT2 rhs) /\ lhs = @existT _ _ (projT1 rhs) x /\ rhs <> @existT _ _ (projT1 rhs) x.
-
-Lemma toWellPoset_lt_well_founded {Idx : Type@{Set_u}} {A : Idx -> Type} (lt : forall i : Idx, A i -> A i -> Prop)
-  (lt_wf : forall i : Idx, well_founded (lt i))
-  : well_founded (toWellPoset_lt lt).
-Proof.
-  enough (WTS : forall i : Idx, forall x' : A i, Acc (toWellPoset_lt lt) (@existT _ _ i (Some x'))).
-  { intros [i1 [x1' | ]]; eauto. econs. intros [i2 x2]. unfold toWellPoset_lt at 1. intros (x3 & H_le_insert_top & EQ & NE); simpl in *. rewrite EQ. destruct x3 as [x3' | ]; eauto. congruence. }
-  intros i x. induction (lt_wf i x) as [x H_Acc_inv IH]. i. econs. i. inv H. des; subst. inv H0. destruct LE; eauto. subst x'. simpl in *; congruence.
-Qed.
-
-Lemma toWellPoset_lt_Transitive {projT2_eq : forall A : Type, forall B : A -> Type, forall x : A, forall y : B x, forall y' : B x, @existT A B x y = @existT A B x y' -> y = y'} {Idx : Type@{Set_u}} {A : Idx -> Type} (lt : forall i : Idx, A i -> A i -> Prop)
-  (lt_Irreflexive : forall i : Idx, Irreflexive (lt i))
-  (lt_Transitive : forall i : Idx, Transitive (lt i))
-  : Transitive (toWellPoset_lt lt).
-Proof.
-  red. intros [cx H_cx] [cy H_cy] [cz H_cz]; simpl.
-  assert (le_Transitive : forall i, Transitive (fun lhs => fun rhs => lt i lhs rhs \/ lhs = rhs)).
-  { intros i; specialize (lt_Transitive i). red in lt_Transitive |- *. ss!. }
-  intros H1 H2. red in H1, H2 |- *. des; simpl in *.
-  pose proof (lt_Transitive cy) as claim1. red in claim1. inv H1; inv H2; simpl in *.
-  - destruct H_cx, x0, x; done!.
-  - inv H0.
-  - destruct x; inv H0. apply projT2_eq in H2. subst a. ss!. exists (Some x'); done!.
-  - inv H0. inv H4. inv H2. destruct H_cx; inv H1. apply projT2_eq in H0, H2. subst a y'. destruct LE, LE0; ss!.
-    exists (Some x'); ss!; ss!. intros H_contra. apply projT2_eq in H_contra. inv H_contra.
-    contradiction (lt_Irreflexive cz x'); ss!.
-Qed.
-
-Lemma fromWf_toWoset_lt {projT2_eq : forall A : Type, forall B : A -> Type, forall x : A, forall y : B x, forall y' : B x, @existT A B x y = @existT A B x y' -> y = y'} (A : Type) (B : A -> Type) (R : forall i : A, B i -> B i -> Prop) (R_wf : forall i : A, well_founded (R i)) (i : A) (x : B i)
-  : fromWf (toWellPoset_lt R) (toWellPoset_lt_well_founded R R_wf) (@existT _ _ i (Some x)) == fromWf (R i) (R_wf i) x.
-Proof.
-  symmetry. pose proof (R_wf i x) as H_Acc. unfold fromWf.
-  induction H_Acc as [x H_Acc_inv IH]; simpl. eapply extensionality. intros z; split; intros H_IN.
-  - rewrite fromAcc_unfold in H_IN |- *. destruct H_IN as [[y R_y_x] EQ]; simpl in *.
-    assert (toWellPoset_lt R (@existT _ _ i (Some y)) (@existT _ _ i (Some x))) as claim1.
-    { exists (Some y); ss!.
-      - econs 2; ss!.
-      - intros H_contra. apply projT2_eq in H_contra. inv H_contra. contradiction (well_founded_implies_Irreflexive (R i) (R_wf i) y).
-    }
-    exists (@exist _ _ (@existT _ _ i (Some y)) claim1). simpl. rewrite EQ. rewrite <- fromAcc_pirrel. rewrite IH; eauto. eapply fromAcc_pirrel.
-  - rewrite fromAcc_unfold in H_IN |- *. destruct H_IN as [[y R_y_x] EQ]; simpl in *. destruct y as [i' x'].
-    pose proof (COPY := R_y_x). inv COPY. ss!. inv H. destruct LE.
-    + inv H0. apply projT2_eq in H4. subst x'. exists (@exist _ _ x'0 H). simpl. rewrite EQ. symmetry. rewrite <- fromAcc_pirrel. erewrite IH; eauto. eapply fromAcc_pirrel.
-    + done!.
-Qed.
-
-Lemma fromWfSet_toWoset_lt_superset {projT2_eq : forall A : Type, forall B : A -> Type, forall x : A, forall y : B x, forall y' : B x, @existT A B x y = @existT A B x y' -> y = y'} (A : Type) (B : A -> Type) (R : forall i : A, B i -> B i -> Prop) (R_wf : forall i : A, well_founded (R i))
-  : mkNode A (fun i : A => fromWfSet (R i) (R_wf i)) \subseteq fromWfSet (toWellPoset_lt R) (toWellPoset_lt_well_founded R R_wf).
-Proof.
-  unfold fromWfSet. intros z H_EQ. ss!. simpl in *. eexists (@existT _ _ x None). simpl. rewrite H. clear z H. eapply extensionality. intros z; split; intros H_EQ.
-  - ss!. simpl in *. rewrite H. erewrite <- @fromWf_toWoset_lt at 1; eauto. unfold fromWf. eapply fromAcc_member_fromAcc_intro. exists (Some x0). ss!; done!.
-  - unfold fromWf in H_EQ. rewrite fromAcc_unfold in H_EQ. ss!. destruct x0 as [[i y] H_y]; simpl in *. pose proof (COPY := H_y). inv COPY. ss!. inv H0. destruct x0; ss!. inv H1. apply projT2_eq in H4. subst y. exists b. simpl. rewrite H. rewrite <- @fromWf_toWoset_lt; eauto. eapply fromAcc_pirrel.
-Qed.
-
-Lemma fromWfSet_toWoset_lt_rEq {projT2_eq : forall A : Type, forall B : A -> Type, forall x : A, forall y : B x, forall y' : B x, @existT A B x y = @existT A B x y' -> y = y'} (A : Type) (B : A -> Type) (R : forall i : A, B i -> B i -> Prop) (R_wf : forall i : A, well_founded (R i))
-  : fromWfSet (toWellPoset_lt R) (toWellPoset_lt_well_founded R R_wf) =ᵣ mkNode A (fun i : A => fromWfSet (R i) (R_wf i)).
-Proof.
-  split; cycle 1.
-  - eapply subseteq_implies_rLe. eapply @fromWfSet_toWoset_lt_superset; eauto.
-  - econs. intros c. simpl in *. destruct c as [i [y | ]].
-    + rewrite @fromWf_toWoset_lt; eauto. transitivity (fromWfSet (R i) (R_wf i)); eapply member_implies_rLt; ss!. exists i; ss!.
-    + econs. exists i. simpl. unfold fromWfSet. eapply subseteq_implies_rLe. intros z z_in. simpl.
-      unfold fromWf in z_in. rewrite fromAcc_unfold in z_in. des. destruct c as [[i' x] ?]; simpl in *.
-      pose proof (COPY := t); inv COPY. des. ss!. inv H0. apply projT2_eq in H4. subst x0. inv H. destruct x; try contradiction.
-      exists b. simpl. rewrite z_in. rewrite <- @fromWf_toWoset_lt; eauto. eapply fromAcc_pirrel. 
-Qed.
-
-Lemma fromWf_toWoset_Some_in_fromWf_toWoset_Some_iff {projT2_eq : forall A : Type, forall B : A -> Type, forall x : A, forall y : B x, forall y' : B x, @existT A B x y = @existT A B x y' -> y = y'} (A : Type) (B : A -> Type) (R : forall i : A, B i -> B i -> Prop) (R_wf : forall i : A, well_founded (R i)) x y
-  : fromWf (toWellPoset_lt R) (toWellPoset_lt_well_founded R R_wf) x \in fromWf (toWellPoset_lt R) (toWellPoset_lt_well_founded R R_wf) y <-> (exists z, toWellPoset_lt R z y /\ fromWf (toWellPoset_lt R) (toWellPoset_lt_well_founded R R_wf) x == fromWf (toWellPoset_lt R) (toWellPoset_lt_well_founded R R_wf) z).
-Proof.
-  unfold fromWf. split; cycle 1.
-  - intros H_LT. rewrite @fromAcc_unfold. des. exists (@exist _ _ z H_LT). simpl. rewrite H_LT0. eapply fromAcc_pirrel.
-  - rewrite fromAcc_unfold. intros [[c H_LT] EQ]; simpl in *. exists c. ss!.
-Qed.
-
-Fixpoint toWellPoset (t : Tree) : { D : Type@{Set_u} & D -> D -> Prop } :=
-  match t with
-  | mkNode cs ts => @existT Type@{Set_u} (fun D : Type@{Set_u} => D -> D -> Prop) { c : cs & option (projT1 (toWellPoset (ts c))) } (toWellPoset_lt (fun c : cs => projT2 (toWellPoset (ts c))))
-  end.
-
-Lemma toWellPoset_well_founded (t : Tree)
-  : @well_founded (projT1 (toWellPoset t)) (projT2 (toWellPoset t)).
-Proof.
-  induction t as [cs ts IH]; simpl in *.
-  eapply toWellPoset_lt_well_founded. exact IH.
-Defined.
-
-Lemma toWellPoset_Transitive {projT2_eq : forall A : Type, forall B : A -> Type, forall x : A, forall y : B x, forall y' : B x, @existT A B x y = @existT A B x y' -> y = y'} (t : Tree)
-  : @Transitive (projT1 (toWellPoset t)) (projT2 (toWellPoset t)).
-Proof.
-  induction t as [cs ts IH]; simpl. eapply @toWellPoset_lt_Transitive; eauto.
-  intros i. eapply well_founded_implies_Irreflexive. eapply toWellPoset_well_founded.
-Qed.
-
-Theorem fromWfSet_toWellPoset_rEq {projT2_eq : forall A : Type, forall B : A -> Type, forall x : A, forall y : B x, forall y' : B x, @existT A B x y = @existT A B x y' -> y = y'} (t : Tree)
-  : @fromWfSet (projT1 (toWellPoset t)) (projT2 (toWellPoset t)) (toWellPoset_well_founded t) =ᵣ t.
-Proof.
-  induction t as [cs ts IH]. simpl. rewrite -> @fromWfSet_toWoset_lt_rEq; eauto. split; econs; intros c; simpl in *; econs; exists c; simpl; rewrite IH; reflexivity.
-Qed.
-
-Lemma fromWf_toWellPoset_in_fromWf_toWellPoset {projT2_eq : forall A : Type, forall B : A -> Type, forall x : A, forall y : B x, forall y' : B x, @existT A B x y = @existT A B x y' -> y = y'} (t : Tree) (x : projT1 (toWellPoset t)) (y : projT1 (toWellPoset t))
-  (H_lt : projT2 (toWellPoset t) x y)
-  : fromWf (projT2 (toWellPoset t)) (toWellPoset_well_founded t) x \in fromWf (projT2 (toWellPoset t)) (toWellPoset_well_founded t) y.
-Proof.
-  revert t x y H_lt. pose proof (@fromWf_toWoset_lt projT2_eq) as claim1. induction t as [cs ts IH]; simpl; i. rewrite @fromWf_toWoset_Some_in_fromWf_toWoset_Some_iff; eauto. 
-Qed.
-
-Theorem fromWf_toWellPoset_in_fromWf_toWellPoset_iff {projT2_eq : forall A : Type, forall B : A -> Type, forall x : A, forall y : B x, forall y' : B x, @existT A B x y = @existT A B x y' -> y = y'} (t : Tree) (x : projT1 (toWellPoset t)) (y : projT1 (toWellPoset t))
-  : fromWf (projT2 (toWellPoset t)) (toWellPoset_well_founded t) x \in fromWf (projT2 (toWellPoset t)) (toWellPoset_well_founded t) y <-> (exists z : projT1 (toWellPoset t), projT2 (toWellPoset t) z y /\ fromWf (projT2 (toWellPoset t)) (toWellPoset_well_founded t) x == fromWf (projT2 (toWellPoset t)) (toWellPoset_well_founded t) z).
-Proof.
-  split.
-  - pose proof (@fromWf_toWoset_lt projT2_eq) as lemma1.
-    unfold fromWf in *. revert x y. induction t as [cs ts IH]; simpl; intros ? ? H_IN. destruct x as [cx x], y as [cy y]. destruct x as [x | ], y as [y | ]; simpl in *.
-    + pose proof (COPY := H_IN). do 2 rewrite lemma1 with (A := cs) (B := fun c => projT1 (toWellPoset (ts c))) in COPY. rewrite fromAcc_unfold in COPY. destruct COPY as [[z H_R] EQ]; simpl in *.
-      exists (@existT _ _ cy (Some z)). split.
-      { exists (Some z). ss!.
-        - econs 2; ss!.
-        - intros H_contra. apply projT2_eq in H_contra. inv H_contra. contradiction (well_founded_implies_Irreflexive _ (toWellPoset_well_founded (ts cy)) z).
-      }
-      { do 2 rewrite lemma1 with (A := cs) (B := fun c => projT1 (toWellPoset (ts c))). symmetry. rewrite <- fromAcc_pirrel. symmetry. exact EQ. }
-    + pose proof (COPY := H_IN). rewrite lemma1 with (A := cs) (B := fun c => projT1 (toWellPoset (ts c))) in COPY. rewrite fromAcc_unfold in COPY. destruct COPY as [[z H_R] EQ]; simpl in *.
-      exists z. split; eauto. symmetry. rewrite fromAcc_pirrel. rewrite <- EQ. symmetry. rewrite lemma1 with (A := cs) (B := fun c => projT1 (toWellPoset (ts c))). eapply fromAcc_pirrel.
-    + pose proof (COPY := H_IN). rewrite lemma1 with (A := cs) (B := fun c => projT1 (toWellPoset (ts c))) in COPY. rewrite fromAcc_unfold in COPY. destruct COPY as [[z H_R] EQ]; simpl in *.
-      rewrite EQ in H_IN. rewrite fromAcc_unfold in H_IN. destruct H_IN as [[c' H_LT'] EQ']; simpl in *. destruct H_LT' as [w [H_LT' [? NE']]]; subst c'; simpl in *. pose proof (COPY := H_LT'). inv COPY. ss!. exists (@existT _ _ cy (Some z)). split.
-      { exists (Some z); ss!.
-        - econs 2; ss!.
-        - intros H_contra. apply projT2_eq in H_contra. inv H_contra. contradiction (well_founded_implies_Irreflexive _ (toWellPoset_well_founded (ts cy)) z).
-      }
-      { rewrite lemma1 with (A := cs) (B := fun c => projT1 (toWellPoset (ts c))). symmetry. rewrite <- fromAcc_pirrel. symmetry. exact EQ. }
-    + pose proof (COPY := H_IN). rewrite fromAcc_unfold in COPY. destruct COPY as [[z H_R] EQ]; simpl in *.
-      exists z. split; eauto. symmetry. rewrite fromAcc_pirrel. rewrite <- EQ. symmetry. reflexivity.
-  - intros (z & H_LT & EQ). pose proof (COPY := H_LT). apply @fromWf_toWellPoset_in_fromWf_toWellPoset in COPY; eauto. rewrite EQ. eauto.
-Qed.
-
-End toWellPoset.
 
 Lemma AczelTree_Reflexive (t : Tree)
   : t == t.

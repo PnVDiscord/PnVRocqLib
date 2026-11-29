@@ -1,4 +1,5 @@
 Require Import PnV.Prelude.Prelude.
+Require Import PnV.Prelude.PnVTacs.
 Require Import PnV.Prelude.ConstructiveFacts.
 Require Import PnV.Math.ThN.
 Require Import Stdlib.Strings.String.
@@ -13,11 +14,25 @@ Declare Scope name_scope.
 Bind Scope name_scope with name.
 Delimit Scope name_scope with name.
 
+Lemma _name_eqb_false (n : nat) (n' : nat)
+  (FALSE : Nat.eqb n n' = false)
+  : mk_name n <> mk_name n'.
+Proof.
+  intros EQ. injection EQ as EQ. subst n'.
+  rewrite Nat.eqb_refl in FALSE. discriminate.
+Qed.
+
+(** Unequal names carry an opaque proof instead of a unary equality-test trace.
+    Equal names retain a computational witness for dependent casts. *)
 #[global]
 Instance name_hasEqDec
   : hasEqDec name.
 Proof.
-  red; decide equality; eapply Nat.eq_dec.
+  intros [n] [n']. destruct (Nat.eqb n n') eqn: EQ.
+  - destruct (Nat.eq_dec n n') as [EQ' | NE].
+    + left. now subst n'.
+    + exfalso. apply NE. now rewrite Nat.eqb_eq in EQ.
+  - right. now apply _name_eqb_false.
 Defined.
 
 Definition un_name (nm : name) : nat :=
@@ -325,9 +340,9 @@ Proof.
       destruct nm as [n], nm' as [m]; simpl un_name in *.
       rewrite B.observe_bind in EQ. destruct EQ as (N & EQ & H_N). subst.
       rewrite <- H_N. pose proof (IH (mk_name (n / 36)) (mk_name (N / 36))) as IH_inst. simpl un_name in IH_inst.
-      specialize (IH_inst eq_refl).
+      pose proof (IH_inst eq_refl) as IH_inst'.
       assert (Some (mk_name (n / 36)) = Some (mk_name (N / 36))) as GO1.
-      { eapply IH_inst. rewrite B.observe_bind. exists (N / 36). split; trivial.
+      { eapply IH_inst'. rewrite B.observe_bind. exists (N / 36). split; trivial.
         unfold parse_name1 in EQ |- *. rewrite fold_left_app in EQ. unfold fold_left in EQ at 1.
         unfold liftM2 in EQ. change bind with (fun m => fun k => @B.maybe _ (fun _ : option nat => option nat) None k m) in EQ.
         cbn beta in EQ. rewrite B.observe_bind in EQ. des. rewrite B.observe_bind in EQ0. des. replace (N / 36) with x; eauto. inv EQ1.
@@ -413,13 +428,19 @@ Qed.
 Theorem prince_name_is_valid n
   : is_valid (gen_prince_name n) = true.
 Proof.
-  unfold is_valid. eapply B.bind_isSome_iff.
+  unfold is_valid. rewrite B.bind_isSome_iff.
   exists (x61 :: L.replicate n x30).
   rewrite print_prince_name. rewrite parse_prince_name. simpl. split; trivial.
 Qed.
 
+Corollary two_le_36
+  : 2 <= 36.
+Proof.
+  repeat econs.
+Defined.
+
 Definition fresh_nm (nms : list name) : name :=
-  let LE1 : 2 <= 36 := ltac:(repeat econs) in
+  let LE1 : 2 <= 36 := two_le_36 in
   let LE2 : 1 <= 1 + un_name (maxs nms) := le_intro_plus_l _ _ in
   gen_prince_name (1 + log 36 (1 + un_name (maxs nms)) LE1 LE2).
 
@@ -435,9 +456,9 @@ Proof.
   unfold fresh_nm. set (maxs nms) as nm. set (1 + un_name nm) as n.
   simpl un_name. unfold n. red. replace (S (un_name nm)) with (1 + un_name nm) by reflexivity.
   fold n. set (m := log 36 n _ _).
-  pose proof (exp_gt_0 36 m ltac:(repeat econs)).
+  pose proof (exp_gt_0 36 m two_le_36).
   enough (n < 36 ^ (1 + m)) by lia.
-  pose proof (exp_log_sandwitch 36 n ltac:(repeat econs) (le_intro_plus_l _ _)) as claim1.
+  pose proof (exp_log_sandwitch 36 n two_le_36 (le_intro_plus_l _ _)) as claim1.
   cbn zeta in claim1. destruct claim1 as [_ claim1]. simpl in claim1. fold m in claim1. trivial.
 Qed.
 
@@ -461,20 +482,59 @@ Qed.
 
 End PRINCE_NAME.
 
-Definition fresh_nm_variant1 (nms : list name) : name :=
-  next_name (maxs nms).
+(** Increment valid names without repeatedly appending a base-36 digit. *)
+Definition succ_seed (n : nat) : nat :=
+  if is_valid (mk_name (S n)) then S n else un_name (fresh_nm [mk_name n]).
 
-Lemma fresh_nm_variant1_ne nms nm
+#[global] Arguments succ_seed n : simpl never.
+
+Definition succ_name (nm : name) : name :=
+  mk_name (succ_seed (un_name nm)).
+
+#[global] Arguments succ_name nm : simpl never.
+
+Lemma succ_name_is_valid (nm : name)
+  : is_valid (succ_name nm) = true.
+Proof.
+  destruct nm as [n]. change (is_valid (mk_name (succ_seed n)) = true).
+  unfold succ_seed. destruct (is_valid (mk_name (S n))) eqn: VALID.
+  - exact VALID.
+  - change (is_valid (fresh_nm [mk_name n]) = true). apply fresh_nm_is_valid.
+Qed.
+
+Lemma succ_name_gt (nm : name)
+  : un_name nm < un_name (succ_name nm).
+Proof.
+  destruct nm as [n]. change (n < succ_seed n).
+  unfold succ_seed. destruct (is_valid (mk_name (S n))) eqn: VALID.
+  - lia.
+  - change (un_name (mk_name n) < un_name (fresh_nm [mk_name n])). apply fresh_nm_gt. now left.
+Qed.
+
+Definition fresh_nm_variant1 (nms : list name) : name :=
+  succ_name (maxs nms).
+
+Lemma fresh_nm_variant1_ne (nms : list name) (nm : name)
   (IN : L.In nm nms)
   : ne nm (fresh_nm_variant1 nms).
 Proof.
-  unfold fresh_nm_variant1. left. unfold next_name. simpl.
+  unfold fresh_nm_variant1. left.
+  pose proof (succ_name_gt (maxs nms)) as GT.
   enough (un_name nm <= un_name (maxs nms)) by lia.
-  revert nm IN. induction nms as [ | nm' nms' IH]; simpl; intros.
-  - contradiction.
-  - destruct IN as [EQ | IN].
-    + subst nm'. lia.
-    + pose proof (IH nm IN) as claim. lia.
+  now apply in_le_maxs.
+Qed.
+
+Corollary fresh_nm_variant1_is_valid (nms : list name)
+  : is_valid (fresh_nm_variant1 nms) = true.
+Proof.
+  apply succ_name_is_valid.
+Qed.
+
+Lemma fresh_nm_variant1_notin (nms : list name)
+  : ~ L.In (fresh_nm_variant1 nms) nms.
+Proof.
+  intros IN. assert (NE : ne (fresh_nm_variant1 nms) (fresh_nm_variant1 nms)) by now apply fresh_nm_variant1_ne.
+  rewrite ne_iff in NE. exact (NE eq_refl).
 Qed.
 
 Section PP_name_EXAMPLE1.
@@ -487,3 +547,134 @@ End PP_name_EXAMPLE1.
 End Name.
 
 Infix "≠" := Name.ne.
+
+(** ** Arithmetic characterizations of [Name.is_valid] and [Name.succ_seed] (formerly [P2.v]) *)
+
+Import ListNotations.
+
+#[local] Open Scope nat_scope.
+#[local] Opaque Nat.div Nat.modulo Nat.pow.
+
+Corollary print_name1_O (H_Acc : Acc lt 0)
+  : print_name1 0 H_Acc = [].
+Proof.
+  destruct H_Acc as [H_Acc_inv]. simpl. destruct (Nat.eq_dec 0 0) as [EQ | NE]; [reflexivity | contradiction].
+Qed.
+
+Lemma print_name1_S (n : nat) (H_Acc : Acc lt n) (H_Acc' : Acc lt (n / 36))
+  (NE : n <> 0)
+  : print_name1 n H_Acc = print_name1 (n / 36) H_Acc' ++ [mkAlphaNum (n mod 36)].
+Proof.
+  destruct H_Acc as [H_Acc_inv]. simpl. destruct (Nat.eq_dec n 0) as [EQ | NE']; [contradiction | ].
+  f_equal. eapply print_name1_pirrel.
+Qed.
+
+Lemma parse_print_name1 (n : nat) (H_Acc : Acc lt n)
+  : parse_name1 (print_name1 n H_Acc) = Some n.
+Proof.
+  revert H_Acc. induction (lt_wf n) as [n _ IH]. intros H_Acc.
+  assert (NZ : 36 <> 0) by lia.
+  destruct (Nat.eq_dec n 0) as [EQ | NE].
+  - subst n. rewrite print_name1_O. reflexivity.
+  - rewrite print_name1_S with (H_Acc' := lt_wf (n / 36)); [ | exact NE].
+    unfold parse_name1. rewrite fold_left_app.
+    change (fold_left (fun ACC => fun b => liftM2 (fun n => fun m => m + 36 * n) ACC (unAlphaNum b)) (print_name1 (n / 36) (lt_wf (n / 36))) (Some 0)) with (parse_name1 (print_name1 (n / 36) (lt_wf (n / 36)))).
+    rewrite IH; [ | exact (print_name1_aux_lemma n NE)].
+    simpl fold_left. rewrite rewrite_unAlphaNum_mkAlphaNum; [ | exact (Nat.mod_upper_bound n 36 NZ)].
+    simpl. f_equal. pose proof (Nat.div_mod n 36 NZ) as EQ. lia.
+Qed.
+
+Lemma print_name1_head (n : nat) (H_Acc : Acc lt n)
+  (NE : n <> 0)
+  : exists k : nat, 36 ^ k <= n /\ n < 36 ^ (S k) /\ (exists bs : list Byte.byte, print_name1 n H_Acc = mkAlphaNum (n / 36 ^ k) :: bs).
+Proof.
+  revert H_Acc NE. induction (lt_wf n) as [n _ IH]. intros H_Acc NE.
+  assert (NZ : 36 <> 0) by lia.
+  rewrite print_name1_S with (H_Acc' := lt_wf (n / 36)); [ | exact NE].
+  destruct (Nat.eq_dec (n / 36) 0) as [EQ | NE'].
+  - exists 0. rewrite EQ. rewrite print_name1_O.
+    obtain LT with NZ EQ by Nat.div_small_iff.
+    rewrite Nat.pow_0_r. rewrite Nat.pow_1_r.
+    splits; try lia.
+    exists []. simpl app. rewrite Nat.div_1_r. rewrite Nat.mod_small; [reflexivity | exact LT].
+  - obtain LT with NE by print_name1_aux_lemma. pose proof (IH (n / 36) LT (lt_wf (n / 36)) NE') as (k & LOWER & UPPER & bs & EQ).
+    exists (S k). pose proof (Nat.div_mod n 36 NZ) as DIVMOD. pose proof (Nat.mod_upper_bound n 36 NZ) as MOD.
+    rewrite Nat.pow_succ_r' in UPPER. repeat rewrite Nat.pow_succ_r'.
+    splits; try lia.
+    exists (bs ++ [mkAlphaNum (n mod 36)]). rewrite EQ. simpl app. f_equal. f_equal.
+    rewrite Nat.Div0.div_div. reflexivity.
+Qed.
+
+Definition valid_seed (m : nat) : Prop :=
+  exists k : nat, 10 * 36 ^ k <= m /\ m < 36 ^ (S k).
+
+Lemma pow36_sandwich_unique (x : nat) (a : nat) (b : nat)
+  (A1 : 36 ^ a <= x)
+  (A2 : x < 36 ^ (S a))
+  (B1 : 36 ^ b <= x)
+  (B2 : x < 36 ^ (S b))
+  : a = b.
+Proof.
+  assert (NZ : 36 <> 0) by lia.
+  destruct (lt_eq_lt_dec a b) as [[LT | EQ] | GT]; [ | exact EQ | ].
+  - obtain LE with NZ LT by Nat.pow_le_mono_r. lia.
+  - obtain LE with NZ GT by Nat.pow_le_mono_r. lia.
+Qed.
+
+Theorem is_valid_iff (m : nat)
+  : Name.is_valid (mk_name m) = true <-> valid_seed m.
+Proof.
+  unfold Name.is_valid. assert (GT1 : 36 > 1) by lia. destruct (Nat.eq_dec m 0) as [EQ | NE].
+  - subst m. unfold print_name. simpl un_name. rewrite print_name1_O. simpl. split.
+    + discriminate.
+    + intros (k & H & _). pose proof (exp_gt_0 36 k GT1) as POS. lia.
+  - pose proof (print_name1_head m (lt_wf m) NE) as (k & LOWER & UPPER & bs & EQ).
+    pose proof (exp_gt_0 36 k GT1) as POS.
+    assert (D_LT : m / 36 ^ k < 36).
+    { eapply Nat.Div0.div_lt_upper_bound. rewrite Nat.pow_succ_r' in UPPER. lia. }
+    unfold print_name. simpl un_name. rewrite EQ. rewrite rewrite_unAlphaNum_mkAlphaNum; [ | exact D_LT].
+    simpl. destruct (m / 36 ^ k <? 10) eqn: LT10.
+    + rewrite Nat.ltb_lt in LT10. simpl. split; [discriminate | ].
+      intros (k' & LOWER' & UPPER'). assert (LOWER'' : 36 ^ k' <= m) by lia. obtain EQ' with LOWER UPPER LOWER'' UPPER' by pow36_sandwich_unique. subst k'.
+      assert (NZ_k : 36 ^ k <> 0) by lia. assert (LE10 : 36 ^ k * 10 <= m) by lia. obtain GE with NZ_k LE10 by Nat.div_le_lower_bound. lia.
+    + rewrite Nat.ltb_ge in LT10. unfold parse_name. simpl. rewrite rewrite_unAlphaNum_mkAlphaNum; [ | exact D_LT].
+      simpl. destruct (m / 36 ^ k <? 10) eqn: LT10'.
+      { rewrite Nat.ltb_lt in LT10'. lia. }
+      rewrite <- EQ. rewrite parse_print_name1. simpl. split.
+      * intros _. exists k. split; [ | exact UPPER]. assert (NZ_k : 36 ^ k <> 0) by lia. pose proof (Nat.div_mod m (36 ^ k) NZ_k) as DIVMOD. nia.
+      * intros _. reflexivity.
+Qed.
+
+Corollary succ_seed_valid (n : nat)
+  (VALID : valid_seed (S n))
+  : Name.succ_seed n = S n.
+Proof.
+  unfold Name.succ_seed. rewrite <- is_valid_iff in VALID. rewrite VALID. reflexivity.
+Qed.
+
+Theorem succ_seed_invalid (n : nat) (L : nat)
+  (INVALID : ~ valid_seed (S n))
+  (LOWER : 36 ^ L <= S n)
+  (UPPER : S n < 36 ^ (S L))
+  : Name.succ_seed n = 10 * 36 ^ (S L).
+Proof.
+  unfold Name.succ_seed. destruct (Name.is_valid (mk_name (S n))) eqn: VALID.
+  - rewrite is_valid_iff in VALID. contradiction.
+  - unfold Name.fresh_nm. cbv zeta. unfold Name.gen_prince_name. simpl un_name.
+    match goal with
+    | [ |- context [ log 36 ?x ?H1 ?H2 ] ] => pose proof (exp_log_sandwitch 36 x H1 H2) as SAND; set (lg := log 36 x H1 H2) in *
+    end.
+    cbv zeta in SAND. destruct SAND as [LO HI].
+    assert (EQ : lg = L).
+    { eapply pow36_sandwich_unique with (x := S n); [ | | exact LOWER | exact UPPER].
+      - rewrite Nat.max_0_r in LO. exact LO.
+      - rewrite Nat.max_0_r in HI. exact HI.
+    }
+    rewrite EQ. reflexivity.
+Qed.
+
+Corollary succ_seed_gt (n : nat)
+  : n < Name.succ_seed n.
+Proof.
+  exact (Name.succ_name_gt (mk_name n)).
+Qed.

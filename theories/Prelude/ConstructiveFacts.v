@@ -1,4 +1,5 @@
 Require Import PnV.Prelude.Prelude.
+Require Import PnV.Prelude.PnVTacs.
 Require Import Stdlib.Logic.Eqdep_dec.
 Require Import Stdlib.Logic.EqdepFacts.
 Require Import Stdlib.Arith.Wf_nat.
@@ -239,8 +240,8 @@ Proof.
   pose proof (nat_search_lemma p EXISTENCE') as [n WITNESS].
   exists (first_nat p n). unnw. pose proof (first_nat_spec p n WITNESS) as claim.
   simpl in claim. unnw. destruct claim as [claim1 claim2]. split.
-  - intros i H_lt. specialize claim2 with (i := i). unfold p in claim2.
-    rewrite Nat.eqb_eq in claim2. fold p in claim2. destruct (f i) as [ | y'].
+  - intros i H_lt. pose proof (claim2 i) as MIN_i. unfold p in MIN_i.
+    rewrite Nat.eqb_eq in MIN_i. fold p in MIN_i. destruct (f i) as [ | y'].
     + lia.
     + exists (S y'). lia.
   - rewrite <- Nat.eqb_eq with (n := f (first_nat p n)) (m := 0). exact claim1.
@@ -265,8 +266,8 @@ Proof.
   assert (claim : forall x, P x <-> p x = true).
   { intros x. unfold p. destruct (DEC x) as [H_yes | H_no]; ss!. }
   exists (first_nat p n). pose proof (first_nat_spec p n) as SPEC.
-  rewrite <- claim in SPEC. specialize (SPEC P_n). simpl in SPEC.
-  destruct SPEC as [SPEC SPEC']. split; ii; rewrite claim in *; ss!.
+  rewrite <- claim in SPEC. obtain SPEC_n with P_n by SPEC. simpl in SPEC_n.
+  destruct SPEC_n as [SPEC1 SPEC2]. split; ii; rewrite claim in *; ss!.
 Defined.
 
 #[global] Opaque dec_finds_minimum_if_exists.
@@ -280,21 +281,21 @@ Context {A : Type}.
 Definition eq_reflexivity (x1 : A) : x1 = x1 :=
   @eq_refl A x1.
 
-Definition eq_symmetry (x1 : A) (x2 : A) (hyp_1EQ2 : x1 = x2) : x2 = x1 :=
-  @eq_ind A x1 (fun x : A => x = x1) (@eq_refl A x1) x2 hyp_1EQ2.
+Definition eq_symmetry (x1 : A) (x2 : A) : x1 = x2 -> x2 = x1 :=
+  @eq_ind A x1 (fun x : A => x = x1) (@eq_refl A x1) x2.
 
-Definition eq_transitivity (x1 : A) (x2 : A) (x3 : A) (hyp_1EQ2 : x1 = x2) (hyp_2EQ3 : x2 = x3) : x1 = x3 :=
-  @eq_ind A x2 (fun x : A => x1 = x) hyp_1EQ2 x3 hyp_2EQ3.
+Definition eq_transitivity (x1 : A) (x2 : A) (x3 : A) (hyp_1EQ2 : x1 = x2) : x2 = x3 -> x1 = x3 :=
+  @eq_ind A x2 (fun x : A => x1 = x) hyp_1EQ2 x3.
 
 Context {B : Type}.
 
-Definition eq_congruence (f : A -> B) (x1 : A) (x2 : A) (hyp_1EQ2 : x1 = x2) : f x1 = f x2 :=
-  @eq_ind A x1 (fun x : A => f x1 = f x) (@eq_refl B (f x1)) x2 hyp_1EQ2.
+Definition eq_congruence (f : A -> B) (x1 : A) (x2 : A) : x1 = x2 -> f x1 = f x2 :=
+  @eq_ind A x1 (fun x : A => f x1 = f x) (@eq_refl B (f x1)) x2.
 
 Context {C : Type}.
 
-Definition eq_congruence2 (f : A -> B -> C) (x1 : A) (x2 : A) (hyp_x_EQ : x1 = x2) (y1 : B) (y2 : B) (hyp_y_EQ : y1 = y2) : f x1 y1 = f x2 y2 :=
-  @eq_ind B y1 (fun y : B => f x1 y1 = f x2 y) (@eq_ind A x1 (fun x : A => f x1 y1 = f x y1) (@eq_refl C (f x1 y1)) x2 hyp_x_EQ) y2 hyp_y_EQ.
+Definition eq_congruence2 (f : A -> B -> C) (x1 : A) (x2 : A) (hyp_x_EQ : x1 = x2) (y1 : B) (y2 : B) : y1 = y2 -> f x1 y1 = f x2 y2 :=
+  @eq_ind B y1 (fun y : B => f x1 y1 = f x2 y) (@eq_ind A x1 (fun x : A => f x1 y1 = f x y1) (@eq_refl C (f x1 y1)) x2 hyp_x_EQ) y2.
 
 End EQ_CONSTRUCTORS.
 
@@ -337,8 +338,8 @@ Proof.
   destruct hyp_eq; reflexivity.
 Defined.
 
-Definition transport {x1 : A} {x2 : A} (hyp_eq : x1 = x2) : B x1 -> B x2 :=
-  elim_eq_l x1 x2 hyp_eq.
+Definition transport {x1 : A} {x2 : A} : x1 = x2 -> B x1 -> B x2 :=
+  elim_eq_l x1 x2.
 
 End EQ_DESTRUCTORS.
 
@@ -441,6 +442,7 @@ Inductive BB : Prop :=
   | TrueBB
   | FalseBB.
 
+#[projections(primitive)]
 Record RETRACT (A : Prop) (B : Prop) : Prop :=
   { _i : A -> B
   ; _j : B -> A
@@ -451,6 +453,7 @@ Record RETRACT (A : Prop) (B : Prop) : Prop :=
 #[global] Arguments _j {A} {B}.
 #[global] Arguments _inv {A} {B}.
 
+#[projections(primitive)]
 Record RETRACT2 (A : Prop) (B : Prop) : Prop :=
   { _i2 : A -> B
   ; _j2 : B -> A
@@ -468,7 +471,7 @@ Definition RETRACT_REFL (A : Prop) : RETRACT A A :=
 
 Lemma derive_fixedpoint_combinator (D : Prop)
   (RETRACT_DtoD_D : RETRACT (D -> D) D)
-  : {Y : (D -> D) -> D | forall f : D -> D, Y f = f (Y f)}.
+  : { Y : (D -> D) -> D | forall f : D -> D, Y f = f (Y f) }.
 Proof.
   destruct RETRACT_DtoD_D as [lam_D app_D beta_D].
   pose (Y_combinator_of_Curry := fun f : D -> D => app_D (lam_D (fun x : D => f (app_D x x))) (lam_D (fun x : D => f (app_D x x)))).
@@ -481,7 +484,7 @@ Lemma TrueBB_eq_FalseBB_iff_pirrel
   : TrueBB = FalseBB <-> ⟪ PROOF_IRRELEVANCE : forall phi : Prop, pirrel_STMT phi ⟫.
 Proof.
   unnw. split.
-  - intros hyp_eq phi pf1 pf2. exact (eq_congruence (fun b : BB => if b then pf1 else pf2) TrueBB FalseBB hyp_eq).
+  - intros hyp_eq phi pf1 pf2. exact (eq_congruence (fun b : BB => match b with TrueBB => pf1 | FalseBB => pf2 end) TrueBB FalseBB hyp_eq).
   - intros h_pirrel. exact (h_pirrel BB TrueBB FalseBB).
 Qed.
 
@@ -676,7 +679,7 @@ Proof.
   refine (let sigma (S : U) : ensemble (ensemble U) := APP F S U tau in _).
   assert (sigma_tau : forall s, forall S, sigma (tau S) s <-> S (fun x => s (tau (sigma x)))).
   { intros s S. enough (WTS : sigma (tau S) s = S (fun x => s (tau (sigma x)))) by now rewrite WTS.
-    specialize BETA with (f := G S) (x := U). apply f_equal with (f := fun phi => phi tau s) in BETA. exact BETA.
+    pose proof (BETA F (G S) U) as BETA_S. apply f_equal with (f := fun phi => phi tau s) in BETA_S. exact BETA_S.
   }
   refine (let omega : ensemble (ensemble U) := fun p => forall x, sigma x p -> p x in _).
   refine (let delta (S : ensemble (ensemble U)) := forall p, S p -> p (tau S) in _).
@@ -726,7 +729,7 @@ Tactic Notation "safedestruct2" uconstr( X ) uconstr( Y ) :=
   intros; destruct oa, ob; subst; cbn.
 
 #[local]
-Ltac Tac.lightening_hook ::=
+Tactic Notation "rewrite_back" :=
   match goal with
   | [ H1 : _ = ?X, H2 : context [?X] |- _ ] => rewrite <- H1 in H2; done!
   end.
@@ -739,10 +742,10 @@ Instance option_injective : Equipotent A B :=
   ; _larr (y : B) := option_injective_aux (Equipotent_Symmetric option_A_eq_option_B) y (_rarr (Some y)) (_rarr None) eq_refl eq_refl
   }.
 Next Obligation.
-  safedestruct2 (_larr (Some y)) (_larr None); first [safedestruct2 (_rarr (Some a)) (_rarr None); Tac.lightening_hook | Tac.lightening].
+  safedestruct2 (_larr (Some y)) (_larr None); first [safedestruct2 (_rarr (Some a)) (_rarr None); rewrite_back | Tac.lightening].
 Qed.
 Next Obligation.
-  safedestruct2 (_rarr (Some x)) (_rarr None); first [safedestruct2 (_larr (Some b)) (_larr None); Tac.lightening_hook | Tac.lightening].
+  safedestruct2 (_rarr (Some x)) (_rarr None); first [safedestruct2 (_larr (Some b)) (_larr None); rewrite_back | Tac.lightening].
 Qed.
 
 End option_injective.

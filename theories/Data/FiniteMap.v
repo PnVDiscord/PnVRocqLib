@@ -6,6 +6,7 @@ Require Export PnV.Math.OrderTheory.
 Require Export PnV.Data.HsOrd.
 Require Import PnV.Data.FiniteSet.
 Require Import PnV.Data.BalancedTree.
+Require Import Stdlib.NArith.NArith.
 
 #[local] Infix "=~=" := is_similar_to : type_scope.
 #[local] Infix "\in" := E.In.
@@ -54,7 +55,7 @@ Instance alist_isSetoid1 : isSetoid1 (alist K) :=
   fun V : Type@{U_alist_val} => alist_isSetoid (V := V) K_hasEqDec.
 
 Lemma lookup_map_kvlist {V : Type@{U_alist_val}} {V' : Type@{U_alist_val}} (v_to_v' : V -> V') (k : K) (kvs : list (K * V))
-  : L.lookup k (map (fun '(k, v) => (k, v_to_v' v)) kvs) = option_map v_to_v' (L.lookup k kvs).
+  : L.lookup k (map (fun '(k, v) => (k, v_to_v' v)) kvs) = v_to_v' .@ (L.lookup k kvs).
 Proof.
   induction kvs as [ | [k' v'] kvs' IH]; simpl; eauto.
   destruct (B.decide (k = k')) as [? | ?]; eauto.
@@ -64,7 +65,7 @@ Qed.
 Instance alist_FunctorLaws
   : FunctorLaws (alist K) (SETOID1 := alist_isSetoid1) (FUNCTOR := alist_isFunctor).
 Proof.
-  assert (SIMP : forall A : Type@{U_alist_val}, forall B : Type@{U_alist_val}, forall f : A -> B, forall al : alist K A, forall k : K, L.lookup k (kvlist (fmap f al)) = option_map f (L.lookup k (kvlist al))).
+  assert (SIMP : forall A : Type@{U_alist_val}, forall B : Type@{U_alist_val}, forall f : A -> B, forall al : alist K A, forall k : K, L.lookup k (kvlist (fmap f al)) = f .@ (L.lookup k (kvlist al))).
   { intros A B f [kvs] k. eapply lookup_map_kvlist. }
   split; ii; unfold compose, id; rewrite !SIMP; simpl; rewrite option_eqProp_iff_eq.
   - f_equal. rewrite <- option_eqProp_iff_eq. exact (x_EQ k).
@@ -113,10 +114,10 @@ Section BASICS.
 Context {K : Type} {V : Type} {PROSET : isProset K} {ORD : hsOrd K}.
 
 Definition lookup' (k : K) (xs : list (K * V)) : option V :=
-  option_map snd (OrderedList.lookup fst k xs).
+  snd .@ (OrderedList.lookup fst k xs).
 
 Definition lookup (k : K) (m : fpmap K V) : option V :=
-  option_map snd (BalancedTree.lookup (fun p => compare k (fst p)) m.(FinitePartialMap.tree)).
+  snd .@ (BalancedTree.lookup (fun p => compare k (fst p)) m.(FinitePartialMap.tree)).
 
 Lemma lookup_data (k : K) (m : fpmap K V)
   : lookup k m = lookup' k (FinitePartialMap.data m).
@@ -137,7 +138,7 @@ Theorem lookup_spec (m : fpmap K V) (k : K) (v : V)
 Proof.
   rewrite lookup_data. unfold lookup'. destruct (OrderedList.lookup _ _ _) as [[k' v'] | ] eqn: OBS; simpl.
   - rewrite OrderedList.lookup_spec in OBS by eapply FinitePartialMap.data_isSorted.
-    find* [IN EQ] by OBS. simpl fst in EQ. split.
+    pose proof OBS as [IN EQ]. simpl fst in EQ. split.
     + intros EQ'. inv EQ'. now exists k'.
     + intros (q & EQ' & IN').
       assert (LOOK : OrderedList.lookup fst k (FinitePartialMap.data m) = Some (q, v)).
@@ -160,13 +161,15 @@ Proof.
   rewrite lookup_data. unfold empty. rewrite FinitePartialMap.data_mk. reflexivity.
 Qed.
 
-#[refine]
-Definition insert (k : K) (v : V) (m : fpmap K V) : fpmap K V :=
-  {| FinitePartialMap.tree := BalancedTree.add (fun p => fun q => compare (fst p) (fst q)) (k, v) m.(FinitePartialMap.tree); FinitePartialMap.data_isSorted := _ |}.
+Lemma insert_sorted (k : K) (v : V) (m : fpmap K V)
+  : isSorted compare (map fst (BalancedTree.data (BalancedTree.add (fun p => fun q => compare (fst p) (fst q)) (k, v) m.(FinitePartialMap.tree)))) = true.
 Proof.
   rewrite BalancedTree.data_add by eapply FinitePartialMap.data_isSorted.
   eapply OrderedList.insert_sorted. eapply FinitePartialMap.data_isSorted.
-Defined.
+Qed.
+
+Definition insert (k : K) (v : V) (m : fpmap K V) : fpmap K V :=
+  {| FinitePartialMap.tree := BalancedTree.add (fun p => fun q => compare (fst p) (fst q)) (k, v) m.(FinitePartialMap.tree); FinitePartialMap.data_isSorted := insert_sorted k v m |}.
 
 Lemma data_insert (k : K) (v : V) (m : fpmap K V)
   : FinitePartialMap.data (insert k v m) = OrderedList.insert fst (k, v) (FinitePartialMap.data m).
@@ -236,9 +239,9 @@ Theorem in_keys_iff (m : fpmap K V) (k : K)
   : FS.In k (keys m) <-> (exists v, lookup k m = Some v).
 Proof.
   unfold FS.In. rewrite data_keys, InA_alt. split.
-  - intros (q & EQ & IN). rewrite L.in_map_iff in IN. find* ([q' v] & EQ' & IN') by IN.
+  - intros (q & EQ & IN). rewrite L.in_map_iff in IN. pose proof IN as ([q' v] & EQ' & IN').
     cbn [fst] in EQ'. subst q'. exists v. rewrite lookup_spec. exists q. auto.
-  - intros [v LOOK]. rewrite lookup_spec in LOOK. find* [q [EQ IN]] by LOOK. exists q. split; auto.
+  - intros [v LOOK]. rewrite lookup_spec in LOOK. pose proof LOOK as [q [EQ IN]]. exists q. split; auto.
     rewrite L.in_map_iff. exists (q, v). auto.
 Qed.
 
@@ -247,13 +250,20 @@ End BASICS.
 Section SETOID.
 
 Context {K : Type} {V : Type} {PROSET : isProset K} {ORD : hsOrd K} {SETOID : isSetoid V}.
-Let pair_setoid := @prod_isSetoid K V PROSET.(Proset_isSetoid) SETOID.
-Let list_setoid := L.list_isSetoid pair_setoid.
-Let option_setoid := option_isSetoid SETOID.
+
+Let pair_setoid : isSetoid (K * V) :=
+  @prod_isSetoid K V PROSET.(Proset_isSetoid) SETOID.
+
+Let list_setoid : isSetoid (list (K * V)) :=
+  L.list_isSetoid pair_setoid.
+
+Let option_setoid : isSetoid (option V) :=
+  option_isSetoid SETOID.
+
 #[local] Existing Instance option_setoid.
 
 #[global]
-Instance fpmap_isSetoid : isSetoid (fpmap K V) | 0 :=
+Instance fpmap_isSetoid : isSetoid (fpmap K V) :=
   { eqProp (m : fpmap K V) (m' : fpmap K V) := forall k : K, lookup k m == lookup k m'
   ; eqProp_Equivalence := relation_on_image_liftsEquivalence (pi_isSetoid (fun _ : K => option_setoid)).(eqProp_Equivalence) (fun m : fpmap K V => fun k : K => lookup k m)
   }.
@@ -286,9 +296,9 @@ Theorem lookup_setoid_spec (m : fpmap K V) (k : K) (v : V)
 Proof.
   split.
   - intros LOOK. inversion LOOK as [ | v' v'' EQ]; subst.
-    symmetry in H. rewrite lookup_spec in H. find* [q [KEY IN]] by H. unfold In. rewrite InA_alt. exists (q, v'). split; auto.
+    symmetry in H. rewrite lookup_spec in H. pose proof H as [q [KEY IN]]. unfold In. rewrite InA_alt. exists (q, v'). split; auto.
     split; [exact KEY | symmetry; exact EQ].
-  - intros IN. unfold In in IN. rewrite InA_alt in IN. find* ([q v'] & [KEY VALUE] & IN') by IN. cbn [fst snd] in KEY, VALUE.
+  - intros IN. unfold In in IN. rewrite InA_alt in IN. pose proof IN as ([q v'] & [KEY VALUE] & IN'). cbn [fst snd] in KEY, VALUE.
     assert (LOOK : lookup k m = Some v').
     { rewrite lookup_spec. exists q. auto. }
     rewrite LOOK. constructor. symmetry. exact VALUE.
@@ -338,9 +348,9 @@ Lemma lookup'_compat (xs : list (K * V)) (ys : list (K * V))
 Proof.
   revert ys EQ. induction xs as [ | [q v] xs IH]; intros [ | [q' v'] ys] EQ k.
   - reflexivity.
-  - specialize (EQ 0). inv EQ.
-  - specialize (EQ 0). inv EQ.
-  - obtain HEAD with 0 by EQ. inversion HEAD as [ | p p' [KEY VALUE]]; subst.
+  - pose proof (EQ 0) as HEAD. inv HEAD.
+  - pose proof (EQ 0) as HEAD. inv HEAD.
+  - pose proof (EQ 0) as HEAD. inversion HEAD as [ | p p' [KEY VALUE]]; subst.
     change (q == q') in KEY. change (v == v') in VALUE.
     assert (TAIL : @eqProp _ list_setoid xs ys) by exact (fun n => EQ (S n)).
     unfold lookup'. cbn [OrderedList.lookup fst].
@@ -357,22 +367,22 @@ Lemma lookup'_extensionality (xs : list (K * V)) (ys : list (K * V))
 Proof.
   revert ys SORTED_XS SORTED_YS EXT. induction xs as [ | [q v] xs IH]; intros [ | [q' v'] ys] SX SY EXT.
   - reflexivity.
-  - specialize (EXT q'). unfold lookup' in EXT. cbn [OrderedList.lookup fst] in EXT.
-    rewrite compare_refl in EXT. inv EXT.
-  - specialize (EXT q). unfold lookup' in EXT. cbn [OrderedList.lookup fst] in EXT.
-    rewrite compare_refl in EXT. inv EXT.
+  - pose proof (EXT q') as EXT_q'. unfold lookup' in EXT_q'. cbn [OrderedList.lookup fst] in EXT_q'.
+    rewrite compare_refl in EXT_q'. inv EXT_q'.
+  - pose proof (EXT q) as EXT_q. unfold lookup' in EXT_q. cbn [OrderedList.lookup fst] in EXT_q.
+    rewrite compare_refl in EXT_q. inv EXT_q.
   - rewrite OrderedList.sorted_cons_iff in SX, SY.
-    find* [HX TX] by SX. find* [HY TY] by SY. cbn [fst] in HX, HY.
+    pose proof SX as [HX TX]. pose proof SY as [HY TY]. cbn [fst] in HX, HY.
     assert (KEY : q == q').
     { destruct (compare q q') eqn: OBS; [now rewrite <- compare_Eq_iff | | ].
-      - specialize (EXT q). unfold lookup' in EXT. cbn [OrderedList.lookup fst] in EXT.
-        rewrite compare_refl, OBS in EXT. inv EXT.
-      - specialize (EXT q'). unfold lookup' in EXT. cbn [OrderedList.lookup fst] in EXT.
-        rewrite compare_refl in EXT. rewrite compare_Gt_flip in EXT by exact OBS. inv EXT.
+      - pose proof (EXT q) as EXT_q. unfold lookup' in EXT_q. cbn [OrderedList.lookup fst] in EXT_q.
+        rewrite compare_refl, OBS in EXT_q. inv EXT_q.
+      - pose proof (EXT q') as EXT_q'. unfold lookup' in EXT_q'. cbn [OrderedList.lookup fst] in EXT_q'.
+        rewrite compare_refl in EXT_q'. rewrite compare_Gt_flip in EXT_q' by exact OBS. inv EXT_q'.
     }
     assert (VALUE : v == v').
-    { specialize (EXT q). unfold lookup' in EXT. cbn [OrderedList.lookup fst] in EXT.
-      rewrite <- compare_Eq_iff in KEY. rewrite compare_refl, KEY in EXT. inv EXT. assumption.
+    { pose proof (EXT q) as EXT_q. unfold lookup' in EXT_q. cbn [OrderedList.lookup fst] in EXT_q.
+      rewrite <- compare_Eq_iff in KEY. rewrite compare_refl, KEY in EXT_q. inv EXT_q. assumption.
     }
     assert (TAIL : forall k, lookup' k xs == lookup' k ys).
     { intros k. destruct (compare k q) eqn: OBS.
@@ -395,11 +405,11 @@ Proof.
           rewrite <- compare_compatWith_eqProp with (x := k) (x' := k) (y := q) (y' := q') by (assumption || reflexivity). exact OBS.
         }
         unfold lookup'. rewrite LX, LY. reflexivity.
-      - specialize (EXT k). unfold lookup' in EXT. cbn [OrderedList.lookup fst] in EXT.
-        rewrite <- compare_compatWith_eqProp with (x := k) (x' := k) (y := q) (y' := q') in EXT by (assumption || reflexivity).
-        rewrite OBS in EXT. exact EXT.
+      - pose proof (EXT k) as EXT_k. unfold lookup' in EXT_k. cbn [OrderedList.lookup fst] in EXT_k.
+        rewrite <- compare_compatWith_eqProp with (x := k) (x' := k) (y := q) (y' := q') in EXT_k by (assumption || reflexivity).
+        rewrite OBS in EXT_k. exact EXT_k.
     }
-    obtain REST with ys TX TY TAIL by IH.
+    obtain REST with TX TY TAIL by IH.
     intros [ | n]; simpl; [constructor; split; assumption | exact (REST n)].
 Qed.
 
@@ -418,11 +428,14 @@ Section ORDERED_MAP.
 
 Context {K : Type} {V : Type} {PK : isProset K} {OK : hsOrd K} {PV : isProset V} {OV : hsOrd V}.
 
-#[local] Existing Instances pair_isProset pair_hsOrd.
+#[local] Existing Instance pair_isProset.
+#[local] Existing Instance pair_hsOrd.
 
-Let entries_proset := @list_lexicographical_order (K * V) (@pair_isProset K V PK PV OK OV) (@pair_hsOrd K V PK PV OK OV).
+Let entries_proset : isProset (list (K * V)) :=
+  @list_lexicographical_order (K * V) (@pair_isProset K V PK PV OK OV) (@pair_hsOrd K V PK PV OK OV).
 
-Let entries_ord := @list_hsOrd (K * V) (@pair_isProset K V PK PV OK OV) (@pair_hsOrd K V PK PV OK OV).
+Let entries_ord : hsOrd (list (K * V)) :=
+  @list_hsOrd (K * V) (@pair_isProset K V PK PV OK OV) (@pair_hsOrd K V PK PV OK OV).
 
 #[global, refine]
 Instance fpmap_isProset : isProset (fpmap K V) :=
@@ -454,12 +467,14 @@ Section MAP.
 
 Context {K : Type} {V : Type} {W : Type} {PROSET : isProset K} {ORD : hsOrd K}.
 
-#[refine]
-Definition map (f : V -> W) (m : fpmap K V) : fpmap K W :=
-  {| FinitePartialMap.tree := BalancedTree.map (fun p => (fst p, f (snd p))) m.(FinitePartialMap.tree); FinitePartialMap.data_isSorted := _ |}.
+Lemma map_sorted (f : V -> W) (m : fpmap K V)
+  : isSorted compare (L.map fst (BalancedTree.data (BalancedTree.map (fun p => (fst p, f (snd p))) m.(FinitePartialMap.tree)))) = true.
 Proof.
   rewrite BalancedTree.data_map, L.map_map. cbn [fst]. eapply FinitePartialMap.data_isSorted.
-Defined.
+Qed.
+
+Definition map (f : V -> W) (m : fpmap K V) : fpmap K W :=
+  {| FinitePartialMap.tree := BalancedTree.map (fun p => (fst p, f (snd p))) m.(FinitePartialMap.tree); FinitePartialMap.data_isSorted := map_sorted f m |}.
 
 Lemma data_map (f : V -> W) (m : fpmap K V)
   : FinitePartialMap.data (map f m) = L.map (fun p => (fst p, f (snd p))) (FinitePartialMap.data m).
@@ -468,7 +483,7 @@ Proof.
 Qed.
 
 Lemma lookup_map (f : V -> W) (m : fpmap K V) (k : K)
-  : lookup k (map f m) = option_map f (lookup k m).
+  : lookup k (map f m) = f .@ (lookup k m).
 Proof.
   rewrite !lookup_data, data_map. unfold lookup'.
   generalize (FinitePartialMap.data m) as xs. intros xs.
@@ -487,7 +502,7 @@ Instance map_compat
   : Proper ((eqProp ==> eqProp) ==> eqProp ==> eqProp) (@map K V W PROSET ORD).
 Proof.
   intros f g FG m m' EXT k. rewrite !lookup_map.
-  specialize (EXT k). destruct (lookup k m), (lookup k m'); inv EXT; simpl; constructor.
+  pose proof (EXT k) as EXT_k. destruct (lookup k m), (lookup k m'); inv EXT_k; simpl; constructor.
   now eapply FG.
 Qed.
 
@@ -507,8 +522,8 @@ Instance fpmap_FunctorLaws {K : Type} {PROSET : isProset K} {ORD : hsOrd K}
 Proof.
   split.
   - intros A B f m m' EQ k. change (option_eqProp eq (lookup k (map f m)) (lookup k (map f m'))).
-    rewrite !lookup_map. specialize (EQ k). apply option_eqProp_iff_eq in EQ.
-    rewrite EQ. reflexivity.
+    rewrite !lookup_map. pose proof (EQ k) as EQ_k. setoid_rewrite option_eqProp_iff_eq in EQ_k.
+    rewrite EQ_k. reflexivity.
   - intros A B C f g m k. change (option_eqProp eq (lookup k (map (compose g f) m)) (lookup k (map g (map f m)))).
     rewrite !lookup_map. destruct (lookup k m); reflexivity.
   - intros A m k. change (option_eqProp eq (lookup k (map id m)) (lookup k m)).
@@ -551,14 +566,14 @@ Proof.
 Qed.
 
 Theorem lookup_insert_ne_eq (k : K) (v : V) (m : fpmap K V) (k0 : K)
-  (NE : k0 <> k)
+  (NE : k0 ≠ k)
   : lookup k0 (insert k v m) = lookup k0 m.
 Proof.
   eapply lookup_insert_ne. now rewrite Poset_eqProp_spec.
 Qed.
 
 Theorem lookup_remove_ne_eq (k : K) (m : fpmap K V) (k0 : K)
-  (NE : k0 <> k)
+  (NE : k0 ≠ k)
   : lookup k0 (remove k m) = lookup k0 m.
 Proof.
   eapply lookup_remove_ne. now rewrite Poset_eqProp_spec.
@@ -566,13 +581,151 @@ Qed.
 
 End DISCRETE.
 
+Section INDEX_MAP.
+
+Context {K : Type} {POSET : isPoset K} {ORD : HsOrd K}.
+
+Fixpoint index_map (start : nat) (ks : list K) : fpmap K nat :=
+  match ks with
+  | [] => empty
+  | k :: ks' => insert k start (index_map (S start) ks')
+  end.
+
+Theorem lookup_index_map {K_hasEqDec : hasEqDec K} (start : nat) (ks : list K) (k : K)
+  : lookup k (index_map start ks) = option_map (Nat.add start) (list_index k ks).
+Proof.
+  revert start. induction ks as [ | k' ks IH]; intros start; simpl.
+  - eapply lookup_empty.
+  - destruct (K_hasEqDec k k') as [<- | NE].
+    + rewrite lookup_insert_eq. simpl. now rewrite Nat.add_0_r.
+    + rewrite lookup_insert_ne_eq by exact NE. rewrite IH.
+      destruct (list_index k ks) as [i | ]; simpl; [now rewrite Nat.add_succ_r | reflexivity].
+Qed.
+
+Fixpoint tabulate {V : Type} (f : K -> V) (ks : list K) : fpmap K V :=
+  match ks with
+  | [] => empty
+  | k :: ks' => insert k (f k) (tabulate f ks')
+  end.
+
+Theorem lookup_tabulate {K_hasEqDec : hasEqDec K} {V : Type} (f : K -> V) (ks : list K) (k : K)
+  : lookup k (tabulate f ks) = if L.in_dec K_hasEqDec k ks then Some (f k) else None.
+Proof.
+  induction ks as [ | k' ks IH]; cbn [tabulate].
+  - rewrite lookup_empty. reflexivity.
+  - destruct (L.in_dec K_hasEqDec k (k' :: ks)) as [IN | NOT_IN], (K_hasEqDec k k') as [<- | NE].
+    + eapply lookup_insert_eq.
+    + rewrite lookup_insert_ne_eq by exact NE. rewrite IH. destruct IN as [EQ | IN]; [congruence | ].
+      destruct (L.in_dec K_hasEqDec k ks) as [_ | NOT_IN]; [reflexivity | contradiction].
+    + contradiction NOT_IN. now left.
+    + rewrite lookup_insert_ne_eq by exact NE. rewrite IH.
+      destruct (L.in_dec K_hasEqDec k ks) as [IN | _]; [ | reflexivity]. contradiction NOT_IN. now right.
+Qed.
+
+Fixpoint group {V : Type} (kvs : list (K * V)) : fpmap K (list V) :=
+  match kvs with
+  | [] => empty
+  | (k, v) :: kvs' => let m := group kvs' in insert k (v :: maybe [] id (lookup k m)) m
+  end.
+
+Theorem in_lookup_group {K_hasEqDec : hasEqDec K} {V : Type} (kvs : list (K * V)) (k : K) (v : V)
+  : L.In v (maybe [] id (lookup k (group kvs))) <-> L.In (k, v) kvs.
+Proof.
+  induction kvs as [ | [k' v'] kvs IH]; cbn [group].
+  - rewrite lookup_empty. simpl. tauto.
+  - destruct (K_hasEqDec k k') as [<- | NE].
+    + rewrite lookup_insert_eq. simpl. rewrite IH. split.
+      * intros [<- | IN]; [now left | now right].
+      * intros [EQ | IN].
+        { inv EQ. now left. }
+        { now right. }
+    + rewrite lookup_insert_ne_eq by exact NE. rewrite IH. split.
+      * intros IN. now right.
+      * intros [EQ | IN].
+        { inv EQ. contradiction. }
+        { exact IN. }
+Qed.
+
+Fixpoint of_list {V : Type} (kvs : list (K * V)) : fpmap K V :=
+  match kvs with
+  | [] => empty
+  | (k, v) :: kvs' => insert k v (of_list kvs')
+  end.
+
+Theorem lookup_of_list_sound {K_hasEqDec : hasEqDec K} {V : Type} (kvs : list (K * V)) (k : K) (v : V)
+  (LOOKUP : lookup k (of_list kvs) = Some v)
+  : L.In (k, v) kvs.
+Proof.
+  induction kvs as [ | [k' v'] kvs IH]; cbn [of_list] in LOOKUP.
+  - now rewrite lookup_empty in LOOKUP.
+  - destruct (K_hasEqDec k k') as [<- | NE].
+    + rewrite lookup_insert_eq in LOOKUP. inv LOOKUP. now left.
+    + rewrite lookup_insert_ne_eq in LOOKUP by exact NE. right. now eapply IH.
+Qed.
+
+Theorem lookup_of_list_complete {K_hasEqDec : hasEqDec K} {V : Type} (kvs : list (K * V)) (k : K) (v : V)
+  (IN : L.In (k, v) kvs)
+  : exists v', lookup k (of_list kvs) = Some v'.
+Proof.
+  induction kvs as [ | [k' v'] kvs IH]; cbn [of_list]; simpl in IN; [contradiction | ].
+  destruct (K_hasEqDec k k') as [<- | NE].
+  - exists v'. eapply lookup_insert_eq.
+  - rewrite lookup_insert_ne_eq by exact NE. destruct IN as [EQ | IN].
+    + inv EQ. contradiction.
+    + now eapply IH.
+Qed.
+
+End INDEX_MAP.
+
+Section INDEXED.
+
+Context {V : Type}.
+
+Fixpoint indexed_from (start : BinNums.N) (xs : list V) : fpmap BinNums.N V :=
+  match xs with
+  | [] => FPM.empty
+  | x :: xs' => FPM.insert start x (indexed_from (N.succ start) xs')
+  end.
+
+Definition indexed : list V -> fpmap BinNums.N V :=
+  indexed_from 0%N.
+
+Lemma lookup_indexed_from (start : BinNums.N) (xs : list V) (i : nat)
+  : FPM.lookup (start + N.of_nat i)%N (indexed_from start xs) = L.nth_error xs i.
+Proof.
+  revert start i. induction xs as [ | x xs IH]; intros start i.
+  - simpl. rewrite FPM.lookup_empty. now destruct i.
+  - destruct i as [ | i].
+    + simpl. rewrite N.add_0_r. eapply FPM.lookup_insert_eq.
+    + cbn [indexed_from L.nth_error]. rewrite FPM.lookup_insert_ne_eq.
+      * rewrite Nat2N.inj_succ, N.add_succ_r, <- N.add_succ_l. eapply IH.
+      * intros SAME. rewrite Nat2N.inj_succ in SAME. lia.
+Qed.
+
+Corollary lookup_indexed (xs : list V) (q : BinNums.N)
+  : FPM.lookup q (indexed xs) = L.nth_error xs (N.to_nat q).
+Proof.
+  unfold indexed. rewrite <- N.add_0_l with (n := q) at 1.
+  rewrite <- N2Nat.id with (a := q) at 1. eapply lookup_indexed_from.
+Qed.
+
+Corollary lookup_indexed_nat (xs : list V) (q : nat)
+  : FPM.lookup (N.of_nat q) (indexed xs) = L.nth_error xs q.
+Proof.
+  rewrite lookup_indexed, Nat2N.id. reflexivity.
+Qed.
+
+End INDEXED.
+
 Section FSET_MAP.
 
 Context {K : Type} {Y : Type} {PK : isProset K} {OK : hsOrd K} {PY : isProset Y} {OY : hsOrd Y}.
 
-#[local] Existing Instances pair_isProset pair_hsOrd.
+#[local] Existing Instance pair_isProset.
+#[local] Existing Instance pair_hsOrd.
 
-Let table_setoid := @fpmap_isSetoid K (fset Y) PK OK (@fset_isSetoid Y PY OY).
+Let table_setoid : isSetoid (fpmap K (fset Y)) :=
+  @fpmap_isSetoid K (fset Y) PK OK (@fset_isSetoid Y PY OY).
 
 #[local] Existing Instance table_setoid.
 
@@ -594,8 +747,8 @@ Instance lookup_set_eqPropCompatible2
   : eqPropCompatible2 (@lookup_set).
 Proof.
   intros table table' k k' EXT EQ. rewrite lookup_set_compat_key with (k' := k') by exact EQ.
-  specialize (EXT k'). unfold lookup_set.
-  destruct (lookup k' table), (lookup k' table'); inv EXT; reflexivity || assumption.
+  pose proof (EXT k') as EXT_k'. unfold lookup_set.
+  destruct (lookup k' table), (lookup k' table'); inv EXT_k'; reflexivity || assumption.
 Qed.
 
 Definition add (k : K) (y : Y) (table : fpmap K (fset Y)) : fpmap K (fset Y) :=
@@ -668,12 +821,12 @@ Proof.
   assert (MEM : forall y, FS.In y (lookup_set (fromList facts) k) <-> FS.In y (lookup_set (fromList facts') k)).
   { intros y. rewrite !fromList_correct. eapply EXT. }
   destruct (lookup k (fromList facts)) as [ys | ] eqn: LOOK; destruct (lookup k (fromList facts')) as [ys' | ] eqn: LOOK'; constructor || idtac.
-  - rewrite FS.eq_spec. intros y. specialize (MEM y). unfold lookup_set in MEM.
-    now rewrite LOOK, LOOK' in MEM.
+  - rewrite FS.eq_spec. intros y. pose proof (MEM y) as MEM_y. unfold lookup_set in MEM_y.
+    now rewrite LOOK, LOOK' in MEM_y.
   - obtain (y & IN) with LOOK by fromList_nonempty.
-    specialize (MEM y). unfold lookup_set in MEM. rewrite LOOK, LOOK', FS.in_empty_iff in MEM. tauto.
+    pose proof (MEM y) as MEM_y. unfold lookup_set in MEM_y. rewrite LOOK, LOOK', FS.in_empty_iff in MEM_y. tauto.
   - obtain (y & IN) with LOOK' by fromList_nonempty.
-    specialize (MEM y). unfold lookup_set in MEM. rewrite LOOK, LOOK', FS.in_empty_iff in MEM. tauto.
+    pose proof (MEM y) as MEM_y. unfold lookup_set in MEM_y. rewrite LOOK, LOOK', FS.in_empty_iff in MEM_y. tauto.
 Qed.
 
 Definition fromFSet (facts : fset (K * Y)) : fpmap K (fset Y) :=
@@ -730,14 +883,14 @@ Lemma in_seed_facts_iff (k : K) (y : Y)
 Proof.
   rewrite seed_facts_spec. unfold FS.In. rewrite !InA_alt. split.
   - intros ([q w] & [KEY VALUE] & IN). cbn [fst snd] in KEY, VALUE.
-    rewrite in_flat_map in IN. find* (q' & IN_Q & IN') by IN.
-    rewrite L.in_map_iff in IN'. find* (w' & EQ & IN_W) by IN'. inv EQ.
+    rewrite in_flat_map in IN. pose proof IN as (q' & IN_Q & IN').
+    rewrite L.in_map_iff in IN'. pose proof IN' as (w' & EQ & IN_W). inv EQ.
     split.
     + exists q. auto.
     + rewrite lookup_set_compat_key with (k' := q) by exact KEY. exists w. auto.
   - intros [(q & KEY & IN_Q) IN_Y].
     rewrite lookup_set_compat_key with (k' := q) in IN_Y by exact KEY.
-    find* (w & VALUE & IN_W) by IN_Y.
+    pose proof IN_Y as (w & VALUE & IN_W).
     exists (q, w). split; [split; assumption | ].
     rewrite in_flat_map. exists q. split; auto. rewrite L.in_map_iff. exists w. auto.
 Qed.
@@ -770,11 +923,18 @@ Qed.
 
 End FSET_MAP.
 
+Lemma lookup_set_map {K : Type} {Y : Type} {Y' : Type} {PK : isProset K} {OK : hsOrd K} {PY : isProset Y} {OY : hsOrd Y} {PY' : isProset Y'} {OY' : hsOrd Y'} (f : Y -> Y') (table : fpmap K (fset Y)) (k : K)
+  : lookup_set (map (FS.map f) table) k = FS.map f (lookup_set table k).
+Proof.
+  unfold lookup_set. rewrite lookup_map. destruct (lookup k table); reflexivity.
+Qed.
+
 Section INITIAL_COMPAT.
 
 Context {K : Type} {Y : Type} {PK : isProset K} {OK : hsOrd K} {PY : isProset Y} {OY : hsOrd Y}.
 
-#[local] Existing Instances pair_isProset pair_hsOrd.
+#[local] Existing Instance pair_isProset.
+#[local] Existing Instance pair_hsOrd.
 
 #[global]
 Instance initial_facts_eqPropCompatible2
@@ -796,21 +956,136 @@ Context {K : Type} {Y : Type} {PK : isPoset K} {OK : HsOrd K} {PY : isPoset Y} {
 Theorem fromList_correct_eq (facts : list (K * Y)) (k : K) (y : Y)
   : L.In y (FSet.data (lookup_set (fromList facts) k)) <-> L.In (k, y) facts.
 Proof.
-  rewrite <- !InA_eqProp_iff. eapply fromList_correct.
+  rewrite <- !InA_eqProp_iff. now setoid_rewrite <- fromList_correct.
 Qed.
 
 Theorem fromFSet_correct_eq (facts : fset (K * Y)) (k : K) (y : Y)
   : L.In y (FSet.data (lookup_set (fromFSet facts) k)) <-> L.In (k, y) (FSet.data facts).
 Proof.
-  rewrite <- !InA_eqProp_iff. eapply fromFSet_correct.
+  rewrite <- !InA_eqProp_iff. now setoid_rewrite <- fromFSet_correct.
 Qed.
 
 Theorem in_initial_facts_eq_iff (nodes : fset K) (seed : fpmap K (fset Y)) (k : K) (y : Y)
   : L.In (k, y) (FSet.data (initial_facts nodes seed)) <-> (L.In k (FSet.data nodes) /\ L.In y (FSet.data (lookup_set seed k))).
 Proof.
-  rewrite <- !InA_eqProp_iff. eapply in_initial_facts_iff.
+  rewrite <- !InA_eqProp_iff. now setoid_rewrite <- in_initial_facts_iff.
 Qed.
 
 End FSET_MAP_DISCRETE.
 
 End FPM.
+
+Module BinaryNumbering.
+
+#[local] Open Scope type_scope.
+
+Section NUMBERING.
+Context {A : Type} {A_hasEqDec : hasEqDec A} {A_isPoset : isPoset A} {A_HsOrd : HsOrd A}.
+
+Fixpoint index_map (start : BinNums.N) (xs : list A) : fpmap A BinNums.N :=
+  match xs with
+  | [] => FPM.empty
+  | x :: xs' => FPM.insert x start (index_map (N.succ start) xs')
+  end.
+
+Lemma lookup_index_map (start : BinNums.N) (xs : list A) (x : A)
+  : FPM.lookup x (index_map start xs) = option_map (fun i => (start + N.of_nat i)%N) (list_index x xs).
+Proof.
+  revert start. induction xs as [ | x' xs IH]; intros start; cbn [index_map].
+  - rewrite FPM.lookup_empty. reflexivity.
+  - cbn [list_index]. destruct (A_hasEqDec x x') as [<- | NE].
+    + rewrite FPM.lookup_insert_eq. simpl. now rewrite N.add_0_r.
+    + rewrite FPM.lookup_insert_ne_eq by exact NE. rewrite IH.
+      destruct (list_index x xs) as [i | ]; simpl fmap; cbn [option_map]; [ | reflexivity].
+      rewrite Nat2N.inj_succ, N.add_succ_r, N.add_succ_l. reflexivity.
+Qed.
+
+Variable items : list A.
+
+Definition encode : A -> BinNums.N :=
+  let HACK go := go (index_map 1 items) in
+  HACK $ fun table => fun x => maybe 0%N id (FPM.lookup x table).
+
+Definition decode (default : A) : BinNums.N -> A :=
+  let HACK go := go (FPM.indexed_from 1 items) in
+  HACK $ fun table => fun q => maybe default id (FPM.lookup q table).
+
+Definition codes : list BinNums.N :=
+  FSet.data (FS.fromList (map encode items)).
+
+Lemma encode_spec (x : A)
+  : encode x = maybe 0%N (fun i => (1 + N.of_nat i)%N) (list_index x items).
+Proof.
+  unfold encode, B.dollar. rewrite lookup_index_map.
+  destruct (list_index x items); reflexivity.
+Qed.
+
+Lemma decode_encode (default : A) (x : A)
+  (MEMBER : L.In x items)
+  : decode default (encode x) = x.
+Proof.
+  obtain (i & INDEX) with MEMBER by list_index_complete.
+  rewrite encode_spec, INDEX. unfold decode, B.dollar.
+  change (maybe default id (FPM.lookup (1 + N.of_nat i)%N (FPM.indexed_from 1 items)) = x).
+  rewrite FPM.lookup_indexed_from. obtain EQ with INDEX by list_index_sound.
+  now rewrite EQ.
+Qed.
+
+Lemma encode_zero (x : A)
+  : encode x = 0%N <-> ~ L.In x items.
+Proof.
+  rewrite encode_spec. destruct (list_index x items) as [i | ] eqn: INDEX; simpl.
+  - split.
+    + intros ZERO. change ((1 + N.of_nat i)%N = 0%N) in ZERO. lia.
+    + intros ABSENT. exfalso. eapply ABSENT. obtain NTH with INDEX by list_index_sound.
+      eapply L.nth_error_In. exact NTH.
+  - split; [ | reflexivity]. intros _ MEMBER.
+    obtain (i & INDEX') with MEMBER by list_index_complete. congruence.
+Qed.
+
+Lemma codes_spec (q : BinNums.N)
+  : L.In q codes <-> exists x, L.In x items /\ encode x = q.
+Proof.
+  unfold codes. rewrite FS.in_fromList_eq_iff, L.in_map_iff.
+  split.
+  - intros (x & FIRST & SECOND). exists x. now split.
+  - intros (x & FIRST & SECOND). exists x. now split.
+Qed.
+
+Lemma codes_decode (default : A) (q : BinNums.N)
+  (CODE : L.In q codes)
+  : L.In (decode default q) items /\ encode (decode default q) = q /\ q ≠ 0%N.
+Proof.
+  rewrite codes_spec in CODE. destruct CODE as (x & MEMBER & <-).
+  rewrite decode_encode by exact MEMBER. splits; [exact MEMBER | reflexivity | ].
+  intros ZERO. rewrite encode_zero in ZERO. contradiction.
+Qed.
+
+Lemma encode_injective (x : A) (x' : A)
+  (MEMBER : L.In x items)
+  (MEMBER' : L.In x' items)
+  (SAME : encode x = encode x')
+  : x = x'.
+Proof.
+  rewrite <- decode_encode with (default := x) (x := x) by exact MEMBER.
+  rewrite <- decode_encode with (default := x) (x := x') by exact MEMBER'.
+  now rewrite SAME.
+Qed.
+
+Lemma lookup_indexed_before (xs : list A) (start : BinNums.N) (q : BinNums.N)
+  (BEFORE : (q < start)%N)
+  : FPM.lookup q (FPM.indexed_from start xs) = None.
+Proof.
+  revert start BEFORE. induction xs as [ | x xs IH]; intros start BEFORE; cbn [FPM.indexed_from].
+  - eapply FPM.lookup_empty.
+  - rewrite FPM.lookup_insert_ne_eq by lia. eapply IH. lia.
+Qed.
+
+Corollary decode_zero (default : A)
+  : decode default 0%N = default.
+Proof.
+  unfold decode, B.dollar. rewrite lookup_indexed_before by lia. reflexivity.
+Qed.
+
+End NUMBERING.
+End BinaryNumbering.

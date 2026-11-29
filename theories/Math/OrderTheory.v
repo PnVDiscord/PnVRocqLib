@@ -1,4 +1,5 @@
 Require Import PnV.Prelude.Prelude.
+Require Import PnV.Prelude.PnVTacs.
 
 #[local] Infix "\in" := E.In.
 #[local] Infix "\subseteq" := E.isSubsetOf.
@@ -438,7 +439,7 @@ Proof.
     + rewrite <- H. eapply inf_X_isInfimumOf_X; eauto with *.
     + eapply H, inf_X_isInfimumOf_X; eauto with *.
   - intros H_infimum z. split; ii.
-    + rewrite H. eapply H_infimum .
+    + rewrite H. eapply H_infimum.
       intros lower_bound lower_bound_in. unnw.
       exact (lower_bound_in x IN).
     + eapply H_infimum; eauto with *.
@@ -562,8 +563,8 @@ Class isWoset (A : Type) {SETOID : isSetoid A} : Type :=
 
 Abbreviation isExtensional R := (forall x, forall y, (forall z, R z x <-> R z y) -> x == y).
 
-Definition wlt {A : Type} {SETOID : isSetoid A} {WOSET : isWoset A} (x : A) (y : A) : Prop :=
-  wltProp (isWellPoset := @Woset_isWellPoset A SETOID WOSET) x y.
+Definition wlt {A : Type} {SETOID : isSetoid A} {WOSET : isWoset A} : A -> A -> Prop :=
+  wltProp (isWellPoset := @Woset_isWellPoset A SETOID WOSET).
 
 #[global] Infix "≺" := wlt.
 
@@ -572,8 +573,8 @@ Lemma Woset_extensional {A : Type} {SETOID : isSetoid A} {WOSET : isWoset A} (x 
 Proof.
   split; intros EQ.
   - intros z. split; intros H_LT.
-    + eapply Woset_eqPropCompatible2; cycle -1; eauto with *.
-    + eapply Woset_eqPropCompatible2; cycle -1; eauto with *.
+    + rewrite_prj1 Woset_eqPropCompatible2; eauto with *.
+    + rewrite_prj1 Woset_eqPropCompatible2; eauto with *.
   - eapply Woset_ext_eq. exact EQ.
 Qed.
 
@@ -583,18 +584,18 @@ Add Parametric Morphism {A : Type} {SETOID : isSetoid A} {WOSET : @isWoset A SET
   as Woset_wlt_eqProp.
 Proof.
   intros a1 b1 EQ1 a2 b2 EQ2. split; intros H_lt.
-  - eapply Woset_eqPropCompatible2; eauto; symmetry; eauto.
-  - eapply Woset_eqPropCompatible2; eauto.
+  - rewrite_prj1 Woset_eqPropCompatible2; eauto; symmetry; eauto.
+  - rewrite_prj1 Woset_eqPropCompatible2; eauto.
 Qed.
 
 Module O.
 
 #[projections(primitive)]
 Record Ord : Type :=
-  { carrier :> Type
+  { carrier : Type
   ; carrier_isSetoid : isSetoid carrier
   ; carrier_isWoset : isWoset carrier
-  }.
+  } as alpha.
 
 #[global] Existing Instance carrier_isSetoid.
 
@@ -915,25 +916,25 @@ Qed.
 Lemma join_lattice_le_elim_l (x1 : D) (x2 : D)
   : forall x : D, join_lattice x1 x2 =< x -> x1 =< x.
 Proof.
-  intros x le_x. apply join_lattice_spec in le_x; done!.
+  intros x le_x. rewrite_prj1 join_lattice_spec in le_x; done!.
 Qed.
 
 Lemma join_lattice_le_elim_r (x1 : D) (x2 : D)
   : forall x : D, join_lattice x1 x2 =< x -> x2 =< x.
 Proof.
-  intros x le_x. apply join_lattice_spec in le_x; done!.
+  intros x le_x. rewrite_prj1 join_lattice_spec in le_x; done!.
 Qed.
 
 Lemma join_lattice_le_intro (x1 : D) (x2 : D)
   : forall x : D, x1 =< x -> x2 =< x -> join_lattice x1 x2 =< x.
 Proof.
-  ii; eapply join_lattice_spec; done!.
+  ii; rewrite_prj1 join_lattice_spec; done!.
 Qed.
 
 Lemma bot_lattice_le_intro
   : forall x : D, bot_lattice =< x.
 Proof.
-  ii; eapply bot_lattice_spec; done!.
+  ii; rewrite_prj1 bot_lattice_spec; done!.
 Qed.
 
 End UPPER_SEMILATTICE.

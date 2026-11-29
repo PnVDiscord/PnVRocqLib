@@ -43,35 +43,35 @@ Lemma option_pair_code_inj {A : Type@{Set_u}} (tag : nat -> A) (pair : A * A -> 
   : forall p : option A * option A, forall q : option A * option A, option_pair_code tag pair p = option_pair_code tag pair q -> p = q.
 Proof.
   intros [[x | ] [y | ]] [[x' | ] [y' | ]] EQ; unfold option_pair_code in EQ.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
-    find* EQ_xy by (PAIR_INJ _ _ H0). inv EQ_xy. reflexivity.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
+    obtain EQ_xy with H0 by PAIR_INJ. inv EQ_xy. reflexivity.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair. reflexivity.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair. reflexivity.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair. reflexivity.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair. reflexivity.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair.
     obtain Htag with H0 by TAG_INJ. discriminate Htag.
-  - find* EQ_pair by (PAIR_INJ _ _ EQ). inv EQ_pair. reflexivity.
+  - obtain EQ_pair with EQ by PAIR_INJ. inv EQ_pair. reflexivity.
 Qed.
 
 Lemma Cardinality_ofType_option_prod_le_self_of_nat_le_square_le (A : Type@{Set_u})
@@ -101,7 +101,7 @@ Proof.
   - reflexivity.
   - discriminate EQ.
   - discriminate EQ.
-  - injection EQ as EQ_code. find* EQ_pair by (PAIR_INJ _ _ EQ_code).
+  - injection EQ as EQ_code. obtain EQ_pair with EQ_code by PAIR_INJ.
     injection EQ_pair as EQ_x EQ_pack. subst y. f_equal. eapply IH. eapply PACK_INJ. exact EQ_pack.
 Qed.
 
@@ -112,7 +112,7 @@ Lemma Cardinality_ofType_list_le_self_of_nat_le_square_le (A : Type@{Set_u})
 Proof.
   destruct SQUARE_LE as [pair pair_cong pair_inj].
   obtain OPTION_LE with NAT_LE by Cardinal2.Cardinality_ofType_option_le_self_of_nat_le.
-  find* OPTION_LE' by OPTION_LE.
+  pose proof OPTION_LE as OPTION_LE'.
   destruct OPTION_LE as [pack pack_cong pack_inj].
   transitivity (Cardinality.ofType (option A)).
   - eapply Cardinal2.Cardinality_ofType_le_ofType with (f := encode_list_by_pair pair pack).
@@ -169,7 +169,7 @@ Lemma Cardinality_ofType_rose_lt_of_lt_uncountable_square_le (A : Type@{Set_u}) 
   (SQUARE : forall B : Type@{Set_u}, Cardinality.ofType nat =< Cardinality.ofType B -> Cardinality.ofType (B * B) =< Cardinality.ofType B)
   : Cardinality.ofType (B.rose A) ≨ kappa.
 Proof.
-  find* [A_LE_NAT | NAT_LE_A] by (Cardinal1.Cardinality_le_total (Cardinality.ofType A) (Cardinality.ofType nat)).
+  pose proof (Cardinal1.Cardinality_le_total (Cardinality.ofType A) (Cardinality.ofType nat)) as [A_LE_NAT | NAT_LE_A].
   - eapply Cardinal1.Cardinality_le_lt_lt.
     + transitivity (Cardinality.ofType (list (nat + nat))).
       * destruct A_LE_NAT as [f f_cong f_inj].
@@ -228,8 +228,8 @@ Proof.
   obtain CARD_ALPHA_LT_KAPPA with ALPHA_ORD K_CARDINAL ALPHA_LT by Cardinal1.card_children_lt_card_of_rLt.
   assert (CARD_KAPPA_LE : card kappa =< Cardinality.ofType A).
   { obtain CARD_KAPPA with K_CARDINAL by Cardinal1.isCardinal_elim.
-    rewrite Cardinal1.Cardinality_le_iff. rewrite (Cardinal1.Cardinality_toTree_eq_intro (card kappa) kappa CARD_KAPPA).
-    rewrite (Cardinal1.Cardinality_toTree_eq_intro (Cardinality.ofType A) kappa K_CARD). reflexivity.
+    rewrite Cardinal1.Cardinality_le_iff. rewrite Cardinal1.Cardinality_toTree_eq_intro with (CARDINAL := CARD_KAPPA).
+    rewrite Cardinal1.Cardinality_toTree_eq_intro with (CARDINAL := K_CARD). reflexivity.
   }
   eapply Cardinal1.Cardinality_le_lt_lt.
   - exact STRICT_LE.
@@ -260,8 +260,8 @@ Proof.
     exists pick.
     - intros i j EQ. change (i = j) in EQ. subst j. reflexivity.
     - intros [x Hx] [y Hy] EQ. unfold Idx in *. simpl in *.
-      find* PICKx by (PICK (@exist A (fun z : A => Aczel.isElemOf kappa (rank z) (rank a) \/ Aczel.eqTree (Aczel.childnodes kappa (rank z)) (Aczel.childnodes kappa (rank a))) x Hx)).
-      find* PICKy by (PICK (@exist A (fun z : A => Aczel.isElemOf kappa (rank z) (rank a) \/ Aczel.eqTree (Aczel.childnodes kappa (rank z)) (Aczel.childnodes kappa (rank a))) y Hy)).
+      obtain PICKx with (@exist A (fun z : A => Aczel.isElemOf kappa (rank z) (rank a) \/ Aczel.eqTree (Aczel.childnodes kappa (rank z)) (Aczel.childnodes kappa (rank a))) x Hx) by PICK.
+      obtain PICKy with (@exist A (fun z : A => Aczel.isElemOf kappa (rank z) (rank a) \/ Aczel.eqTree (Aczel.childnodes kappa (rank z)) (Aczel.childnodes kappa (rank a))) y Hy) by PICK.
       destruct (pick (@exist A (fun z : A => Aczel.isElemOf kappa (rank z) (rank a) \/ Aczel.eqTree (Aczel.childnodes kappa (rank z)) (Aczel.childnodes kappa (rank a))) x Hx)) as [[x' Hx'] | ] eqn:PICK_X; destruct (pick (@exist A (fun z : A => Aczel.isElemOf kappa (rank z) (rank a) \/ Aczel.eqTree (Aczel.childnodes kappa (rank z)) (Aczel.childnodes kappa (rank a))) y Hy)) as [[y' Hy'] | ] eqn:PICK_Y; simpl in *.
       + injection EQ as STRICT_EQ. eapply Cardinal2.sig_eq_from_proj1. simpl.
         rewrite <- PICKx. rewrite <- PICKy. exact STRICT_EQ.
@@ -287,6 +287,7 @@ Variable nat_embed : nat -> A.
 
 Hypothesis nat_embed_inj : forall n : nat, forall m : nat, nat_embed n = nat_embed m -> n = m.
 
+#[projections(primitive)]
 Record square_state : Type :=
   mk_square_state
   { st_carrier : Type@{Set_u}
@@ -299,7 +300,7 @@ Record square_state : Type :=
   ; st_code : st_carrier * st_carrier -> st_carrier
   ; st_code_cong : forall x1 : st_carrier, forall x2 : st_carrier, forall y1 : st_carrier, forall y2 : st_carrier, @eqProp st_carrier st_isSetoid x1 x2 -> @eqProp st_carrier st_isSetoid y1 y2 -> @eqProp st_carrier st_isSetoid (st_code (x1, y1)) (st_code (x2, y2))
   ; st_code_inj : forall x1 : st_carrier, forall x2 : st_carrier, forall y1 : st_carrier, forall y2 : st_carrier, @eqProp st_carrier st_isSetoid (st_code (x1, y1)) (st_code (x2, y2)) -> (@eqProp st_carrier st_isSetoid x1 x2 /\ @eqProp st_carrier st_isSetoid y1 y2)
-  }.
+  } as s.
 
 Let state_card (s : square_state) : Cardinality.t :=
   Cardinality.mk (st_carrier s) (st_isSetoid s).
@@ -308,7 +309,7 @@ Lemma st_nat_inj (s : square_state) (n : nat) (m : nat)
   (EQ : @eqProp (st_carrier s) (st_isSetoid s) (st_nat s n) (st_nat s m))
   : n = m.
 Proof.
-  eapply nat_embed_inj. rewrite <- (st_nat_emb s n). rewrite <- (st_nat_emb s m). now eapply st_emb_cong.
+  eapply nat_embed_inj. rewrite <- st_nat_emb with (s := s) (n := n). rewrite <- st_nat_emb with (s := s) (n := m). now eapply st_emb_cong.
 Qed.
 
 Definition square_state_initial
@@ -334,13 +335,14 @@ Proof.
   - intros x1 x2 y1 y2 EQ. eapply cpInv_inj. exact EQ.
 Defined.
 
+#[projections(primitive)]
 Record state_embedding (s : square_state) (t : square_state) : Type :=
   mk_state_embedding
   { st_lift : st_carrier s -> st_carrier t
   ; st_lift_cong : forall x : st_carrier s, forall y : st_carrier s, @eqProp (st_carrier s) (st_isSetoid s) x y -> @eqProp (st_carrier t) (st_isSetoid t) (st_lift x) (st_lift y)
   ; st_lift_emb : forall x : st_carrier s, st_emb t (st_lift x) = st_emb s x
   ; st_lift_code : forall x : st_carrier s, forall y : st_carrier s, @eqProp (st_carrier t) (st_isSetoid t) (st_lift (st_code s (x, y))) (st_code t (st_lift x, st_lift y))
-  }.
+  } as emb.
 
 Definition state_le (s : square_state) (t : square_state) : Prop :=
   exists emb : state_embedding s t, True.
@@ -515,6 +517,7 @@ Variable nat_embed : nat -> A.
 
 Hypothesis nat_embed_inj : forall n : nat, forall m : nat, nat_embed n = nat_embed m -> n = m.
 
+#[projections(primitive)]
 Record graph_state : Type@{Set_u} :=
   mk_graph_state
   { gs_carrier : A -> Prop
@@ -524,7 +527,7 @@ Record graph_state : Type@{Set_u} :=
   ; gs_code_total : forall x : A, forall y : A, gs_carrier x -> gs_carrier y -> (exists z : A, gs_code x y z)
   ; gs_code_functional : forall x : A, forall y : A, forall z1 : A, forall z2 : A, gs_code x y z1 -> gs_code x y z2 -> z1 = z2
   ; gs_code_inj : forall x1 : A, forall y1 : A, forall z1 : A, forall x2 : A, forall y2 : A, forall z2 : A, gs_code x1 y1 z1 -> gs_code x2 y2 z2 -> z1 = z2 -> (x1 = x2 /\ y1 = y2)
-  }.
+  } as s.
 
 Definition graph_state_le (s : graph_state) (t : graph_state) : Prop :=
   (forall a : A, gs_carrier s a -> gs_carrier t a) /\ (forall x : A, forall y : A, forall z : A, gs_code s x y z -> gs_code t x y z).
@@ -573,7 +576,7 @@ Proof.
     assert (m1 = m2) by now eapply nat_embed_inj.
     now subst n2 m2.
   - intros x1 y1 z1 x2 y2 z2 (n1 & m1 & Hx1 & Hy1 & Hz1) (n2 & m2 & Hx2 & Hy2 & Hz2) Hz. subst.
-    find* Hpair by (nat_embed_inj _ _ Hz). find* [Hn Hm] by (cpInv_inj _ _ _ _ Hpair). subst n2 m2. split; reflexivity.
+    obtain Hpair with Hz by nat_embed_inj. find* [Hn Hm] by (cpInv_inj _ _ _ _ Hpair). subst n2 m2. split; reflexivity.
 Defined.
 
 Definition graph_state_chain_upperbound (C : ensemble graph_state)
@@ -689,7 +692,7 @@ Inductive graph_pair_code (s : graph_state) : graph_pair_type s -> graph_state_t
 Lemma graph_pair_code_total (s : graph_state) (p : graph_pair_type s)
   : exists b : graph_state_type s, graph_pair_code s p b.
 Proof.
-  destruct p as [x y]. find* [bx CODE_x] by (graph_sum_code_total s x). find* [by0 CODE_y] by (graph_sum_code_total s y).
+  destruct p as [x y]. pose proof (graph_sum_code_total s x) as [bx CODE_x]. pose proof (graph_sum_code_total s y) as [by0 CODE_y].
   obtain [b CODE] with (proj2_sig bx) (proj2_sig by0) by gs_code_total.
   find* (_ & _ & Hb) by (gs_code_dom s _ _ _ CODE). exists (@exist A (gs_carrier s) b Hb). econs; eauto.
 Qed.
@@ -803,13 +806,13 @@ Proof.
       { inv REPR_x. exact (proj2_sig bx). }
       { inv REPR_y. exact (proj2_sig by0). }
       exists z. econs. exact CODE.
-    + find* [b CODE] by (graph_pair_code_total s (inl bx, inr by0)). exists (proj1_sig (fresh b)).
+    + pose proof (graph_pair_code_total s (inl bx, inr by0)) as [b CODE]. exists (proj1_sig (fresh b)).
       eapply graph_extend_code_new with (sx := inl bx) (sy := inr by0) (b := b); eauto.
       simpl. exact I.
-    + find* [b CODE] by (graph_pair_code_total s (inr bx, inl by0)). exists (proj1_sig (fresh b)).
+    + pose proof (graph_pair_code_total s (inr bx, inl by0)) as [b CODE]. exists (proj1_sig (fresh b)).
       eapply graph_extend_code_new with (sx := inr bx) (sy := inl by0) (b := b); eauto.
       simpl. exact I.
-    + find* [b CODE] by (graph_pair_code_total s (inr bx, inr by0)). exists (proj1_sig (fresh b)).
+    + pose proof (graph_pair_code_total s (inr bx, inr by0)) as [b CODE]. exists (proj1_sig (fresh b)).
       eapply graph_extend_code_new with (sx := inr bx) (sy := inr by0) (b := b); eauto.
       simpl. exact I.
   - intros x y z1 z2 CODE1 CODE2. inv CODE1; inv CODE2.
@@ -881,20 +884,20 @@ Lemma graph_state_cover_le_sum (s : graph_state)
   : Cardinality.ofType A =< Cardinality.ofType (graph_cover_sum_type s).
 Proof.
   assert (Hchoice : forall a : A, exists x : graph_cover_sum_type s, graph_sum_proj s x = a).
-  { intros a. find* [Ha | Ha] by (classic (gs_carrier s a)).
+  { intros a. pose proof (classic (gs_carrier s a)) as [Ha | Ha].
     - exists (inl (@exist A (gs_carrier s) a Ha)). reflexivity.
     - exists (inr (@exist A (fun x : A => ~ gs_carrier s x) a Ha)). reflexivity.
   }
   obtain [pick PICK] with (fun a : A => fun x : graph_cover_sum_type s => graph_sum_proj s x = a) Hchoice by Axiom_of_Choice.
   eapply Cardinal2.Cardinality_ofType_le_ofType with (f := pick).
-  intros a1 a2 EQ. change (pick a1 = pick a2) in EQ. rewrite <- (PICK a1). rewrite <- (PICK a2). now rewrite EQ.
+  intros a1 a2 EQ. change (pick a1 = pick a2) in EQ. rewrite <- PICK with (x := a1). rewrite <- PICK with (x := a2). now rewrite EQ.
 Qed.
 
 Lemma graph_state_complement_le_carrier (m : graph_state)
   (MAX : forall t : graph_state, graph_state_le m t -> graph_state_le t m)
   : Cardinality.ofType (graph_state_complement_type m) =< Cardinality.ofType (graph_state_type m).
 Proof.
-  find* [LE | LE] by (Cardinal1.Cardinality_le_total (Cardinality.ofType (graph_state_type m)) (Cardinality.ofType (graph_state_complement_type m))).
+  pose proof (Cardinal1.Cardinality_le_total (Cardinality.ofType (graph_state_type m)) (Cardinality.ofType (graph_state_complement_type m))) as [LE | LE].
   - destruct LE as [fresh fresh_cong fresh_inj].
     assert (fresh_inj_proj : forall b1 : graph_state_type m, forall b2 : graph_state_type m, proj1_sig (fresh b1) = proj1_sig (fresh b2) -> b1 = b2).
     { intros b1 b2 EQ. eapply fresh_inj. change (fresh b1 = fresh b2). eapply Cardinal2.sig_eq_from_proj1. exact EQ. }
@@ -903,7 +906,7 @@ Proof.
     pose proof (proj1 BACK (proj1_sig (fresh b0))) as IN_BACK.
     assert (IN_EXT : gs_carrier (graph_state_extend m fresh fresh_inj_proj) (proj1_sig (fresh b0))).
     { exists (inr b0). econs. }
-    specialize (IN_BACK IN_EXT). exact (False_rect _ (proj2_sig (fresh b0) IN_BACK)).
+    obtain IN_m with IN_EXT by IN_BACK. exact (False_rect _ (proj2_sig (fresh b0) IN_m)).
   - exact LE.
 Qed.
 
@@ -918,7 +921,7 @@ Proof.
   { intros n m EQ. eapply nat_emb_inj. change (nat_emb n = nat_emb m). exact EQ. }
   obtain [m MAX] with A nat_emb_inj_raw by @graph_state_maximal_exists.
   obtain NAT_LE_B with A nat_emb_inj_raw m by @graph_state_type_nat_le.
-  find* PROD_B_LE_B by (@graph_state_type_prod_le A nat_emb m).
+  pose proof (@graph_state_type_prod_le A nat_emb m) as PROD_B_LE_B.
   obtain COMP_LE_B with A nat_emb_inj_raw MAX by @graph_state_complement_le_carrier.
   assert (B_LE_A : Cardinality.ofType (graph_state_type A nat_emb m) =< Cardinality.ofType A).
   { eapply Cardinal2.Cardinality_ofType_sig_le. }
@@ -930,7 +933,7 @@ Proof.
         * reflexivity.
         * exact COMP_LE_B.
       + transitivity (Cardinality.ofType (graph_state_type A nat_emb m * graph_state_type A nat_emb m)).
-        * find* PROD_EQ by (Cardinal2.Cardinality_ofType_prod_eq bool (graph_state_type A nat_emb m)). rewrite <- PROD_EQ.
+        * pose proof (Cardinal2.Cardinality_ofType_prod_eq bool (graph_state_type A nat_emb m)) as PROD_EQ. rewrite <- PROD_EQ.
           eapply Cardinal2.Cardinality_ofType_prod_le.
           { eapply Cardinality_ofType_bool_le_of_nat_le. exact NAT_LE_B. }
           { reflexivity. }
@@ -950,6 +953,60 @@ Proof.
   intros B NAT_LE. eapply Cardinality_ofType_prod_self_le_of_nat_le. exact NAT_LE.
 Qed.
 
+Section CARDINAL_REPRESENTATIVE.
+
+Variable kappa : Cardinality.t.
+
+#[local] Abbreviation A := kappa.(Cardinality.carrier).
+
+#[local] Existing Instance Cardinality.carrier_isSetoid.
+
+Definition cardinal_quotient : Type@{Set_u} :=
+  { P : A -> Prop | exists a : A, forall b : A, P b <-> a == b }.
+
+Definition cardinal_class (a : A) : cardinal_quotient.
+Proof.
+  exists (fun b : A => a == b). exists a. intros b. reflexivity.
+Defined.
+
+Lemma cardinal_class_eq (a : A) (b : A)
+  : cardinal_class a = cardinal_class b <-> a == b.
+Proof.
+  split.
+  - intros EQ.
+    assert (IN : proj1_sig (cardinal_class b) a).
+    { rewrite <- EQ. change (a == a). reflexivity. }
+    symmetry. exact IN.
+  - intros EQ. eapply Cardinal2.sig_eq_from_proj1. simpl.
+    eapply @Functional_Extensionality with (b_fun_ext := true); eauto. intros c.
+    eapply @Propositional_Extensionality with (b_prop_ext := true); eauto. now rewrite EQ.
+Qed.
+
+Lemma cardinal_quotient_cardinality
+  : Cardinality.ofType cardinal_quotient == kappa.
+Proof.
+  assert (CHOOSE : forall q : cardinal_quotient, exists a : A, cardinal_class a = q).
+  { intros [P [a H_a]]. exists a. eapply Cardinal2.sig_eq_from_proj1. simpl.
+    eapply @Functional_Extensionality with (b_fun_ext := true); eauto. intros b.
+    eapply @Propositional_Extensionality with (b_prop_ext := true); eauto. symmetry. exact (H_a b).
+  }
+  obtain [pick PICK] with CHOOSE by Axiom_of_Choice.
+  exists pick cardinal_class.
+  - intros q q' EQ. change (q = q') in EQ. subst q'. reflexivity.
+  - intros a b EQ. change (cardinal_class a = cardinal_class b). now rewrite cardinal_class_eq.
+  - intros q q' EQ. change (q = q').
+    rewrite <- PICK with (x := q), <- PICK with (x := q'). now rewrite cardinal_class_eq.
+  - intros a b EQ. rewrite <- cardinal_class_eq. exact EQ.
+Qed.
+
+Theorem Cardinality_exists_ofType
+  : exists C : Type@{Set_u}, Cardinality.ofType C == kappa.
+Proof.
+  exists cardinal_quotient. exact cardinal_quotient_cardinality.
+Qed.
+
+End CARDINAL_REPRESENTATIVE.
+
 End CARDINALITY.
 
 End Cardinal3.
@@ -960,6 +1017,7 @@ Section CLASSICAL.
 
 #[local] Existing Instance Ord_isProset.
 
+#[projections(primitive)]
 Record inaccessible (X : Type@{Set_u}) (base : Ord.t) (next : Ord.t -> Ord.t) (k : Ord.t) : Prop :=
   mk_inaccessible
   { inaccessible_base : base <ᵣ k
@@ -968,6 +1026,7 @@ Record inaccessible (X : Type@{Set_u}) (base : Ord.t) (next : Ord.t -> Ord.t) (k
   ; inaccessible_union : forall alpha : Ord.t, forall beta : Ord.t, alpha <ᵣ k -> beta <ᵣ k -> Ord_join alpha beta <ᵣ k
   }.
 
+#[projections(primitive)]
 Record ginaccessible (X : Type@{Set_u}) (base : Ord.t) (next : Ord.t -> Ord.t) (k : Ord.t) : Prop :=
   mk_ginaccessible
   { ginaccessible_base : base <ᵣ k
@@ -991,7 +1050,7 @@ Proof.
     + eapply H_next. exact H_rLt.
     + eapply H_inaccessible. exact H_rLt.
   - intros os H_rLt. eapply rLe_rLt_rLt with (y := Ord.sup X1 (fun x1 : X1 => os (f x1))).
-    + eapply Ord_sup_rLe_intro. intros x0. find* [x1 H_eq] by (H_surj x0). subst x0.
+    + eapply Ord_sup_rLe_intro. intros x0. obtain [x1 H_eq] with x0 by H_surj. subst x0.
       change ((fun x1 : X1 => os (f x1)) x1 ≦ᵣ Ord.sup X1 (fun x2 : X1 => os (f x2))). eapply Ord_rLe_sup_intro.
     + eapply H_inaccessible. intros x1. eapply H_rLt.
   - intros alpha beta H_rLt0 H_rLt1. eapply H_inaccessible; assumption.
@@ -1123,7 +1182,7 @@ Lemma tree_top_join (X : Type@{Set_u}) (os : X -> Ord.t)
   : Ord.sup X os <ᵣ tree_top X.
 Proof.
   exploit (Axiom_of_Choice X (fun _ : X => tree X) (fun x : X => fun tr : tree X => os x ≦ᵣ @fromWf (tree X) (@tree_lt X) (tree_lt_well_founded X) tr)).
-  { intros x. find* [[tr H_rLe]] by (H_rLt x). exists tr. exact H_rLe. }
+  { intros x. obtain [[tr H_rLe]] with x by H_rLt. exists tr. exact H_rLe. }
   intros [f H_f]. eapply rLe_rLt_rLt with (y := @fromWf (tree X) (@tree_lt X) (tree_lt_well_founded X) (tree_join f)).
   - eapply Ord_sup_rLe_intro. intros x. transitivity (@fromWf (tree X) (@tree_lt X) (tree_lt_well_founded X) (f x)).
     + eapply H_f.
@@ -1155,7 +1214,7 @@ Proof.
   intros tr. induction tr as [ | tr IH | trs IH | tr0 IH0 tr1 IH1].
   - eapply rLe_rLt_rLt with (y := base1).
     + find* H_eq by (Ord_orec_rEq_r base1 next (@fromWf (tree X) (@tree_lt X) (tree_lt_well_founded X) tree_O) Ord.zer H_next_le H_next_mon (tree_O_rEq X)).
-      find* H_eq0 by (Ord_orec_zer base1 next). transitivity (Ord.orec base1 next Ord.zer).
+      pose proof (Ord_orec_zer base1 next) as H_eq0. transitivity (Ord.orec base1 next Ord.zer).
       * eapply H_eq.
       * exact (proj1 H_eq0).
     + exact H_base1.
@@ -1401,7 +1460,7 @@ Lemma gtree_top_join (X : Type@{Set_u}) (P : X -> Prop) (os : @sig X P -> Ord.t)
   : Ord.sup (@sig X P) os <ᵣ gtree_top X.
 Proof.
   pose proof (Axiom_of_Choice (@sig X P) (fun _ : @sig X P => gtree X) (fun x : @sig X P => fun tr : gtree X => os x ≦ᵣ @fromWf (gtree X) (@gtree_lt X) (gtree_lt_well_founded X) tr)) as [f H_f].
-  { intros x. find* [[tr H_rLe]] by (H_rLt x). exists tr. exact H_rLe. }
+  { intros x. obtain [[tr H_rLe]] with x by H_rLt. exists tr. exact H_rLe. }
   eapply rLe_rLt_rLt with (y := @fromWf (gtree X) (@gtree_lt X) (gtree_lt_well_founded X) (gtree_join P f)).
   - eapply Ord_sup_rLe_intro. intros x. transitivity (@fromWf (gtree X) (@gtree_lt X) (gtree_lt_well_founded X) (f x)).
     + eapply H_f.
@@ -1432,7 +1491,7 @@ Proof.
   intros tr. induction tr as [ | tr IH | P trs IH | tr0 IH0 tr1 IH1].
   - eapply rLe_rLt_rLt with (y := base1).
     + find* H_eq by (Ord_orec_rEq_r base1 next (@fromWf (gtree X) (@gtree_lt X) (gtree_lt_well_founded X) gtree_O) Ord.zer H_next_le H_next_mon (gtree_O_rEq X)).
-      find* H_eq0 by (Ord_orec_zer base1 next). transitivity (Ord.orec base1 next Ord.zer).
+      pose proof (Ord_orec_zer base1 next) as H_eq0. transitivity (Ord.orec base1 next Ord.zer).
       * eapply H_eq.
       * exact (proj1 H_eq0).
     + exact H_base1.
@@ -1595,7 +1654,7 @@ Qed.
 Lemma kappa_inaccessible_cardinality (A : Type)
   : Cardinality.toTree (Cardinality.ofType A) <ᵣ kappa.
 Proof.
-  find* (R & R_wf & R_total & R_trans & R_compat) by (well_ordering_thm A (@mkSetoid_from_eq A)).
+  pose proof (well_ordering_thm A (@mkSetoid_from_eq A)) as (R & R_wf & R_total & R_trans & R_compat).
   eapply rLe_rLt_rLt with (y := @fromWfSet A R R_wf).
   - eapply Cardinal1.Cardinality_lowerbound; eauto.
   - eapply kappa_inaccessible_from_wf_set.
@@ -1801,3 +1860,39 @@ Qed.
 End CLASSICAL.
 
 End Inaccessible.
+
+Section INFINITE_BOUND.
+
+Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
+
+Lemma sum_le_infinite (A : Type) (B : Type) (C : Type)
+  (NAT_LE : Cardinality.ofType nat =< Cardinality.ofType C)
+  (A_LE : Cardinality.ofType A =< Cardinality.ofType C)
+  (B_LE : Cardinality.ofType B =< Cardinality.ofType C)
+  : Cardinality.ofType (A + B) =< Cardinality.ofType C.
+Proof.
+  transitivity (Cardinality.mul (Cardinality.ofType bool) (Cardinality.ofType C)).
+  - eapply Cardinal2.Cardinality_ofType_sum_le; eauto.
+  - rewrite <- Cardinal2.Cardinality_ofType_prod_eq with (A := bool) (B := C).
+    transitivity (Cardinality.ofType (C * C)).
+    + eapply Cardinal2.Cardinality_ofType_prod_le.
+      * eapply Cardinal3.Cardinality_ofType_bool_le_of_nat_le. exact NAT_LE.
+      * reflexivity.
+    + eapply Cardinal3.Cardinality_ofType_prod_self_le_of_nat_le. exact NAT_LE.
+Qed.
+
+Lemma rose_le_infinite (A : Type) (B : Type)
+  (NAT_LE : Cardinality.ofType nat =< Cardinality.ofType B)
+  (A_LE : Cardinality.ofType A =< Cardinality.ofType B)
+  : Cardinality.ofType (B.rose A) =< Cardinality.ofType B.
+Proof.
+  transitivity (Cardinality.ofType (list (A + nat))).
+  - eapply Cardinal2.Cardinality_ofType_rose_le_list_sum_nat.
+  - transitivity (Cardinality.ofType (list B)).
+    + eapply Cardinal2.Cardinality_ofType_list_le. eapply sum_le_infinite; eauto.
+    + eapply Cardinal3.Cardinality_ofType_list_le_self_of_nat_le_square_le.
+      * exact NAT_LE.
+      * eapply Cardinal3.Cardinality_ofType_prod_self_le_of_nat_le. exact NAT_LE.
+Qed.
+
+End INFINITE_BOUND.

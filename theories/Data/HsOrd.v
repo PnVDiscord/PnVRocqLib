@@ -18,7 +18,7 @@ Class HsOrd `(A : Type) `{POSET : isPoset A} : Type :=
 
 #[global] Existing Instance HsOrd_hsOrd.
 
-Definition isSorted {A : Type} (compare : A -> (A -> comparison)) : list A -> bool :=
+Definition isSorted {A : Type} (compare : A -> A -> comparison) : list A -> bool :=
   fix go (xs : list A) {struct xs} : bool :=
   match xs with
   | [] => true
@@ -146,7 +146,7 @@ Qed.
 
 End PROSET_FACTS.
 
-Class hsOrdLaws {A : Type} {SETOID : isSetoid A} (cmp : A -> (A -> comparison)) : Prop :=
+Class hsOrdLaws {A : Type} {SETOID : isSetoid A} (cmp : A -> A -> comparison) : Prop :=
   { cmp_Eq_iff (x : A) (y : A)
     : cmp x y = Eq <-> x == y
   ; cmp_Gt_flip (x : A) (y : A)
@@ -166,7 +166,7 @@ Section MAKE_hsOrd.
 
 Context {A : Type} {SETOID : isSetoid A}.
 
-Variable cmp : A -> (A -> comparison).
+Variable cmp : A -> A -> comparison.
 
 Hypothesis LAWS : hsOrdLaws cmp.
 
@@ -349,6 +349,10 @@ Instance N_isPoset : isPoset N :=
 Instance HsOrd_N : HsOrd N (POSET := N_isPoset) :=
   { HsOrd_hsOrd := N_hsOrd }.
 
+#[global]
+Instance N_hasEqDec : hasEqDec N :=
+  N.eq_dec.
+
 Lemma compare_N_Lt_iff (x : N) (y : N)
   : compare x y = Lt <-> (x < y)%N.
 Proof.
@@ -476,10 +480,10 @@ Proof.
     { rewrite compare_Eq_iff. transitivity x2; now rewrite <- compare_Eq_iff. }
     rewrite H_OBS. exact (compare_Lt_trans y1 y2 y3 OBS_Lt1 OBS_Lt2).
   - assert (H_OBS : compare x1 x3 = Lt).
-    { rewrite (compare_compatWith_eqProp x1 x2 x3 x3 (compare_Eq x1 x2 H_OBS1) (reflexivity x3)). exact H_OBS2. }
+    { rewrite compare_compatWith_eqProp with (x_EQ := compare_Eq x1 x2 H_OBS1) (y_EQ := reflexivity x3). exact H_OBS2. }
     rewrite H_OBS. reflexivity.
   - assert (H_OBS : compare x1 x3 = Lt).
-    { rewrite <- (compare_compatWith_eqProp x1 x1 x2 x3 (reflexivity x1) (compare_Eq x2 x3 H_OBS2)). exact H_OBS1. }
+    { rewrite <- compare_compatWith_eqProp with (x_EQ := reflexivity x1) (y_EQ := compare_Eq x2 x3 H_OBS2). exact H_OBS1. }
     rewrite H_OBS. reflexivity.
   - rewrite compare_Lt_trans with (y := x2) by assumption. reflexivity.
 Qed.
@@ -797,7 +801,7 @@ Proof.
   cbn [map]. rewrite isSorted_cons_iff. split.
   - intros [HEAD TAIL]. split; auto. intros y IN. eapply HEAD. now eapply L.in_map.
   - intros [HEAD TAIL]. split; auto. intros y IN.
-    rewrite L.in_map_iff in IN. find* [x' [EQ IN']] by IN. subst y. now eapply HEAD.
+    rewrite L.in_map_iff in IN. pose proof IN as [x' [EQ IN']]. subst y. now eapply HEAD.
 Qed.
 
 Lemma lookup_lt_None (k : K) (xs : list A)
@@ -815,7 +819,7 @@ Lemma lookup_spec (k : K) (xs : list A)
 Proof.
   revert SORTED. induction xs as [ | x xs IH]; intros SORTED; simpl.
   - split; [discriminate | firstorder].
-  - rewrite sorted_cons_iff in SORTED. find* [HEAD TAIL] by SORTED.
+  - rewrite sorted_cons_iff in SORTED. pose proof SORTED as [HEAD TAIL].
     destruct (compare k (key x)) eqn: OBS.
     + split.
       * intros EQ. inv EQ. split; auto. now rewrite <- compare_Eq_iff.
@@ -858,7 +862,7 @@ Lemma insert_sorted (x : A) (xs : list A)
   : isSorted compare (map key (insert x xs)) = true.
 Proof.
   revert SORTED. induction xs as [ | y xs IH]; intros SORTED; simpl; auto.
-  rewrite sorted_cons_iff in SORTED. find* [HEAD TAIL] by SORTED.
+  rewrite sorted_cons_iff in SORTED. pose proof SORTED as [HEAD TAIL].
   destruct (compare (key x) (key y)) eqn: OBS.
   - rewrite sorted_cons_iff. split; auto. intros p IN.
     rewrite compare_compatWith_eqProp with (x' := key y) (y' := key p) by (try reflexivity; now rewrite <- compare_Eq_iff).
@@ -929,7 +933,7 @@ Lemma remove_sorted (k : K) (xs : list A)
   : isSorted compare (map key (remove k xs)) = true.
 Proof.
   revert SORTED. induction xs as [ | x xs IH]; intros SORTED; simpl; auto.
-  rewrite sorted_cons_iff in SORTED. find* [HEAD TAIL] by SORTED.
+  rewrite sorted_cons_iff in SORTED. pose proof SORTED as [HEAD TAIL].
   destruct (compare k (key x)); auto; rewrite sorted_cons_iff; split; auto.
   intros p IN. eapply HEAD. now apply in_remove_incl in IN.
 Qed.
@@ -939,7 +943,7 @@ Lemma lookup_remove_eq (k : K) (xs : list A)
   : lookup k (remove k xs) = None.
 Proof.
   revert SORTED. induction xs as [ | x xs IH]; intros SORTED; simpl; auto.
-  rewrite sorted_cons_iff in SORTED. find* [HEAD TAIL] by SORTED.
+  rewrite sorted_cons_iff in SORTED. pose proof SORTED as [HEAD TAIL].
   destruct (compare k (key x)) eqn: OBS; simpl; rewrite ?OBS; auto.
   eapply lookup_lt_None. intros p IN.
   rewrite compare_compatWith_eqProp with (x' := key x) (y' := key p) by (try reflexivity; now rewrite <- compare_Eq_iff).
@@ -952,7 +956,7 @@ Lemma lookup_remove_ne (k : K) (xs : list A) (k0 : K)
   : lookup k0 (remove k xs) = lookup k0 xs.
 Proof.
   revert SORTED. induction xs as [ | x xs IH]; intros SORTED; simpl; auto.
-  rewrite sorted_cons_iff in SORTED. find* [HEAD TAIL] by SORTED.
+  rewrite sorted_cons_iff in SORTED. pose proof SORTED as [HEAD TAIL].
   destruct (compare k (key x)) eqn: OBS; simpl; auto.
   - destruct (compare k0 (key x)) eqn: OBS'; auto.
     + exfalso. eapply NE. transitivity (key x).

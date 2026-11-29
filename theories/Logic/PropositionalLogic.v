@@ -396,11 +396,11 @@ Proof.
   revert e. induction p as [i | | p1 IH1 | p1 IH1 p2 IH2 | p1 IH1 p2 IH2 | p1 IH1 p2 IH2 | p1 IH1 p2 IH2]; simpl; ii.
   - destruct (e i) as [ | ]; done!.
   - done!.
-  - specialize IH1 with (e := e). destruct (eval_bool e p1) as [ | ]; done!.
-  - specialize IH1 with (e := e). specialize IH2 with (e := e). destruct (eval_bool e p1) as [ | ], (eval_bool e p2) as [ | ]; done!.
-  - specialize IH1 with (e := e). specialize IH2 with (e := e). destruct (eval_bool e p1) as [ | ], (eval_bool e p2) as [ | ]; done!.
-  - specialize IH1 with (e := e). specialize IH2 with (e := e). destruct (eval_bool e p1) as [ | ], (eval_bool e p2) as [ | ]; done!.
-  - specialize IH1 with (e := e). specialize IH2 with (e := e). destruct (eval_bool e p1) as [ | ], (eval_bool e p2) as [ | ]; done!.
+  - pose proof (IH1 e) as IH1_e. destruct (eval_bool e p1) as [ | ]; done!.
+  - pose proof (IH1 e) as IH1_e. pose proof (IH2 e) as IH2_e. destruct (eval_bool e p1) as [ | ], (eval_bool e p2) as [ | ]; done!.
+  - pose proof (IH1 e) as IH1_e. pose proof (IH2 e) as IH2_e. destruct (eval_bool e p1) as [ | ], (eval_bool e p2) as [ | ]; done!.
+  - pose proof (IH1 e) as IH1_e. pose proof (IH2 e) as IH2_e. destruct (eval_bool e p1) as [ | ], (eval_bool e p2) as [ | ]; done!.
+  - pose proof (IH1 e) as IH1_e. pose proof (IH2 e) as IH2_e. destruct (eval_bool e p1) as [ | ], (eval_bool e p2) as [ | ]; done!.
 Qed.
 
 Theorem eval_bool_spec (e : propLetter -> bool) (p : formula)
@@ -408,7 +408,7 @@ Theorem eval_bool_spec (e : propLetter -> bool) (p : formula)
   : forall b, eval_bool e p = b <-> (if b then evalFormula e' p else ~ evalFormula e' p).
 Proof.
   intros [ | ].
-  - eapply eval_bool_true_iff with (e := e) (p := p).
+  - now rewrite eval_bool_true_iff with (e := e) (p := p).
   - subst e'. rewrite <- eval_bool_true_iff with (e := e) (p := p).
     destruct (eval_bool e p) as [ | ]; done.
 Qed.
@@ -477,7 +477,7 @@ Proof.
       * eapply ContradictionE. eapply ByAssumption. done!.
   - destruct IH1 as (ls1 & IFF1 & INFERS1). exists ls1. split; i.
     + ss!.
-    + simpl. specialize INFERS1 with (e := e). simpl in INFERS1.
+    + simpl. pose proof (INFERS1 e) as INFERS1_e. simpl in INFERS1_e.
       destruct (eval_bool e p1) as [ | ] eqn: OBS1; cbn.
       * eapply NegationI. eapply ContradictionI with (A := p1).
         { eapply extend_infers with (Gamma := E.fromList (gen_context_for e ls1)); done!. }
@@ -485,7 +485,7 @@ Proof.
       * done!.
   - destruct IH1 as (ls1 & IFF1 & INFERS1), IH2 as (ls2 & IFF2 & INFERS2). exists (ls1 ++ ls2). split; i.
     + ss!.
-    + simpl. specialize INFERS1 with (e := e). specialize INFERS2 with (e := e). simpl in INFERS1, INFERS2.
+    + simpl. pose proof (INFERS1 e) as INFERS1_e. pose proof (INFERS2 e) as INFERS2_e. simpl in INFERS1_e, INFERS2_e.
       destruct (eval_bool e p1) as [ | ] eqn: OBS1; destruct (eval_bool e p2) as [ | ] eqn: OBS2; cbn; trivial.
       * eapply ConjunctionI.
         { eapply extend_infers with (Gamma := E.fromList (gen_context_for e ls1)); trivial. }
@@ -512,7 +512,7 @@ Proof.
         eapply ConjunctionE1 with (B := p2). eapply ByAssumption. done!.
   - destruct IH1 as (ls1 & IFF1 & INFERS1), IH2 as (ls2 & IFF2 & INFERS2). simpl in INFERS1, INFERS2. exists (ls1 ++ ls2). split; i.
     + ss!.
-    + simpl. specialize INFERS1 with (e := e); specialize INFERS2 with (e := e).
+    + simpl. pose proof (INFERS1 e) as INFERS1_e. pose proof (INFERS2 e) as INFERS2_e.
       destruct (eval_bool e p1) as [ | ] eqn: OBS1; destruct (eval_bool e p2) as [ | ] eqn: OBS2; cbn.
       * eapply DisjunctionI1. eapply extend_infers with (Gamma := E.fromList (gen_context_for e ls1)); trivial.
       * eapply DisjunctionI1. eapply extend_infers with (Gamma := E.fromList (gen_context_for e ls1)); trivial.
@@ -531,7 +531,7 @@ Proof.
         }
   - destruct IH1 as (ls1 & IFF1 & INFERS1), IH2 as (ls2 & IFF2 & INFERS2). exists (ls1 ++ ls2). split; i.
     + ss!.
-    + simpl. specialize INFERS1 with (e := e). specialize INFERS2 with (e := e). simpl in INFERS1, INFERS2.
+    + simpl. pose proof (INFERS1 e) as INFERS1_e. pose proof (INFERS2 e) as INFERS2_e. simpl in INFERS1_e, INFERS2_e.
       destruct (eval_bool e p1) as [ | ] eqn: OBS1; destruct (eval_bool e p2) as [ | ] eqn: OBS2; cbn; trivial.
       * eapply ImplicationI. eapply extend_infers with (Gamma := E.fromList (gen_context_for e ls2)); trivial.
         ii. right. eapply AUX2; done.
@@ -547,7 +547,7 @@ Proof.
             ii. right. right. eapply AUX2; done!.
         }
       * eapply ImplicationI. eapply extend_infers with (Gamma := E.fromList (gen_context_for e ls2)).
-        { eapply INFERS2. }
+        { eapply INFERS2_e. }
         { ii. right. eapply AUX2; done!. }
       * eapply ImplicationI. eapply ContradictionE. eapply ImplicationE with (A := NegationF p1).
         { eapply ImplicationI. eapply ContradictionI with (A := p1).
@@ -559,7 +559,7 @@ Proof.
         }
   - destruct IH1 as (ls1 & IFF1 & INFERS1), IH2 as (ls2 & IFF2 & INFERS2). exists (ls1 ++ ls2). split; i.
     + ss!.
-    + simpl. specialize INFERS1 with (e := e). specialize INFERS2 with (e := e). simpl in INFERS1, INFERS2.
+    + simpl. pose proof (INFERS1 e) as INFERS1_e. pose proof (INFERS2 e) as INFERS2_e. simpl in INFERS1_e, INFERS2_e.
       destruct (eval_bool e p1) as [ | ] eqn: OBS1; destruct (eval_bool e p2) as [ | ] eqn: OBS2; cbn; trivial.
       * eapply BiconditionalI.
         { eapply extend_infers with (Gamma := E.fromList (gen_context_for e ls2)); trivial.
@@ -621,12 +621,11 @@ Proof.
     + eapply IH. done!. intros e. destruct (e i) as [ | ] eqn: H_OBS.
       * set (e' := fun l : propLetter => if B.decide (i = l) then false else e l).
         assert (INFERS' : E.insert (NegationF (AtomF i)) (E.fromList (gen_context_for e' ls)) ⊢ C).
-        { specialize INFERS with (e := e'). unfold e' in INFERS. destruct (B.decide (i = i)) as [EQ | NE]; [clear EQ | contradiction].
-          fold e' in INFERS. eapply extend_infers with (Gamma := E.fromList (NegationF (AtomF i) :: gen_context_for e' ls)); ss!.
+        { pose proof (INFERS e') as INFERS_e'. unfold e' in INFERS_e'. destruct (B.decide (i = i)) as [EQ | NE]; [clear EQ | contradiction].
+          fold e' in INFERS_e'. eapply extend_infers with (Gamma := E.fromList (NegationF (AtomF i) :: gen_context_for e' ls)); ss!.
         }
         assert (H_EQ : gen_context_for e ls = gen_context_for e' ls).
-        { specialize MAP_EXT with (ls := ls) (f1 := fun i => if e i then AtomF i else NegationF (AtomF i)) (f2 := fun i => if e' i then AtomF i else NegationF (AtomF i)). 
-          unfold gen_context_for. eapply MAP_EXT. intros i' IN'. unfold e'. destruct (B.decide (i = i')) as [EQ | NE].
+        { unfold gen_context_for. eapply MAP_EXT. intros i' IN'. unfold e'. destruct (B.decide (i = i')) as [EQ | NE].
           - subst i'. contradiction.
           - reflexivity.
         }
@@ -635,16 +634,15 @@ Proof.
         assert (claim2 : E.fromList (gen_context_for e ls) ⊢ DisjunctionF (AtomF i) (NegationF (AtomF i))).
         { eapply extend_infers with (Gamma := E.empty); [eapply Law_of_Excluded_Middle | done]. }
         eapply DisjunctionE with (A := AtomF i) (B := NegationF (AtomF i)) (C := C); trivial.
-        specialize INFERS with (e := e). rewrite H_OBS in INFERS.
+        pose proof (INFERS e) as INFERS_e. rewrite H_OBS in INFERS_e.
         eapply extend_infers with (Gamma := E.fromList (AtomF i :: gen_context_for e ls)); ss!.
       * set (e' := fun l : propLetter => if B.decide (i = l) then true else e l).
         assert (INFERS' : E.insert (AtomF i) (E.fromList (gen_context_for e' ls)) ⊢ C).
-        { specialize INFERS with (e := e'). unfold e' in INFERS. destruct (B.decide (i = i)) as [EQ | NE]; [clear EQ | contradiction].
-          fold e' in INFERS. eapply extend_infers with (Gamma := E.fromList (AtomF i :: gen_context_for e' ls)); ss!.
+        { pose proof (INFERS e') as INFERS_e'. unfold e' in INFERS_e'. destruct (B.decide (i = i)) as [EQ | NE]; [clear EQ | contradiction].
+          fold e' in INFERS_e'. eapply extend_infers with (Gamma := E.fromList (AtomF i :: gen_context_for e' ls)); ss!.
         }
         assert (H_EQ : gen_context_for e ls = gen_context_for e' ls).
-        { specialize MAP_EXT with (ls := ls) (f1 := fun i => if e i then AtomF i else NegationF (AtomF i)) (f2 := fun i => if e' i then AtomF i else NegationF (AtomF i)). 
-          unfold gen_context_for. eapply MAP_EXT. intros i' IN'. unfold e'. destruct (B.decide (i = i')) as [EQ | NE].
+        { unfold gen_context_for. eapply MAP_EXT. intros i' IN'. unfold e'. destruct (B.decide (i = i')) as [EQ | NE].
           - subst i'. contradiction.
           - reflexivity.
         }
@@ -653,7 +651,7 @@ Proof.
         assert (claim2 : E.fromList (gen_context_for e ls) ⊢ DisjunctionF (AtomF i) (NegationF (AtomF i))).
         { eapply extend_infers with (Gamma := E.empty); [eapply Law_of_Excluded_Middle | done]. }
         eapply DisjunctionE with (A := AtomF i) (B := NegationF (AtomF i)) (C := C); trivial.
-        specialize INFERS with (e := e). rewrite H_OBS in INFERS.
+        pose proof (INFERS e) as INFERS_e. rewrite H_OBS in INFERS_e.
         eapply extend_infers with (Gamma := E.fromList (NegationF (AtomF i) :: gen_context_for e ls)); ss!.
 Qed.
 
@@ -664,8 +662,8 @@ Proof.
   unfold finite_entails in ENTAILS. pose proof (infers_dec C) as (ls & ?); des.
   eapply is_theorem_if_is_deducible_for_any_gen_context with (ls := ls).
   - done!.
-  - intros e. specialize INFERS_DEC with (e := e). specialize ENTAILS with (e := e).
-    destruct (eval_bool e C) as [ | ] eqn: OBS; trivial. discriminate ENTAILS. done!.
+  - intros e. pose proof (INFERS_DEC e) as INFERS_DEC_e. pose proof (ENTAILS e) as ENTAILS_e.
+    destruct (eval_bool e C) as [ | ] eqn: OBS; trivial. discriminate ENTAILS_e. done!.
 Qed.
 
 Corollary weak_completeness (Gamma : list formula) (C : formula)
@@ -1059,7 +1057,7 @@ Proof.
     eapply ImplicationI, ByAssumption; done!.
   - intros x1 x2 [INFERS1] [INFERS2].
     econstructor. eapply ConjunctionI; done!.
-  - intros x [INFERS] x' x_le_x'. apply leB_iff in x_le_x'.
+  - intros x [INFERS] x' x_le_x'. rewrite leB_iff in x_le_x'.
     econstructor. eapply Cut_property. exact INFERS.
     eapply extend_infers with (Gamma := E.singleton x); done!.
 Qed.
@@ -1067,7 +1065,7 @@ Qed.
 Lemma cl_isSubsetOf_Th (X : ensemble formula)
   : cl X \subseteq Th X.
 Proof.
-  intros b [xs ?]; des. apply andsB_le_iff in andsB_LE.
+  intros b [xs ?]; des. rewrite andsB_le_iff in andsB_LE.
   destruct andsB_LE as [X' [xs_repr_X' INFERS]].
   econstructor. eapply extend_infers; eauto.
   intros z z_in. eapply FINITE_SUBSET, xs_repr_X'; eauto.
@@ -1137,7 +1135,7 @@ Corollary Th_isSubsetOf_cl (X : ensemble formula)
 Proof.
   intros b [INFERS].
   pose proof (inference_is_finite X b INFERS) as [xs [X' [? [? ?]]]].
-  exists xs. unnw. split; eauto. eapply andsB_le_iff. exists X'. eauto.
+  exists xs. unnw. split; eauto. rewrite andsB_le_iff. exists X'. eauto.
 Qed.
 
 Corollary cl_eq_Th (X : ensemble formula)
@@ -1156,7 +1154,7 @@ Proof.
     pose proof (cl_isSubsetOf_Th X botB botB_in) as [INFERS].
     now rewrite <- botB_eq_falseB.
   - intros INFERS. exists falseB. split; eauto with *.
-    eapply Th_isSubsetOf_cl; eauto.
+    eapply Th_isSubsetOf_cl. econs. exact INFERS.
 Qed.
 
 #[local] Hint Resolve fact1_of_1_2_8 fact2_of_1_2_8 fact3_of_1_2_8 fact4_of_1_2_8 fact5_of_1_2_8 lemma1_of_1_2_11 inconsistent_compatWith_isSubsetOf inconsistent_cl_iff : core.
@@ -1166,10 +1164,10 @@ Lemma filters_is_inconsistent_iff (F : ensemble formula)
   : inconsistent F <-> F ⊢ ContradictionF.
 Proof.
   split; intros INCONSISTENT.
-  - eapply inconsistent_cl_iff.
+  - rewrite <- inconsistent_cl_iff.
     eapply inconsistent_compatWith_isSubsetOf with (X := F); eauto with *.
   - eapply inconsistent_compatWith_isSubsetOf with (X := cl F); eauto with *.
-    eapply inconsistent_cl_iff; eauto with *.
+    rewrite inconsistent_cl_iff; eauto with *.
 Qed.
 
 Fixpoint axiom_set (X : ensemble formula) (n : nat) {struct n} : ensemble formula :=
@@ -1211,14 +1209,14 @@ Proof.
     eapply ByAssumption. right; eauto with *.
   }
   assert (claim2 : inconsistent (cl X')).
-  { eapply inconsistent_cl_iff.
+  { rewrite inconsistent_cl_iff.
     eapply ContradictionI with (A := b).
     - eapply ByAssumption; eauto with *.
     - eapply ByAssumption. eapply SUBSET. econstructor. eapply ByAssumption. left; eauto with *.
   }
   assert (claim3 : inconsistent (Th (E.insert (NegationF b) X))).
   { eapply EQUICONSISTENT. eapply inconsistent_compatWith_isSubsetOf with (X := cl X'); eauto with *. }
-  eapply NegationE. eapply inconsistent_cl_iff. rewrite cl_eq_Th; eauto with *.
+  eapply NegationE. rewrite <- inconsistent_cl_iff. rewrite cl_eq_Th; eauto with *.
 Qed.
 
 Definition MaximallyConsistentSet (X : ensemble formula) : ensemble formula :=
@@ -1247,7 +1245,7 @@ Proof.
     assert (claim2 : x \in full_axiom_set X) by now firstorder.
     inversion claim2.
     assert (claim3 : x \in improveFilter (Th X) n).
-    { eapply lemma1_of_1_3_9. econstructor. eapply ByAssumption; eauto with *. }
+    { rewrite lemma1_of_1_3_9. econstructor. eapply ByAssumption; eauto with *. }
     pose proof (IH X claim1) as [m claim4].
     assert (m <= n \/ n <= m) as [m_le_n | n_lt_m] by lia.
     + exists n. intros z [x_eq_z | z_in_xs].
@@ -1269,7 +1267,7 @@ Proof.
   inversion claim2. exists m. unnw.
   eapply CLOSED_UPWARD with (x := andsB xs).
   - eapply fact5_of_1_2_8; eauto with *. exists xs; eauto with *.
-  - eapply andsB_le_iff. now firstorder.
+  - rewrite andsB_le_iff. now firstorder.
 Qed.
 
 Variant MaximallyConsistentSet_spec (X : ensemble formula) (F : ensemble formula) : Prop :=
@@ -1291,7 +1289,7 @@ Proof.
   { intros b. split; intros b_in.
     - enough (to_show : b \in Th (MaximallyConsistentSet X)) by now inversion to_show.
       rewrite <- cl_eq_Th. eapply fact3_of_1_2_8; eauto with *.
-    - eapply fact5_of_1_2_8; eauto with *. rewrite -> cl_eq_Th; eauto with *.
+    - eapply fact5_of_1_2_8; eauto with *. rewrite -> cl_eq_Th. econs. exact b_in.
   }
   assert (META_DN : forall b : formula, (NegationF b \in MaximallyConsistentSet X -> ContradictionF \in MaximallyConsistentSet X) -> b \in MaximallyConsistentSet X).
   { intros b NEGATION. eapply COMPLETE. split.
@@ -1301,7 +1299,7 @@ Proof.
       + eapply fact3_of_1_2_8.
     - intros INCONSISTENT.
       assert (claim1 : E.insert b (MaximallyConsistentSet X) ⊢ ContradictionF).
-      { now eapply inconsistent_cl_iff. }
+      { now rewrite <- inconsistent_cl_iff. }
       exists (ContradictionF). split; eauto with *. eapply NEGATION, CLOSED_infers, NegationI; eauto with *. reflexivity.
   }
   assert (IMPLICATION_FAITHFUL : forall b : formula, forall b' : formula, ImplicationF b b' \in MaximallyConsistentSet X <-> (b \in MaximallyConsistentSet X -> b' \in MaximallyConsistentSet X)).
