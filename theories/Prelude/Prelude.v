@@ -16,6 +16,7 @@ Require Export Stdlib.Setoids.Setoid.
 
 Scheme All for and.
 Scheme All for ex.
+Scheme All for list.
 
 #[local] Obligation Tactic := idtac.
 
@@ -431,7 +432,7 @@ Instance subProset {A : Type} {PROSET : isProset A} (P : A -> Prop) : isProset (
 Class isFunctor@{d c} (F : Type@{d} -> Type@{c}) : Type :=
   fmap (A : Type@{d}) (B : Type@{d}) (f : A -> B) : F A -> F B.
 
-#[global] Arguments fmap {F} {isFunctor} {A} {B} f.
+#[global] Arguments fmap {F} {isFunctor} {A} {B} / f.
 
 Class FunctorLaws (F : Type -> Type) `{SETOID1 : isSetoid1 F} `{FUNCTOR : isFunctor F} : Prop :=
   { fmap_eqPropCompatible1 {A : Type} {B : Type} (f : A -> B) :: eqPropCompatible1 (fmap f)
@@ -493,6 +494,8 @@ Qed.
 Instance mkFunctorFromMonad@{d c | } {M : Type@{d} -> Type@{c}} `(MONAD : isMonad@{d c} M) : isFunctor@{d c} M :=
   fun A : Type@{d} => fun B : Type@{d} => fun f : A -> B => fun m : M A => bind m (fun x : A => pure (f x)).
 
+#[global] Arguments mkFunctorFromMonad {M} MONAD /.
+
 Lemma mkFunctorFromMonad_good {M : Type -> Type} `{SETOID1 : isSetoid1 M} `{MONAD : isMonad M}
   `(MONAD_LAWS : @MonadLaws M SETOID1 MONAD)
   : @FunctorLaws M SETOID1 (mkFunctorFromMonad MONAD).
@@ -508,24 +511,29 @@ Proof.
     intros i. rewrite f_EQ. reflexivity.
 Qed.
 
-Definition liftM2 {M : Type -> Type} {A : Type} {B : Type} {C : Type} `{MONAD : isMonad M} (f : A -> B -> C) : M A -> M B -> M C :=
+#[universes(polymorphic=yes)]
+Definition liftM2@{d c | } {M : Type@{d} -> Type@{c}} {A : Type@{d}} {B : Type@{d}} {C : Type@{d}} `{MONAD : isMonad@{d c} M} (f : A -> B -> C) : M A -> M B -> M C :=
   fun mx => fun my => bind mx (fun x => bind my (fun y => pure (f x y))).
 
 (** End MONAD. *)
 
+#[universes(polymorphic=yes)]
+Definition ensemble@{u | } (A : Type@{u}) : Type@{max(u, Set + 1)} :=
+  A -> Prop.
+
 Module E.
 
 #[universes(polymorphic=yes)]
-Definition t@{u} (A : Type@{u}) : Type@{u} :=
-  A -> Prop.
+Definition t@{u | Set < u} : Type@{u} -> Type@{u} :=
+  ensemble@{u}.
 
 #[universes(polymorphic=yes)]
-Definition In@{u} {A : Type@{u}} (x : A) (X : t@{u} A) : Prop :=
+Definition In@{u | } {A : Type@{u}} (x : A) (X : ensemble@{u} A) : Prop :=
   X x.
 
 #[universes(polymorphic=yes)]
-Definition isSubsetOf@{u} {A : Type@{u}} (X1 : t@{u} A) (X2 : t@{u} A) : Prop :=
-  forall x, In@{u} x X1 -> In@{u} x X2.
+Definition isSubsetOf@{u | Set < u} {A : Type@{u}} (X1 : t@{u} A) (X2 : t@{u} A) : Prop :=
+  forall x : A, In@{u} x X1 -> In@{u} x X2.
 
 #[local] Infix "\in" := In : type_scope.
 #[local] Infix "\subseteq" := isSubsetOf : type_scope.
@@ -554,7 +562,7 @@ Instance t_isSetoid1 : isSetoid1 E.t :=
 
 #[global, universes(polymorphic=yes)]
 Instance t_isMonad@{d} : isMonad@{d d} E.t@{d} :=
-  { bind {A : Type@{d}} {B : Type@{d}} (m : E.t A) (k : A -> E.t B) := fun z => exists x, x \in m /\ z \in k x
+  { bind {A : Type@{d}} {B : Type@{d}} (m : E.t@{d} A) (k : A -> E.t@{d} B) := fun z => exists x, x \in m /\ z \in k x
   ; pure {A : Type@{d}} (x : A) := fun z => x = z
   }.
 
@@ -862,8 +870,6 @@ Qed.
 
 End E.
 
-Abbreviation ensemble := E.t.
-
 #[global] Bind Scope function_scope with E.t.
 #[global] Bind Scope function_scope with ensemble.
 
@@ -1070,8 +1076,6 @@ Module B.
 
 #[local] Open Scope program_scope.
 
-Scheme All for list.
-
 #[universes(template)]
 Inductive rose {A : Type} : Type :=
   | leaf (x : A)
@@ -1183,17 +1187,26 @@ Definition isSome {A : Type@{option.u0}} (m : option A) : bool :=
   | None => false
   end.
 
-#[universes(template), projections(primitive)]
-Class callable (Arg : Type) (Ret : Arg -> Type) (Fun : Type) : Type :=
-  { call (fn : Fun) (arg : Arg) : Ret arg } as callable.
+#[universes(polymorphic=yes)]
+Definition dollar@{d c | } {A : Type@{d}} {B : A -> Type@{c}} (f : forall x : A, B x) (x : A) :=
+  f x.
 
-#[global] Arguments call {Arg} {Ret} {Fun} callable /.
+#[local] Infix "$" := dollar.
+
+#[universes(template), projections(primitive)]
+Class callable (Fun : Type) (Arg : forall fn : Fun, Type) (Ret : forall fn : Fun, forall arg : Arg fn, Type) : Type :=
+  { call (fn : Fun) (arg : Arg fn) : Ret fn arg } as callable.
+
+#[global] Arguments call {Fun} {!Arg} {!Ret} {callable} /.
 
 #[global, universes(polymorphic=yes)]
-Instance dollar@{d c | } {A : Type@{d}} {B : A -> Type@{c}} : callable A B (forall x : A, B x) :=
-  { call (f : forall x : A, B x) (x : A) := f x }.
+Instance Pi_call@{d c | } {A : Type@{d}} {B : A -> Type@{c}} : callable (forall x : A, B x) (fun _ => A) (fun _ => B) :=
+  { call := @dollar@{d c} A B }.
 
-#[local] Infix "$" := dollar.(call).
+#[global]
+Instance option_map {A : Type@{option.u0}} {B : Type@{option.u0}} : callable (A -> B) (fun _ => option A) (fun _ => fun _ : option A => option B) :=
+  { call := @option_map A B }.
+
 #[local] Infix ">>=" := bind.
 
 #[universes(polymorphic=yes)]
@@ -1380,7 +1393,7 @@ Inductive sum1 (X : Type -> Type) (Y : Type -> Type) (A : Type) : Type :=
 #[global] Arguments inr1 {X} {Y} {A}.
 
 #[universes(template)]
-Inductive void1 (A : Type) : Type := .
+Inductive void1 (A : Type) : Type :=.
 
 #[universes(template), projections(primitive)]
 Record sig {A : Type} {P : A -> Prop} : Type :=
@@ -1469,8 +1482,6 @@ Qed.
 
 End STEP_ACC.
 
-Section __.
-
 #[local] Abbreviation _well_founded := well_founded.
 #[local] Abbreviation _inhabited := inhabited.
 
@@ -1482,8 +1493,6 @@ Class inhabited (A : Type) : Prop :=
 
 Class Decision (P : Prop) : Set :=
   decide : {P} + {~ P}.
-
-End __.
 
 #[global] Arguments decide P {Decision}.
 
@@ -1498,9 +1507,11 @@ Abbreviation StateT k := {| B.runStateT := k |}.
 
 Infix "+'" := B.sum1 (at level 50, left associativity) : type_scope.
 
-Infix "$" := B.dollar.(B.call).
+Infix "$" := B.dollar.
 Infix ">>=" := bind.
 Infix ">=>" := B.kcompose : program_scope.
+
+Infix ".@" := B.call.
 
 Abbreviation hasEqDec A := (forall x : A, forall y : A, B.Decision (x = y)).
 
@@ -1545,6 +1556,13 @@ Proof.
 Defined.
 
 #[global]
+Instance void_hasEqDec
+  : hasEqDec Empty_set.
+Proof.
+  intros [].
+Defined.
+
+#[global]
 Instance nat_hasEqDec : hasEqDec nat :=
   Nat.eq_dec.
 
@@ -1561,7 +1579,7 @@ Defined.
 Instance bool_hasEqDec
   : hasEqDec bool.
 Proof.
-  red. decide equality.
+  exact Bool.bool_dec.
 Defined.
 
 #[global]
@@ -1748,6 +1766,14 @@ Qed.
 Module L.
 
 Include Stdlib.Lists.List.
+
+#[universes(polymorphic=yes)]
+Definition mapM@{d c | d <= list.u0, c <= list.u0} {M : Type@{d} -> Type@{c}} {MONAD : isMonad@{d c} M} {A : Type@{d}} {B : Type@{d}} (k : A -> M B) : list A -> M (list B) :=
+  fix go (xs : list A) {struct xs} : M (list B) :=
+  match xs with
+  | [] => pure (@L.nil B)
+  | x :: xs => liftM2 (@L.cons B) (k x) (go xs)
+  end.
 
 Section MonadLaws_list.
 
@@ -2225,10 +2251,11 @@ Proof.
   - destruct IH as (FIRST & NTH & TAIL). rewrite FIRST. splits; auto.
 Qed.
 
-Fixpoint mapi_from {A : Type} {B : Type} (idx : nat) (f : nat -> A -> B) (xs : list A) {struct xs} : list B :=
+Definition mapi_from {A : Type} {B : Type} (f : nat -> A -> B) : nat -> list A -> list B :=
+  fix go (idx : nat) (xs : list A) {struct xs} : list B :=
   match xs with
   | [] => []
-  | x :: xs' => f idx x :: mapi_from (S idx) f xs'
+  | x :: xs => f idx x :: go (S idx) xs
   end.
 
 Lemma accepted_prefix_longer_cons {A : Type} (base : list A) (c : A) (rest : list A) (prefix : list A) (suffix : list A)
@@ -2252,6 +2279,82 @@ Proof.
   - destruct xs as [ | x' xs']; simpl in EQ; try discriminate. inv EQ. reflexivity.
   - destruct xs as [ | x' xs']; simpl in EQ; try discriminate. eapply IH. exact EQ.
 Qed.
+
+Lemma in_or_not_in {A : Type} {EQ_DEC : hasEqDec A} (x : A) (xs : list A)
+  : In x xs \/ ~ In x xs.
+Proof.
+  destruct (in_dec EQ_DEC x xs) as [IN | NOT_IN]; [left | right]; assumption.
+Qed.
+
+Lemma not_no_dup_inv {A : Type} {EQ_DEC : hasEqDec A} (xs : list A)
+  (DUP : ~ NoDup xs)
+  : exists x, exists xs1, exists xs2, exists xs3, xs = xs1 ++ x :: xs2 ++ x :: xs3.
+Proof.
+  induction xs as [ | x xs IH].
+  - contradiction DUP. econs.
+  - destruct (in_dec EQ_DEC x xs) as [IN | NOT_IN].
+    + apply in_split in IN. destruct IN as (xs2 & xs3 & EQ).
+      exists x, [], xs2, xs3. simpl. congruence.
+    + assert (DUP' : ~ NoDup xs) by now intros NO_DUP; contradiction DUP; econs; eauto.
+      apply IH in DUP'. destruct DUP' as (y & xs1 & xs2 & xs3 & EQ).
+      exists y, (x :: xs1), xs2, xs3. simpl. congruence.
+Qed.
+
+Lemma no_dup_cons_incl_length_lt {A : Type} (x : A) (xs : list A) (ys : list A)
+  (NOT_IN : ~ In x xs)
+  (NO_DUP : NoDup xs)
+  (IN : In x ys)
+  (INCL : forall z, In z xs -> In z ys)
+  : length xs < length ys.
+Proof.
+  change (length (x :: xs) <= length ys). eapply NoDup_incl_length; [econs; eauto | ].
+  intros z [EQ | H_in]; [now subst z | eapply INCL; exact H_in].
+Qed.
+
+Definition mapMaybe {A : Type} {B : Type} (f : A -> option B) : list A -> list B :=
+  fix go (xs : list A) {struct xs} : list B :=
+  match xs with
+  | [] => []
+  | x :: xs' =>
+    match f x with
+    | None => go xs'
+    | Some y => y :: go xs'
+    end
+  end.
+
+Lemma mapMaybe_app {A : Type} {B : Type} (f : A -> option B) (xs1 : list A) (xs2 : list A)
+  : mapMaybe f (xs1 ++ xs2) = mapMaybe f xs1 ++ mapMaybe f xs2.
+Proof.
+  induction xs1 as [ | x xs1 IH]; simpl; [reflexivity | destruct (f x); simpl; congruence].
+Qed.
+
+Lemma mapMaybe_eq_nil {A : Type} {B : Type} (f : A -> option B) (xs : list A)
+  (NONE : Forall (fun x : A => f x = None) xs)
+  : mapMaybe f xs = [].
+Proof.
+  induction NONE as [ | x xs H_x NONE IH]; simpl; [reflexivity | now rewrite H_x].
+Qed.
+
+Lemma in_mapMaybe_iff {A : Type} {B : Type} (f : A -> option B) (xs : list A) (y : B)
+  : In y (mapMaybe f xs) <-> (exists x, In x xs /\ f x = Some y).
+Proof.
+  induction xs as [ | x xs IH]; simpl.
+  - split; [contradiction | intros (x & [] & _)].
+  - destruct (f x) as [y' | ] eqn: H_OBS; simpl; rewrite IH; split.
+    + intros [EQ | (x' & IN & EQ)]; [subst y'; exists x; auto | exists x'; auto].
+    + intros (x' & [EQ | IN] & EQ'); [subst x'; left; congruence | right; exists x'; auto].
+    + intros (x' & IN & EQ). exists x'; auto.
+    + intros (x' & [EQ | IN] & EQ'); [congruence | exists x'; auto].
+Qed.
+
+#[global] Hint Rewrite @mapMaybe_app @in_mapMaybe_iff : simplication_hints.
+
+Definition nodupb {A : Type@{list.u0}} {A_hasEqDec : hasEqDec A} : list A -> bool :=
+  fix go (xs : list A) {struct xs} : bool :=
+  match xs with
+  | [] => true
+  | x :: xs => negb (L.existsb (Prelude.eqb x) xs) && go xs
+  end.
 
 End L.
 
@@ -2492,6 +2595,9 @@ Module A.
 Notation "x = y" := (eqProp x y) : math_scope.
 Notation "x ≠ y" := (~ eqProp x y) : math_scope. 
 
+Notation "x = y" := (eqProp x y) (in custom math_mode at level 2) : math_scope.
+Notation "x ≠ y" := (~ eqProp x y) (in custom math_mode at level 2) : math_scope.
+
 #[universes(polymorphic=yes)]
 Class hasPlus@{u | } (A : Type@{u}) : Type@{u} :=
   plus (x : A) (y : A) : A.
@@ -2640,3 +2746,9 @@ Proof.
     + simpl. intros [EQ | []]. discriminate.
     + constructor; [simpl; tauto | constructor].
 Defined.
+
+Universe Set_u.
+
+Universe Set_V.
+
+Constraint Set_u < Set_V.

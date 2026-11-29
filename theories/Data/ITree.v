@@ -45,14 +45,15 @@ Section ITREE_METHOD.
 
 Context {E : Type@{U_discourse} -> Type@{U_discourse}}.
 
-Fixpoint burnTau_with_nat {R : Type} (fuel : nat) (t : itree E R) {struct fuel} : itree E R := 
-  match fuel with
-  | O => t
-  | S fuel' =>
-    match t.(observe) with
+Definition burnTau_with_nat {R : Type@{U_discourse}} : forall fuel : nat, itree E R -> itree E R :=
+  fix go (n : nat) (t0 : itree E R) {struct n} : itree E R := 
+  match n with
+  | O => t0
+  | S n' =>
+    match t0.(observe) with
     | RetF r => Ret r
-    | TauF t => burnTau_with_nat fuel' t
-    | VisF X e k => Vis X e (fun x => burnTau_with_nat fuel' (k x))
+    | TauF t => go n' t
+    | VisF X e k => Vis X e (fun x => go n' (k x))
     end
   end.
 
@@ -177,6 +178,6 @@ Let fibo : nat -> itree E nat :=
     else do
       'x <- go (n - 1)%nat;
       'y <- go (n - 2)%nat;
-      pure (x + y)%nat.
+      ret (x + y)%nat.
 
 End EXAMPLE.

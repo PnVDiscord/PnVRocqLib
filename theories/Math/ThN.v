@@ -1,6 +1,8 @@
 Require Import PnV.Prelude.Prelude.
+Require Import PnV.Prelude.PnVTacs.
 Require Import PnV.Prelude.ConstructiveFacts.
 Require Export Stdlib.Arith.Wf_nat.
+Require Import Stdlib.Arith.Factorial.
 
 Lemma S_eq_O_elim {A : Type} {n : nat}
   (S_eq_O : S n = O)
@@ -140,7 +142,7 @@ Lemma cpInv_inj (x1 : nat) (x2 : nat) (y1 : nat) (y2 : nat)
   : x1 = x2 /\ y1 = y2.
 Proof.
   enough (ENOUGH : (x1, y1) = (x2, y2)) by now inv ENOUGH.
-  rewrite <- cp_spec in EQ. rewrite <- EQ. symmetry. eapply cp_spec. reflexivity.
+  rewrite <- cp_spec in EQ. rewrite <- EQ. symmetry. rewrite cp_spec. reflexivity.
 Qed.
 
 Corollary cpInv_inj1 {x1 : nat} {x2 : nat} {y1 : nat} {y2 : nat}
@@ -334,7 +336,7 @@ Proof.
   pose proof (claim1 := div_mod_inv (n_even - 2) 2 n 0). split.
   - intros ->.
     assert (claim2 : n = (2 * n + 2 - 2 - 0) / 2 /\ 0 = (2 * n + 2 - 2) mod 2 /\ 2 * n + 2 - 2 >= 0); lia || eauto.
-    split. rewrite (proj1 claim2) at 1. replace (2 * n + 2 - 2 - 0) with (2 * n + 2 - 2); lia || eauto.
+    split. destruct claim2 as [EQ _]. rewrite EQ at 1. replace (2 * n + 2 - 2 - 0) with (2 * n + 2 - 2); lia || eauto.
     split; lia || eauto. replace (2 * n + 2) with (2 + n * 2); lia || eauto. rewrite mod_add; lia || eauto.
   - intros [H_n [H_r H_gt_0]].
     assert (claim2 : n_even >= 2).
@@ -605,8 +607,8 @@ Fixpoint n_le_pred_m_if_n_lt_m {n : nat} {m : nat} (hyp_le : S n <= m) {struct h
   | le_S _ m' hyp_le' => eq_ind (S (pred m')) (le n) (le_S n (pred m') (n_le_pred_m_if_n_lt_m hyp_le')) m' (suc_pred_n_eq_n_if_m_lt_n hyp_le')
   end.
 
-Definition lt_elim_n_lt_S_m {n : nat} {m : nat} (hyp_lt : n < S m) : n <= m :=
-  n_le_pred_m_if_n_lt_m hyp_lt.
+Definition lt_elim_n_lt_S_m {n : nat} {m : nat} : n < S m -> n <= m :=
+  n_le_pred_m_if_n_lt_m.
 
 Definition le_reflexivity {n1 : nat} : n1 <= n1 :=
   le_n n1.
@@ -620,7 +622,7 @@ Fixpoint le_transitivity {n1 : nat} {n2 : nat} {n3 : nat} (hyp1 : n1 <= n2) {str
 Fixpoint le_antisymmetry {n1 : nat} {n2 : nat} {struct n1} : n1 <= n2 -> n1 >= n2 -> n1 = n2 :=
   match n1 as x, n2 as y return x <= y -> y <= x -> x = y with
   | O, O => fun hyp1 : O <= O => fun hyp2 : O <= O => @eq_refl _ 0
-  | O, S n2' => fun hyp1 : O <= S n2' => fun hyp2 : S n2' <= O => lt_elim_n_lt_0 hyp2
+  | O, S n2' => fun hyp1 : O <= S n2' => lt_elim_n_lt_0
   | S n1', O => fun hyp1 : S n1' <= O => fun hyp2 : O <= S n1' => lt_elim_n_lt_0 hyp1
   | S n1', S n2' => fun hyp1 : n1' < S n2' => fun hyp2 : n2' < S n1' => f_equal S (le_antisymmetry (lt_elim_n_lt_S_m hyp1) (lt_elim_n_lt_S_m hyp2))
   end.
@@ -753,12 +755,12 @@ Qed.
 #[local] Obligation Tactic := i.
 
 #[global, program]
-Instance sum_isCountable {A : Type} {A' : Type} `{COUNTABLE : isCountable A} `{COUNTABLE' : isCountable A'} : isCountable (A + A') :=
-  { encode it := match it with inl y => 2 * encode y | inr z => 2 * encode z + 1 end
+Instance sum_isCountable {A : Type} {A' : Type} (COUNTABLE : isCountable A) (COUNTABLE' : isCountable A') : isCountable (A + A') :=
+  { encode := B.either (C := fun _ => nat) (fun y : A => 2 * encode y) (fun z : A' => 2 * encode z + 1)
   ; decode n := if Nat.eqb (n mod 2) 0 then fmap inl (decode (n / 2)) else fmap inr (decode (n / 2))
   }.
 Next Obligation.
-  destruct x as [y | z]; cbn beta zeta.
+  unfold B.either. destruct x as [y | z]; cbn beta zeta.
   - obs_eqb ((2 * encode y) mod 2) 0.
     + exploit (Nat.div_mod (2 * encode y) 2). lia. rewrite H_OBS. rewrite Nat.add_0_r. intros EQ.
       assert (claim1 : encode y = 2 * encode y / 2) by lia.
@@ -770,8 +772,8 @@ Next Obligation.
 Qed.
 
 #[global, program]
-Instance prod_isCountable {A : Type} {A' : Type} `{COUNTABLE : isCountable A} `{COUNTABLE' : isCountable A'} : isCountable (A * A') :=
-  { encode it := cpInv (encode (fst it)) (encode (snd it))
+Instance prod_isCountable {A : Type} {A' : Type} (COUNTABLE : isCountable A) (COUNTABLE' : isCountable A') : isCountable (A * A') :=
+  { encode := fun '(y, z) => cpInv (encode y) (encode z)
   ; decode n := liftM2 (@pair A A') (decode (fst (cp n))) (decode (snd (cp n)))
   }.
 Next Obligation.
@@ -905,6 +907,7 @@ End SET_LEVEL_LE.
 
 Section ACKERMANN.
 
+#[projections(primitive)]
 Record AckermannSpec (ack : nat * nat -> nat) : Prop :=
   { AckermannSpec1 (n : nat)
     : ack (0, n) = n + 1
@@ -963,10 +966,7 @@ Fixpoint decode_list_fuel {A : Type} (dec : nat -> option A) (fuel : nat) (n : n
     | O => Some []
     | S n' =>
       let '(n_x, n_xs) := cp n' in
-      match dec n_x, decode_list_fuel dec fuel' n_xs with
-      | Some x, Some xs => Some (x :: xs)
-      | _, _ => None
-      end
+      liftM2 (@L.cons A) (dec n_x) (decode_list_fuel dec fuel' n_xs)
     end
   end.
 
@@ -1008,3 +1008,192 @@ Fixpoint pow2 (n : nat) {struct n} : nat :=
   | O => 1
   | S n' => 2 * pow2 n'
   end.
+
+(** ** Gödel's β function and the Chinese remainder theorem (formerly [ThN2.v]) *)
+
+Section CHINESE_REMAINDER.
+
+Lemma gcd_1_mul_r (m : nat) (a : nat) (b : nat)
+  (COPRIME : Nat.gcd m a = 1)
+  (COPRIME' : Nat.gcd m b = 1)
+  : Nat.gcd m (a * b) = 1.
+Proof.
+  set (g := Nat.gcd m (a * b)).
+  pose proof (Nat.gcd_divide_l m (a * b)) as DIV_m. pose proof (Nat.gcd_divide_r m (a * b)) as DIV_ab. fold g in DIV_m, DIV_ab.
+  assert (COPRIME_g : Nat.gcd g a = 1).
+  { eapply Nat.divide_1_r. rewrite <- COPRIME. eapply Nat.gcd_greatest.
+    - eapply Nat.divide_trans with (m := g); [eapply Nat.gcd_divide_l | exact DIV_m].
+    - eapply Nat.gcd_divide_r.
+  }
+  obtain DIV_b with DIV_ab COPRIME_g by Nat.gauss.
+  eapply Nat.divide_1_r. rewrite <- COPRIME'. eapply Nat.gcd_greatest; [exact DIV_m | exact DIV_b].
+Qed.
+
+Lemma crt2 (m : nat) (n : nat) (a : nat) (a' : nat)
+  (m_pos : 0 < m)
+  (n_pos : 0 < n)
+  (COPRIME : Nat.gcd m n = 1)
+  : exists x : nat, x mod m = a mod m /\ x mod n = a' mod n.
+Proof.
+  obtain [BZ BZ'] with m_pos n_pos by Nat.gcd_bezout_pos_pos. rewrite COPRIME in BZ, BZ'.
+  destruct BZ as (u & v & EQ). destruct BZ' as (u' & v' & EQ').
+  exists (a * (u' * n) + a' * (u * m)). split.
+  - rewrite EQ'. replace (a * (1 + v' * m) + a' * (u * m)) with (a + (a * v' + a' * u) * m) by nia.
+    eapply Nat.Div0.mod_add.
+  - rewrite EQ. replace (a * (u' * n) + a' * (1 + v * n)) with (a' + (a * u' + a' * v) * n) by nia.
+    eapply Nat.Div0.mod_add.
+Qed.
+
+Lemma mod_divide_mod (m : nat) (M : nat) (x : nat) (y : nat)
+  (DIV : Nat.divide m M)
+  (EQ : x mod M = y mod M)
+  : x mod m = y mod m.
+Proof.
+  destruct DIV as [k EQ_M].
+  assert (claim : forall z : nat, z mod m = (z mod M) mod m).
+  { intros z. rewrite Nat.Div0.div_mod with (a := z) (b := M) at 1. rewrite EQ_M.
+    replace (k * m * (z / (k * m)) + z mod (k * m)) with (z mod (k * m) + (k * (z / (k * m))) * m) by nia.
+    rewrite Nat.Div0.mod_add. reflexivity.
+  }
+  rewrite claim with (z := x). rewrite claim with (z := y). rewrite EQ. reflexivity.
+Qed.
+
+Lemma divide_fact (d : nat) (n : nat)
+  (d_pos : 0 < d)
+  (d_le_n : d <= n)
+  : Nat.divide d (fact n).
+Proof.
+  induction n as [ | n IH].
+  - lia.
+  - change (fact (S n)) with (S n * fact n). destruct (Nat.eq_dec d (S n)) as [EQ | NE].
+    + subst d. eapply Nat.divide_mul_l. eapply Nat.divide_refl.
+    + eapply Nat.divide_mul_r. eapply IH. lia.
+Qed.
+
+End CHINESE_REMAINDER.
+
+Section BETA.
+
+Variable b : nat.
+
+Variable n : nat.
+
+Hypothesis b_divisible : forall d : nat, 0 < d -> d <= n -> Nat.divide d b.
+
+Definition beta_modulus (i : nat) : nat :=
+  S ((S i) * b).
+
+Fixpoint beta_prod (k : nat) : nat :=
+  match k with
+  | O => 1
+  | S k' => beta_prod k' * beta_modulus k'
+  end.
+
+Corollary beta_modulus_pos (i : nat)
+  : 0 < beta_modulus i.
+Proof.
+  unfold beta_modulus. lia.
+Qed.
+
+Corollary beta_modulus_unfold (i : nat)
+  : beta_modulus i = (S i) * b + 1.
+Proof.
+  unfold beta_modulus. lia.
+Qed.
+
+Lemma beta_prod_pos (k : nat)
+  : 0 < beta_prod k.
+Proof.
+  induction k as [ | k IH]; simpl.
+  - lia.
+  - pose proof (beta_modulus_pos k) as POS. nia.
+Qed.
+
+Lemma beta_modulus_divide_prod (i : nat) (k : nat)
+  (LT : i < k)
+  : Nat.divide (beta_modulus i) (beta_prod k).
+Proof.
+  induction k as [ | k IH].
+  - lia.
+  - simpl. destruct (Nat.eq_dec i k) as [EQ | NE].
+    + subst i. eapply Nat.divide_mul_r. eapply Nat.divide_refl.
+    + eapply Nat.divide_mul_l. eapply IH. lia.
+Qed.
+
+Lemma beta_modulus_coprime (i : nat) (j : nat)
+  (LT : i < j)
+  (LT' : j < n)
+  : Nat.gcd (beta_modulus i) (beta_modulus j) = 1.
+Proof.
+  set (g := Nat.gcd (beta_modulus i) (beta_modulus j)).
+  pose proof (Nat.gcd_divide_l (beta_modulus i) (beta_modulus j)) as DIV_i. pose proof (Nat.gcd_divide_r (beta_modulus i) (beta_modulus j)) as DIV_j. fold g in DIV_i, DIV_j.
+  assert (DIV_diff : Nat.divide g (b * (j - i))).
+  { assert (DIFF : beta_modulus j - beta_modulus i = b * (j - i)).
+    { unfold beta_modulus. nia. }
+    rewrite <- DIFF. eapply Nat.divide_sub_r; [exact DIV_j | exact DIV_i].
+  }
+  assert (COPRIME_b : Nat.gcd g b = 1).
+  { eapply Nat.divide_1_r. eapply Nat.divide_add_cancel_r with (m := (S i) * b).
+    - eapply Nat.divide_mul_r. eapply Nat.gcd_divide_r.
+    - rewrite <- beta_modulus_unfold.
+      eapply Nat.divide_trans with (m := g); [eapply Nat.gcd_divide_l | exact DIV_i].
+  }
+  obtain DIV_ji with DIV_diff COPRIME_b by Nat.gauss.
+  assert (g_pos : 0 < g).
+  { destruct g as [ | g']; [ | lia]. destruct DIV_ji as [k EQ]. lia. }
+  assert (g_le : g <= n).
+  { assert (POS : 0 < j - i) by lia. obtain LE with POS DIV_ji by Nat.divide_pos_le. lia. }
+  obtain DIV_b with g_pos g_le by b_divisible.
+  eapply Nat.divide_1_r. eapply Nat.divide_add_cancel_r with (m := (S i) * b).
+  - eapply Nat.divide_mul_r. exact DIV_b.
+  - rewrite <- beta_modulus_unfold. exact DIV_i.
+Qed.
+
+Lemma beta_prod_coprime (k : nat)
+  (LT : k < n)
+  : Nat.gcd (beta_modulus k) (beta_prod k) = 1.
+Proof.
+  assert (claim : forall k' : nat, k' <= k -> Nat.gcd (beta_modulus k) (beta_prod k') = 1).
+  { intros k'. induction k' as [ | k' IH]; intros LE.
+    - change (beta_prod 0) with 1. eapply Nat.divide_1_r. eapply Nat.gcd_divide_r.
+    - change (beta_prod (S k')) with (beta_prod k' * beta_modulus k'). eapply gcd_1_mul_r.
+      + eapply IH. lia.
+      + rewrite Nat.gcd_comm. eapply beta_modulus_coprime; lia.
+  }
+  eapply claim. reflexivity.
+Qed.
+
+Lemma crt_steps (xs : list nat)
+  (LEN : length xs <= n)
+  : forall k : nat, k <= length xs -> exists a : nat, forall i : nat, i < k -> a mod beta_modulus i = (nth i xs 0) mod beta_modulus i.
+Proof.
+  intros k. induction k as [ | k IH]; intros LE.
+  - exists 0. intros i LT. lia.
+  - assert (LE_k : k <= length xs) by lia. obtain [a IH'] with LE_k by IH.
+    assert (LT_k : k < n) by lia. obtain COPRIME with LT_k by beta_prod_coprime.
+    pose proof (crt2 (beta_modulus k) (beta_prod k) (nth k xs 0) a (beta_modulus_pos k) (beta_prod_pos k) COPRIME) as (x & EQ_k & EQ_prod).
+    exists x. intros i LT. destruct (Nat.eq_dec i k) as [EQ | NE].
+    + subst i. exact EQ_k.
+    + rewrite <- IH' with (i := i) by lia. eapply mod_divide_mod with (M := beta_prod k).
+      * eapply beta_modulus_divide_prod. lia.
+      * exact EQ_prod.
+Qed.
+
+End BETA.
+
+Definition beta (a : nat) (b : nat) (i : nat) : nat :=
+  a mod (S ((S i) * b)).
+
+Theorem beta_lemma (xs : list nat)
+  : exists a : nat, exists b : nat, forall i : nat, i < length xs -> beta a b i = nth i xs 0.
+Proof.
+  set (b := fact (length xs) * S (maxs xs)).
+  assert (b_divisible : forall d : nat, 0 < d -> d <= length xs -> Nat.divide d b).
+  { intros d d_pos d_le. unfold b. eapply Nat.divide_mul_l. eapply divide_fact; [exact d_pos | exact d_le]. }
+  pose proof (le_n (length xs)) as LEN. obtain [a SPEC] with b_divisible LEN LEN by crt_steps.
+  exists a, b. intros i LT. unfold beta. change (S (S i * b)) with (beta_modulus b i). rewrite SPEC with (i := i) by exact LT. eapply Nat.mod_small.
+  pose proof (nth_In xs 0 LT) as IN. obtain LE with IN by in_maxs_ge.
+  assert (b_ge : S (maxs xs) <= b).
+  { unfold b. pose proof (lt_O_fact (length xs)) as POS. nia. }
+  unfold beta_modulus. nia.
+Qed.

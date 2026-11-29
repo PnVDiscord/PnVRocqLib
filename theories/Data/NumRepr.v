@@ -1,4 +1,5 @@
 Require Import PnV.Prelude.Prelude.
+Require Import PnV.Prelude.PnVTacs.
 Require Import PnV.Math.ThN.
 
 #[local] Opaque Nat.div.
@@ -287,7 +288,7 @@ Theorem of_nat_to_nat_norm (n : N10)
 Proof.
   induction n as [ | [ | | | | | | | | | ] n IH]; eauto.
   all: simpl; replace (to_nat n + (to_nat n + (to_nat n + (to_nat n + (to_nat n + (to_nat n + (to_nat n + (to_nat n + (to_nat n + (to_nat n + 0)))))))))) with (to_nat n * 10) by lia.
-  all: destruct (norm n) as [ | d n'] eqn: H_OBS; [apply of_nat_returns_nil_iff in IH; rewrite <- IH; reflexivity | rewrite -> of_nat_to_nat_10_times; [now rewrite IH | now rewrite H_OBS]].
+  all: destruct (norm n) as [ | d n'] eqn: H_OBS; [rewrite of_nat_returns_nil_iff in IH; rewrite <- IH; reflexivity | rewrite -> of_nat_to_nat_10_times; [now rewrite IH | now rewrite H_OBS]].
 Qed.
 
 Corollary N10_eq_thm (lhs : N10) (rhs : N10)
@@ -489,7 +490,7 @@ Lemma from_num_to_num ns
 Proof.
   induction ns as [ | n ns IH] using L.list_rev_rect; eauto.
   rewrite Forall_app in ns_bound. destruct ns_bound as [ns_bound n_bound].
-  specialize (IH ns_bound). unfold to_num. rewrite fold_left_app. simpl.
+  obtain IH' with ns_bound by IH. unfold to_num. rewrite fold_left_app. simpl.
   rewrite from_num_unfold. cbn zeta. inv n_bound.
   destruct (B.decide (_ = _)) as [EQ1 | NE1]; try lia. destruct (B.decide (_ = _)) as [EQ2 | NE2].
   - rewrite Nat.mul_comm in EQ2. rewrite Nat.Div0.mod_add in EQ2.
@@ -498,7 +499,7 @@ Proof.
       pose proof (COPY := H_contra). rewrite <- Nat.div_small_iff in COPY; try lia.
       pose proof (Nat.div_mod n b) as claim. rewrite -> COPY, -> EQ2 in claim. lia.
     }
-    subst n. f_equal. rewrite <- IH at 2. f_equal. unfold to_num. set (X := fold_left _ _ _) in *.
+    subst n. f_equal. rewrite <- IH' at 2. f_equal. unfold to_num. set (X := fold_left _ _ _) in *.
     replace ((b + b * X) / b) with (1 + X); try lia.
     pose proof (div_mod_uniqueness (b + b * X) b (1 + X) 0). lia.
   - revert NE1 NE2. set (fold_left _ _ _) as X. i.
@@ -509,7 +510,7 @@ Proof.
     }
     assert ((n + b * X) mod b = n) as claim2.
     { pose proof (div_mod_uniqueness (n + b * X) b X n). lia. }
-    rewrite claim2. f_equal. rewrite <- IH. f_equal. transitivity X; eauto.
+    rewrite claim2. f_equal. rewrite <- IH'. f_equal. transitivity X; eauto.
     pose proof (div_mod_uniqueness (n + b * X) b X n). lia.
 Qed.
 

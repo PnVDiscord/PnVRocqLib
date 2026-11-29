@@ -265,7 +265,7 @@ Fixpoint MuRecGraph {n : Arity} (f : MuRec n) : Vector.t nat n -> nat -> Prop :=
   | MR_zero => fun xs => fun z => O = z
   | MR_proj i => fun xs => fun z => xs !! i = z
   | MR_compose g h => fun xs => fun z => exists ys, MuRecsGraph g xs ys /\ MuRecGraph h ys z
-  | MR_primRec g h => fun xs => nat_rect _ (fun z => MuRecGraph g (V.tail xs) z) (fun a => fun ACC => fun z => exists y, ACC y /\ MuRecGraph h (a :: y :: V.tail xs) z) (V.head xs)
+  | MR_primRec g h => fun xs => nat_rect _ (MuRecGraph g (V.tail xs)) (fun a => fun ACC => fun z => exists y, ACC y /\ MuRecGraph h (a :: y :: V.tail xs) z) (V.head xs)
   | MR_mu g => fun xs => fun z => (forall y, y < z -> (exists p, p > 0 /\ MuRecGraph g (y :: xs) p)) /\ MuRecGraph g (z :: xs) 0
   end
 with MuRecsGraph {n : Arity} {m : Arity} (fs : MuRecs n m) : Vector.t nat n -> Vector.t nat m -> Prop :=

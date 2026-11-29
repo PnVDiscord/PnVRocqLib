@@ -221,7 +221,7 @@ Definition G0 (f : `[D -> D]) (x : D) : D :=
 Lemma G0_isMonotonic1 (f : `[D -> D])
   : isMonotonic1 (G0 f).
 Proof.
-  intros x1 x2 x1_le_x2. eapply strong_coinduction. simpl in *.
+  intros x1 x2 x1_le_x2. setoid_rewrite strong_coinduction. simpl in *.
   assert (claim1 : G0 f x1 == proj1_sig f (join_lattice x1 (G0 f x1))) by property (nu (G_aux f x1)).
   rewrite -> claim1 at 1. property f. transitivity (join_lattice x2 (G0 f x1)).
   - eapply join_lattice_le_intro.
@@ -423,7 +423,7 @@ Theorem paco_init (F : D -> D)
   (F_monotonic : isMonotonic1 F)
   : paco F bot_lattice == proj1_sig (nu (@exist (D -> D) isMonotonic1 F F_monotonic)).
 Proof.
-  symmetry. eapply initPaco with (f := @exist (D -> D) isMonotonic1 F F_monotonic).
+  symmetry. now rewrite <- initPaco with (f := @exist (D -> D) isMonotonic1 F F_monotonic).
 Qed.
 
 Lemma unfoldPaco (f : `[D -> D]) (X : D)
@@ -516,6 +516,17 @@ Proof.
   eapply G_compositionality; eauto.
   - rewrite <- paco_eq_G with (F := F) (X := r1); eauto.
   - rewrite <- paco_eq_G with (F := F) (X := r2); eauto.
+Qed.
+
+Lemma paco_mutual (F : D -> D) (g1 : D) (g2 : D)
+  (F_monotonic : isMonotonic1 F)
+  (g1_from_g2 : g1 =< paco F g2)
+  (g2_from_g1 : g2 =< paco F g1)
+  : g1 =< paco F bot_lattice.
+Proof.
+  transitivity (join_lattice g1 g2).
+  - done!.
+  - eapply paco_compositionality with (r1 := g2) (r2 := g1); done!.
 Qed.
 
 Section PCOFIX.

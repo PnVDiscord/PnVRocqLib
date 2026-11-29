@@ -1,5 +1,6 @@
 Require Import PnV.Prelude.Prelude.
 Require Import PnV.Math.OrderTheory.
+Require Import PnV.Data.Vector.
 Require Import PnV.Data.Aczel.
 
 Module Type SetTheoreticConcepts.
@@ -139,17 +140,17 @@ Definition sup : forall A : Type@{Set_u}, (A -> Ord.t) -> Ord.t :=
 Definition orec (base : Ord.t) (succ : Ord.t -> Ord.t) : Ord.t -> Ord.t :=
   rec base succ sup.
 
-Definition add (alpha : Ord.t) (beta : Ord.t) : Ord.t :=
-  Ord.orec alpha suc beta.
+Definition add (alpha : Ord.t) : Ord.t -> Ord.t :=
+  Ord.orec alpha suc.
 
-Definition mul (alpha : Ord.t) (beta : Ord.t) : Ord.t :=
-  Ord.orec zer (fun xi => Ord.add xi alpha) beta.
+Definition mul (alpha : Ord.t) : Ord.t -> Ord.t :=
+  Ord.orec zer (fun xi => Ord.add xi alpha).
 
 Definition one : Ord.t :=
   Ord.suc Ord.zer.
 
-Definition exp (alpha : Ord.t) (beta : Ord.t) : Ord.t :=
-  Ord.orec one (fun xi : Ord.t => Ord.mul xi alpha) beta.
+Definition exp (alpha : Ord.t) : Ord.t -> Ord.t :=
+  Ord.orec one (fun xi : Ord.t => Ord.mul xi alpha).
 
 End Ord.
 
@@ -216,39 +217,6 @@ Proof.
   - right. exact H_GT.
 Qed.
 
-Definition toSet (t : Tree) : Type@{Set_u} :=
-  projT1 (toWellPoset t).
-
-Definition toSet_wlt (t : Tree) : forall lhs : toSet t, forall rhs : toSet t, Prop :=
-  projT2 (toWellPoset t).
-
-#[global] Arguments toSet_wlt t / lhs rhs.
-
-Lemma toSet_wlt_well_founded (t : Tree)
-  : well_founded (toSet_wlt t).
-Proof.
-  eapply toWellPoset_well_founded.
-Defined.
-
-Definition rank (t : Tree) : Tree :=
-  @fromWfSet (toSet t) (toSet_wlt t) (toSet_wlt_well_founded t).
-
-Section toSet.
-
-Variable alpha : Tree.
-
-#[local]
-Instance toSet_isSetoid : isSetoid (toSet alpha) :=
-  @Totalify.mkSetoid_from_wellfounded (toSet alpha) (toSet_wlt alpha) (toSet_wlt_well_founded alpha).
-
-#[local]
-Instance toSet_isWoset : isWoset (toSet alpha) :=
-  @Totalify.mkWoset_from_wellfounded (toSet alpha) (toSet_wlt alpha) (toSet_wlt_well_founded alpha).
-
-End toSet.
-
-#[global] Typeclasses Opaque toSet.
-
 Module Cardinality.
 
 #[projections(primitive)]
@@ -256,7 +224,7 @@ Record t : Type@{Set_V} :=
   mk
   { carrier : Type@{Set_u}
   ; carrier_isSetoid : isSetoid carrier
-  }.
+  } as kappa.
 
 #[global] Existing Instance carrier_isSetoid.
 
@@ -358,6 +326,27 @@ Definition toTree (kappa : Cardinality.t) : Tree :=
 
 End Cardinality.
 
+Class hasSize (A : Type@{Set_V}) : Type@{Set_V} :=
+  size_of : A -> Cardinality.t.
+
+#[global] Arguments size_of {A} {hasSize} /.
+
+#[global, universes(polymorphic=yes)]
+Instance Type_hasSize@{u | u <= Set_u} : hasSize Type@{u} :=
+  fun A : Type@{u} => Cardinality.ofType A.
+
+#[global, universes(polymorphic=yes)]
+Instance ensemble_hasSize@{u | u <= Set_u} {A : Type@{u}} : hasSize (ensemble@{u} A) :=
+  fun P : A -> Prop => Cardinality.ofType (B.sig A P).
+
+#[global]
+Instance nat_hasSize : hasSize nat :=
+  fun n : nat => Cardinality.ofType (Fin.t n).
+
+#[global]
+Instance AczelTree_hasSize : hasSize Tree :=
+  fun t : Tree => Cardinality.mk (children t) (children_isSetoid t).
+
 Definition Card : Type@{Set_V} :=
   Cardinality.t.
 
@@ -414,8 +403,8 @@ Definition Ord_one : Ord.t :=
 Definition Ord_join (alpha : Ord.t) (beta : Ord.t) : Ord.t :=
   Ord.sup bool (fun b : bool => if b then alpha else beta).
 
-Definition Ord_exp (alpha : Ord.t) (beta : Ord.t) : Ord.t :=
-  Ord.exp alpha beta.
+Definition Ord_exp : Ord.t -> Ord.t -> Ord.t :=
+  Ord.exp.
 
 Lemma Ord_zer_rLe (alpha : Ord.t)
   : Ord.zer ≦ᵣ alpha.

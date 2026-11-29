@@ -20,19 +20,19 @@ Lemma fromWf_rLt_fromWf_iff {A : Type} {SETOID : isSetoid A} {WOSET : isWoset A}
 Proof.
   split.
   - intros H_rLt. eapply fromAcc_member_fromAcc_intro. change (x ≺ x').
-    find* [H_eq | [H_lt | H_gt]] by (O.wlt_trichotomous (classic := classic) x x').
+    pose proof (O.wlt_trichotomous (classic := classic) x x') as [H_eq | [H_lt | H_gt]].
     + destruct H_rLt as [[c H_rLe]]. unfold fromWf in *. destruct (wltProp_well_founded x) as [H_Acc_inv], (wltProp_well_founded x') as [H_Acc_inv']; simpl in *.
-      destruct c as [y H_LT]; simpl in *. change (y ≺ x') in H_LT. find* COPY by H_LT. rewrite <- H_eq in COPY.
+      destruct c as [y H_LT]; simpl in *. change (y ≺ x') in H_LT. pose proof H_LT as COPY. rewrite <- H_eq in COPY.
       destruct H_rLe; simpl in *. contradiction (rLt_StrictOrder.(StrictOrder_Irreflexive) (fromAcc y (wltProp_well_founded y))).
-      find* claim1 by (H_rLt (@exist _ _ y COPY)). simpl in claim1.
+      obtain claim1 with (@exist _ _ y COPY) by H_rLt. simpl in claim1.
       erewrite -> fromAcc_pirrel with (H_Acc := H_Acc_inv y COPY) (H_Acc' := wltProp_well_founded y) in claim1.
       erewrite -> fromAcc_pirrel with (H_Acc := H_Acc_inv' y H_LT) (H_Acc' := wltProp_well_founded y) in claim1.
       exact claim1.
     + exact H_lt.
     + destruct H_rLt as [[c H_rLe]]. unfold fromWf in *. destruct (wltProp_well_founded x) as [H_Acc_inv], (wltProp_well_founded x') as [H_Acc_inv']; simpl in *.
-      destruct c as [y H_LT]; simpl in *. change (y ≺ x') in H_LT. find* COPY by (StrictOrder_Transitive (R := wltProp) y x' x H_LT H_gt). change (y ≺ x) in COPY.
+      destruct c as [y H_LT]; simpl in *. change (y ≺ x') in H_LT. find* COPY by (StrictOrder_Transitive (R := wltProp) y x' x). change (y ≺ x) in COPY.
       destruct H_rLe; simpl in *. contradiction (rLt_StrictOrder.(StrictOrder_Irreflexive) (fromAcc y (wltProp_well_founded y))).
-      find* claim1 by (H_rLt (@exist _ _ y COPY)). simpl in claim1.
+      obtain claim1 with (@exist _ _ y COPY) by H_rLt. simpl in claim1.
       erewrite -> fromAcc_pirrel with (H_Acc := H_Acc_inv y COPY) (H_Acc' := wltProp_well_founded y) in claim1.
       erewrite -> fromAcc_pirrel with (H_Acc := H_Acc_inv' y H_LT) (H_Acc' := wltProp_well_founded y) in claim1.
       exact claim1.
@@ -44,15 +44,15 @@ Lemma fromWf_in_fromWf_iff {A : Type} {SETOID : isSetoid A} {WOSET : isWoset A} 
 Proof.
   split.
   - unfold fromWf. rewrite fromAcc_unfold. intros [[y H_LT] H_eqTree]; simpl in H_eqTree. change (y ≺ x') in H_LT.
-    find* [H_eq | [H_lt | H_gt]] by (O.wlt_trichotomous (classic := classic) x x').
-    + find* COPY by H_LT. rewrite <- H_eq in COPY.
+    pose proof (O.wlt_trichotomous (classic := classic) x x') as [H_eq | [H_lt | H_gt]].
+    + pose proof H_LT as COPY. rewrite <- H_eq in COPY.
       assert (H_IN : @fromWf A wltProp wltProp_well_founded y \in @fromWf A wltProp wltProp_well_founded x).
       { unfold fromWf. rewrite fromAcc_unfold. exists (@exist _ _ y COPY). simpl. eapply fromAcc_pirrel. }
       change ((fromAcc x (wltProp_well_founded x)) == (fromAcc y (Acc_inv (wltProp_well_founded x') H_LT))) in H_eqTree.
       rewrite H_eqTree in H_IN. contradiction (rLt_StrictOrder.(StrictOrder_Irreflexive) (fromWf wltProp wltProp_well_founded y)).
       eapply member_implies_rLt. rewrite fromAcc_pirrel in H_IN. exact H_IN.
     + exact H_lt.
-    + find* COPY by (StrictOrder_Transitive (R := wltProp) y x' x H_LT H_gt).
+    + find* COPY by (StrictOrder_Transitive (R := wltProp) y x' x).
       assert (H_IN : @fromWf A wltProp wltProp_well_founded y \in @fromWf A wltProp wltProp_well_founded x).
       { unfold fromWf. rewrite fromAcc_unfold. exists (@exist _ _ y COPY). simpl. eapply fromAcc_pirrel. }
       change ((fromAcc x (wltProp_well_founded x)) == (fromAcc y (Acc_inv (wltProp_well_founded x') H_LT))) in H_eqTree.
@@ -71,13 +71,13 @@ Lemma fromWf_wlt_rEq_fromWf_wlt_iff {X : Type} {SETOID : isSetoid X} {WOSET : is
   : @fromWf X wltProp wltProp_well_founded x =ᵣ @fromWf X wltProp wltProp_well_founded x' <-> x == x'.
 Proof.
   simpl in x, x' |- *. split; intros H_EQ.
-  - find* [H_eq | [H_lt | H_gt]] by (O.wlt_trichotomous (classic := classic) x x').
+  - pose proof (O.wlt_trichotomous (classic := classic) x x') as [H_eq | [H_lt | H_gt]].
     + exact H_eq.
     + rewrite <- fromWf_wlt_rLt_fromWf_wlt_iff with (x := x) (x' := x') in H_lt. simpl in H_lt.
       rewrite H_EQ in H_lt. contradiction (rLt_StrictOrder.(StrictOrder_Irreflexive) (fromWf wltProp wltProp_well_founded x')).
     + rewrite <- fromWf_wlt_rLt_fromWf_wlt_iff with (x := x') (x' := x) in H_gt. simpl in H_gt.
       rewrite H_EQ in H_gt. contradiction (rLt_StrictOrder.(StrictOrder_Irreflexive) (fromWf wltProp wltProp_well_founded x')).
-  - find* [H_eq | [H_lt | H_gt]] by (O.wlt_trichotomous (classic := classic) (WOSET := rLt_isWellOrdering) (fromWf wltProp wltProp_well_founded x) (fromWf wltProp wltProp_well_founded x')).
+  - pose proof (O.wlt_trichotomous (classic := classic) (WOSET := rLt_isWellOrdering) (fromWf wltProp wltProp_well_founded x) (fromWf wltProp wltProp_well_founded x')) as [H_eq | [H_lt | H_gt]].
     + exact H_eq.
     + rewrite -> fromWf_wlt_rLt_fromWf_wlt_iff with (x := x) (x' := x') in H_lt. simpl in H_lt. rewrite H_EQ in H_lt. contradiction (StrictOrder_Irreflexive x').
     + rewrite -> fromWf_wlt_rLt_fromWf_wlt_iff with (x := x') (x' := x) in H_gt. simpl in H_gt. rewrite H_EQ in H_gt. contradiction (StrictOrder_Irreflexive x').
@@ -87,12 +87,12 @@ Lemma fromWf_wlt_rLe_fromWf_wlt_iff {X : Type} {SETOID : isSetoid X} {WOSET : is
   : @fromWf X wltProp wltProp_well_founded x ≦ᵣ @fromWf X wltProp wltProp_well_founded x' <-> (x ≺ x' \/ x == x').
 Proof.
   simpl in x, x' |- *. split; intros H_LE.
-  - find* [H_eq | [H_lt | H_gt]] by (O.wlt_trichotomous (classic := classic) x x').
+  - pose proof (O.wlt_trichotomous (classic := classic) x x') as [H_eq | [H_lt | H_gt]].
     + right. exact H_eq.
     + left. exact H_lt.
     + rewrite <- fromWf_wlt_rLt_fromWf_wlt_iff with (x := x') (x' := x) in H_gt. simpl in H_gt.
       contradiction (rLt_StrictOrder.(StrictOrder_Irreflexive) (fromWf wltProp wltProp_well_founded x')). eapply rLt_rLe_rLt; eauto.
-  - find* [H | [H | H]] by (O.wlt_trichotomous (classic := classic) (WOSET := rLt_isWellOrdering) (fromWf wltProp wltProp_well_founded x) (fromWf wltProp wltProp_well_founded x')).
+  - pose proof (O.wlt_trichotomous (classic := classic) (WOSET := rLt_isWellOrdering) (fromWf wltProp wltProp_well_founded x) (fromWf wltProp wltProp_well_founded x')) as [H | [H | H]].
     + exact (proj1 H).
     + eapply rLt_implies_rLe. exact H.
     + destruct H_LE as [H_LT | H_EQ].
@@ -111,7 +111,7 @@ Proof.
   - intros H_notin z z_in. eapply NNPP. intros H_contra. contradiction H_notin. unfold fromWf in z_in. rewrite fromAcc_unfold in z_in. destruct z_in as [[y R_y_x] z_eq]. simpl proj1_sig in z_eq.
     rewrite z_eq in H_contra. clear z z_eq. rewrite fromAcc_pirrel with (H_Acc := Acc_inv (wltProp_well_founded x) (proj2_sig (@exist A (fun y : A => y ⪵ x) y R_y_x))) (H_Acc' := wltProp_well_founded y) in H_contra.
     change (~ fromWf wltProp wltProp_well_founded y \in fromWf wltProp wltProp_well_founded x') in H_contra. rewrite fromWf_in_fromWf_iff in H_contra.
-    change (y ≺ x) in R_y_x. find* [H | [H | H]] by (O.wlt_trichotomous (classic := classic) x x').
+    change (y ≺ x) in R_y_x. pose proof (O.wlt_trichotomous (classic := classic) x x') as [H | [H | H]].
     + rewrite H in R_y_x. contradiction.
     + contradiction H_contra. red. transitivity x; [exact R_y_x | exact H].
     + eapply fromAcc_member_fromAcc_intro. exact H.
@@ -122,7 +122,7 @@ Lemma fromWf_rLe_fromWf_iff {A : Type} {SETOID : isSetoid A} {WOSET : isWoset A}
 Proof.
   rewrite -> fromWf_subseteq_fromWf_iff. rewrite <- fromWf_rLt_fromWf_iff. split.
   - intros H_rLe H_rLt. contradiction (rLt_StrictOrder.(StrictOrder_Irreflexive) (fromWf wltProp wltProp_well_founded x')). eapply rLt_rLe_rLt; eauto.
-  - intros H_not_rLt. find* [H | [H | H]] by (O.wlt_trichotomous (classic := classic) (WOSET := rLt_isWellOrdering) (fromWf wltProp wltProp_well_founded x) (fromWf wltProp wltProp_well_founded x')).
+  - intros H_not_rLt. pose proof (O.wlt_trichotomous (classic := classic) (WOSET := rLt_isWellOrdering) (fromWf wltProp wltProp_well_founded x) (fromWf wltProp wltProp_well_founded x')) as [H | [H | H]].
     + cbn in H. tauto.
     + cbn in H. eapply rLt_implies_rLe. tauto.
     + tauto.
@@ -151,45 +151,45 @@ Proof.
     rewrite -> fromWf_in_fromWf_iff. red; transitivity cy; eauto.
 Qed.
 
-Definition fromOrderType (A : Type@{Set_u}) {SETOID : isSetoid A} {WOSET : isWoset A} : A -> Tree :=
+Definition fromWoset (A : Type@{Set_u}) {SETOID : isSetoid A} {WOSET : isWoset A} : A -> Tree :=
   @fromWf A wlt wltProp_well_founded.
 
-Lemma fromOrderType_in_fromOrderType_iff {A : Type@{Set_u}} {SETOID : isSetoid A} {WOSET : isWoset A} (x : A) (y : A)
-  : fromOrderType A x \in fromOrderType A y <-> x ≺ y.
+Lemma fromWoset_in_fromWoset_iff {A : Type@{Set_u}} {SETOID : isSetoid A} {WOSET : isWoset A} (x : A) (y : A)
+  : fromWoset A x \in fromWoset A y <-> x ≺ y.
 Proof.
   now rewrite <- fromWf_in_fromWf_iff.
 Qed.
 
-Lemma fromOrderType_subseteq_fromOrderType_iff {A : Type@{Set_u}} {SETOID : isSetoid A} {WOSET : isWoset A} (x : A) (y : A)
-  : fromOrderType A x \subseteq fromOrderType A y <-> x ≼ y.
+Lemma fromWoset_subseteq_fromWoset_iff {A : Type@{Set_u}} {SETOID : isSetoid A} {WOSET : isWoset A} (x : A) (y : A)
+  : fromWoset A x \subseteq fromWoset A y <-> x ≼ y.
 Proof.
   unfold O.wle. rewrite <- fromWf_wlt_rLe_fromWf_wlt_iff. now rewrite -> fromWf_rLe_fromWf_iff.
 Qed.
 
-Lemma fromOrderType_eq_fromOrderType_iff {A : Type@{Set_u}} {SETOID : isSetoid A} {WOSET : isWoset A} (x : A) (y : A)
-  : fromOrderType A x == fromOrderType A y <-> x == y.
+Lemma fromWoset_eq_fromWoset_iff {A : Type@{Set_u}} {SETOID : isSetoid A} {WOSET : isWoset A} (x : A) (y : A)
+  : fromWoset A x == fromWoset A y <-> x == y.
 Proof.
   rewrite <- fromWf_wlt_rEq_fromWf_wlt_iff. now rewrite -> fromWf_rEq_fromWf_iff.
 Qed.
 
-Definition FromOrderType (A : Type@{Set_u}) {SETOID : isSetoid A} {WOSET : isWoset A} : Tree :=
+Definition FromWoset (A : Type@{Set_u}) {SETOID : isSetoid A} {WOSET : isWoset A} : Tree :=
   @fromWfSet A wlt wltProp_well_founded.
 
-Lemma FromOrderType_isOrdinal {A : Type@{Set_u}} {SETOID : isSetoid A} {WOSET : isWoset A}
-  : isOrdinal (FromOrderType A).
+Lemma FromWoset_isOrdinal {A : Type@{Set_u}} {SETOID : isSetoid A} {WOSET : isWoset A}
+  : isOrdinal (FromWoset A).
 Proof.
   exact (@fromWfSet_isOrdinal A SETOID WOSET).
 Qed.
 
-Theorem FromOrderType_spec {A : Type@{Set_u}} {SETOID : isSetoid A} {WOSET : isWoset A}
-  : forall z : Tree, z \in FromOrderType A <-> (exists x : A, z == fromOrderType A x).
+Theorem FromWoset_spec {A : Type@{Set_u}} {SETOID : isSetoid A} {WOSET : isWoset A}
+  : forall z : Tree, z \in FromWoset A <-> (exists x : A, z == fromWoset A x).
 Proof.
   now i.
 Qed.
 
 End ClassicalWoset.
 
-Section CHILDREN_ORDERTYPE.
+Section CHILDREN_WOSET.
 
 #[local] Infix "\in" := member.
 
@@ -199,15 +199,15 @@ Section CHILDREN_ORDERTYPE.
 
 #[local] Existing Instance children_isWoset.
 
-Lemma fromOrderType_children_eq (alpha : Tree) (c : children alpha)
+Lemma fromWoset_children_eq (alpha : Tree) (c : children alpha)
   (ORDINAL : isOrdinal alpha)
-  : @fromOrderType (children alpha) (children_isSetoid alpha) (children_isWoset alpha ORDINAL) c == childnodes alpha c.
+  : @fromWoset (children alpha) (children_isSetoid alpha) (children_isWoset alpha ORDINAL) c == childnodes alpha c.
 Proof.
   obtain Hord with ORDINAL by isOrdinal_iff1.
   find* TRANSITIVE by (proj1 Hord).
   find* H_wf by (proj1 (proj2 Hord)).
   induction (H_wf c) as [c H_Acc_inv IH]. eapply extensionality; intros z; split; intros H_in.
-  - unfold fromOrderType in H_in. rewrite fromWf_unfold in H_in. destruct H_in as (d & Hdc & z_eq).
+  - unfold fromWoset in H_in. rewrite fromWf_unfold in H_in. destruct H_in as (d & Hdc & z_eq).
     rewrite z_eq. eapply eqProp_member_member; eauto.
   - assert (H_in_alpha : z \in alpha).
     { eapply TRANSITIVE with (y := childnodes alpha c); eauto with *. }
@@ -215,27 +215,46 @@ Proof.
     assert (Hdc : isElemOf alpha d c).
     { unfold isElemOf. rewrite <- z_eq; eauto with *. }
     rewrite -> z_eq. rewrite <- IH; auto.
-    now rewrite fromOrderType_in_fromOrderType_iff.
+    now rewrite fromWoset_in_fromWoset_iff.
 Qed.
 
-Lemma FromOrderType_children_id (alpha : Tree)
+Lemma FromWoset_children_id (alpha : Tree)
   (ORDINAL : isOrdinal alpha)
-  : @FromOrderType (children alpha) (children_isSetoid alpha) (children_isWoset alpha ORDINAL) == alpha.
+  : @FromWoset (children alpha) (children_isSetoid alpha) (children_isWoset alpha ORDINAL) == alpha.
 Proof.
   eapply extensionality; intros z; split; intros H_in.
-  - rewrite FromOrderType_spec in H_in. destruct H_in as [c z_eq].
-    rewrite z_eq. rewrite fromOrderType_children_eq. eauto with *.
-  - destruct H_in as [c z_eq]. rewrite FromOrderType_spec. exists c.
-    rewrite z_eq. symmetry. eapply fromOrderType_children_eq.
+  - rewrite FromWoset_spec in H_in. destruct H_in as [c z_eq].
+    rewrite z_eq. rewrite fromWoset_children_eq. eauto with *.
+  - destruct H_in as [c z_eq]. rewrite FromWoset_spec. exists c.
+    rewrite z_eq. symmetry. eapply fromWoset_children_eq.
 Qed.
 
-End CHILDREN_ORDERTYPE.
+End CHILDREN_WOSET.
 
 Module InducedOrdinal.
 
 Section THEORY_ON_RANK.
 
 #[local] Infix "\in" := member : type_scope.
+
+Definition rank : Tree -> Tree :=
+  Ord.transfinite_rec Ord.suc Ord.sup.
+
+Lemma rank_isOrdinal (t : Tree)
+  : isOrdinal (rank t).
+Proof.
+  unfold rank. induction t as [cs ts IH]; simpl.
+  eapply sup_isOrdinal. intros c. eapply suc_isOrdinal. exact (IH c).
+Qed.
+
+Lemma rank_rEq (t : Tree)
+  : rank t =ᵣ t.
+Proof.
+  unfold rank. induction t as [cs ts IH]; simpl.
+  transitivity (Ord.sup cs (fun c : cs => Ord.suc (ts c))).
+  - eapply Ord_sup_rEq. intros c. eapply Ord_suc_rEq. exact (IH c).
+  - symmetry. eapply Ord_mkNode_suc_sup_rEq.
+Qed.
 
 #[local] Existing Instance rEq_asSetoid.
 
@@ -263,7 +282,7 @@ Qed.
 Lemma rLe_or_rGt (lhs : Tree) (rhs : Tree)
   : lhs ≦ᵣ rhs \/ rhs <ᵣ lhs.
 Proof.
-  find* [H | [H | H]] by (rank_trichotomy lhs rhs); try tauto; left.
+  pose proof (rank_trichotomy lhs rhs) as [H | [H | H]]; try tauto; left.
   - now rewrite H.
   - now eapply rLt_implies_rLe.
 Qed.
@@ -274,13 +293,13 @@ Proof.
   split.
   - intros H_rLt H_rLe. contradiction (rLt_StrictOrder.(StrictOrder_Irreflexive) lhs).
     eapply rLt_rLe_rLt; eauto.
-  - find* ? by (rLe_or_rGt rhs lhs); tauto.
+  - pose proof (rLe_or_rGt rhs lhs); tauto.
 Qed.
 
 Lemma rLe_total (lhs : Tree) (rhs : Tree)
   : lhs ≦ᵣ rhs \/ rhs ≦ᵣ lhs.
 Proof.
-  find* [H | H] by (rLe_or_rGt lhs rhs); try tauto; right.
+  pose proof (rLe_or_rGt lhs rhs) as [H | H]; try tauto; right.
   now eapply rLt_implies_rLe.
 Qed.
 
@@ -288,7 +307,7 @@ Lemma rLe_iff_rLt_or_rEq (lhs : Tree) (rhs : Tree)
   : lhs ≦ᵣ rhs <-> (lhs <ᵣ rhs \/ lhs =ᵣ rhs).
 Proof.
   split.
-  - intros H_rLe. find* [H | [H | H]] by (rank_trichotomy lhs rhs); try tauto.
+  - intros H_rLe. pose proof (rank_trichotomy lhs rhs) as [H | [H | H]]; try tauto.
     contradiction (rLt_StrictOrder.(StrictOrder_Irreflexive) rhs). eapply rLt_rLe_rLt; eauto.
   - intros [H | H].
     + eapply rLt_implies_rLe; eauto.
@@ -320,7 +339,7 @@ Proof.
   exists x'. rewrite fromAcc_pirrel. exact LT.
 Qed.
 
-Lemma fromWf_complete1 (A : Type) (R : A -> A -> Prop) (R_wf : well_founded R) (R_trans : Transitive R) (x : A) (o : Tree)
+Lemma fromWf_complete1 {A : Type} (R : A -> A -> Prop) (R_wf : well_founded R) (R_trans : Transitive R) (x : A) (o : Tree)
   (LT : o <ᵣ @fromWf A R R_wf x)
   : exists x' : A, o =ᵣ @fromWf A R R_wf x' /\ R x' x.
 Proof.
@@ -346,7 +365,7 @@ Lemma fromWfSet_lt {A : Type} {R : A -> A -> Prop} {R' : A -> A -> Prop}
   : @fromWfSet A R WF <ᵣ @fromWfSet A R' WF'.
 Proof.
   des. econs. exists top. simpl. unfold fromWf. destruct (WF' top) as [H_Acc_inv]; simpl. econs. intros x'.
-  find* [YES | NO] by (classic (exists x0, R x0 x')).
+  pose proof (classic (exists x0, R x0 x')) as [YES | NO].
   - des. econs. exists (@exist _ _ x' (TOP0 _ _ YES)). simpl in *. unfold fromWf. eapply fromAcc_isMonotonic; eauto.
   - econs. simpl. exists (@exist _ _ x TOP). simpl. unfold fromWfSet in x'. simpl in x'. unfold fromWf.
     destruct (WF x') as [H_Acc_inv'], (H_Acc_inv x TOP) as [H_Acc_inv'']; econs; simpl. intros [c R_c_x']. contradiction NO. now exists c.
@@ -371,9 +390,9 @@ Definition approx (alpha : Tree) : Prop :=
 Lemma limit_or_succ (alpha : Tree)
   : ⟪ LIMIT : (alpha =ᵣ unions alpha) /\ (approx alpha) ⟫ \/ ⟪ SUCC : (exists beta : Tree, alpha =ᵣ succ beta) /\ (~ approx alpha) ⟫.
 Proof.
-  unnw. unfold approx. destruct alpha as [cs ts]; simpl. find* [YES | NO] by (classic (forall c, exists c', ts c <ᵣ ts c')).
+  unnw. unfold approx. destruct alpha as [cs ts]; simpl. pose proof (classic (forall c, exists c', ts c <ᵣ ts c')) as [YES | NO].
   - left. split; eauto. split.
-    + econs. simpl; i. econs. simpl. find* [c' [[t H_rLe]]] by (YES c).
+    + econs. simpl; i. econs. simpl. obtain [c' [[t H_rLe]]] with c by YES.
       exists (@existT cs (fun i => children (ts i)) c' t). exact H_rLe.
     + econs. simpl; i. econs. simpl. exists (projT1 c). eapply rLt_implies_rLe. econs. now exists (projT2 c).
   - right. split; eauto.
@@ -382,9 +401,9 @@ Proof.
       eapply NNPP. intros H. contradiction H_contra. exists c. intros c' YES. contradiction H. eauto.
     }
     exists (ts c). rewrite rEq_succ_iff. intros z. split.
-    + intros [[c' H_rLe]]. simpl in *. find* [H | H] by (classic (ts c' ≦ᵣ ts c)).
+    + intros [[c' H_rLe]]. simpl in *. pose proof (classic (ts c' ≦ᵣ ts c)) as [H | H].
       * transitivity (ts c'); eauto.
-      * find* H' by (H_c c'). find* ? by (rLe_or_rGt (ts c') (ts c)); tauto.
+      * obtain H' with c' by H_c. pose proof (rLe_or_rGt (ts c') (ts c)); tauto.
     + intros H_rLe. econs. simpl. now exists c.
 Qed.
 
@@ -394,8 +413,8 @@ Theorem transfinite_induction (P : Tree -> Prop)
   (P_lim' : forall o, forall I : Type, ⟪ INHABITED : inhabited I ⟫ -> forall alpha : I -> Tree, ⟪ IH : forall i, P (alpha i) ⟫ -> forall LIMIT : o =ᵣ @indexed_union I alpha, ⟪ APPROX : forall i1 : I, exists i2 : I, alpha i1 <ᵣ alpha i2 ⟫ -> P o)
   : forall o : Tree, P o.
 Proof.
-  intros o. find* H_Acc by (rLt_wf o). induction H_Acc as [o H_Acc_inv IH]. find* [[LIMIT APPROX] | [SUCC _]] by (limit_or_succ o); unnw.
-  - find* [YES | NO] by (classic (inhabited (children o))).
+  intros o. pose proof (rLt_wf o) as H_Acc. induction H_Acc as [o H_Acc_inv IH]. pose proof (limit_or_succ o) as [[LIMIT APPROX] | [SUCC _]]; unnw.
+  - pose proof (classic (inhabited (children o))) as [YES | NO].
     + eapply P_lim' with (I := children o); eauto. intros i. eapply IH. econs. now exists i.
     + eapply P_zero. split.
       * econs. intros i. contradiction NO. econs. exact i.
@@ -497,12 +516,12 @@ Let trivial_rLt (cs : Type) (ts : cs -> Tree) (c : cs) : ts c <ᵣ mkNode cs ts 
 Theorem rec_spec (o : Tree)
   : ⟪ mono_rec : forall o', o' ≦ᵣ o -> rec o' ⊑ rec o ⟫ /\ ⟪ base_rec : dbase ⊑ rec o ⟫ /\ ⟪ next_rec : forall o', o' <ᵣ o -> next (rec o') ⊑ rec o ⟫ /\ ⟪ good_rec : good (rec o) ⟫.
 Proof.
-  rename o into t. find* H_Acc by (rLt_wf t). induction H_Acc as [t H_Acc_inv IH]. destruct t as [cs ts]; simpl.
+  rename o into t. pose proof (rLt_wf t) as H_Acc. induction H_Acc as [t H_Acc_inv IH]. destruct t as [cs ts]; simpl.
   assert (H_chain : forall cs' : Type, forall ts' : cs' -> Tree, forall LE : forall c' : cs', exists c : cs, ts' c' ≦ᵣ ts c, forall c1 : cs', forall c2 : cs', next (rec (ts' c1)) ⊑ next (rec (ts' c2)) \/ next (rec (ts' c2)) ⊑ next (rec (ts' c1))).
   { ii.
     assert (ts' c1 <ᵣ mkNode cs ts /\ ts' c2 <ᵣ mkNode cs ts) as [helper1 helper2].
     { split; econs; eapply LE. }
-    find* [EQ | [LT | GT]] by (rank_trichotomy (ts' c1) (ts' c2)).
+    pose proof (rank_trichotomy (ts' c1) (ts' c2)) as [EQ | [LT | GT]].
     - hexploit (next_congruence (rec (ts' c1)) (rec (ts' c2))).
       + eapply IH; eauto.
       + eapply IH; eauto.
@@ -529,7 +548,7 @@ Proof.
     assert (helper1 : forall c' : cs', ts' c' <ᵣ mkNode cs ts).
     { i; econs; eapply LE. }
     assert (helper2 : dbase ⊑ djoin cs' (fun c' : cs' => next (rec (ts' c'))) \/ djoin cs' (fun c' : cs' => next (rec (ts' c'))) ⊑ dbase).
-    { find* [YES | NO] by (classic (inhabited cs')).
+    { pose proof (classic (inhabited cs')) as [YES | NO].
       - destruct YES as [c']. left. eapply dle_trans with (d2 := next (rec (ts' c'))); auto.
         + eapply dle_trans with (d2 := rec (ts' c')); auto.
           * eapply IH; eauto.
@@ -548,14 +567,14 @@ Proof.
   assert (claim4 : dbase ⊑ x).
   { eapply djoin_upperbound with (ds := f cs ts) (i := true); eauto. }
   assert (claim5 : forall cs' : Type, forall ts' : cs' -> Tree, forall H_rLt : forall c, ts' c <ᵣ mkNode cs ts, forall c' : cs', exists c : cs, ts' c' ≦ᵣ ts c).
-  { ii. find* [[c H_rLe]] by (H_rLt c'); simpl in *. exists c. exact H_rLe. }
+  { ii. obtain [[c H_rLe]] with c' by H_rLt; simpl in *. exists c. exact H_rLe. }
   assert (claim6 : forall o : Tree, forall LE : o ≦ᵣ mkNode cs ts, rec o ⊑ x).
   { intros [cs' ts'] [H_rLt]. simpl in *. unfold Ord.join.
     change (fun b : bool => if b then dbase else djoin cs' (fun c : cs' => next (rec (ts' c)))) with (f cs' ts').
     rewrite -> djoin_supremum; auto. destruct i; auto. simpl. eapply djoin_supremum; i; auto.
     unfold x. eapply dle_trans with (d2 := djoin cs' (fun c' => next (rec (ts' c')))); auto.
     - eapply djoin_upperbound with (ds := fun c' : cs' => next (rec (ts' c'))); eauto.
-    - eapply djoin_supremum; auto. intros c'. find* [[c H_rLe]] by (H_rLt c'); simpl in *.
+    - eapply djoin_supremum; auto. intros c'. obtain [[c H_rLe]] with c' by H_rLt; simpl in *.
       rewrite rLe_iff_rLt_or_rEq in H_rLe. destruct H_rLe as [H_LT | H_EQ].
       + eapply dle_trans with (d2 := next (rec (ts c))); auto.
         { eapply dle_trans with (d2 := rec (ts c)); auto.
@@ -579,13 +598,13 @@ Proof.
         }
   }
   splits; auto. intros o H_rLt.
-  find* [YES | NO] by (classic (exists o' : Tree, o <ᵣ o' /\ o' <ᵣ mkNode cs ts)).
+  pose proof (classic (exists o' : Tree, o <ᵣ o' /\ o' <ᵣ mkNode cs ts)) as [YES | NO].
   - unfold Ord.join. des. hexploit (IH o'); eauto. i; des. eapply dle_trans with (d2 := rec o'); auto.
     + eapply next_good. eapply IH; eauto.
     + unfold x, f in claim6. eapply claim6. eapply rLt_implies_rLe; eauto.
   - assert (exists c, ts c =ᵣ o) as [c H_rEq].
     { eapply NNPP. intros H_contra. rewrite rLt_iff_not_rGe in H_rLt. contradiction H_rLt.
-      econs. simpl. intros c. find* [H_EQ | [H_LT | H_GT]] by (rank_trichotomy (ts c) o); eauto.
+      econs. simpl. intros c. pose proof (rank_trichotomy (ts c) o) as [H_EQ | [H_LT | H_GT]]; eauto.
       - contradiction H_contra; eauto.
       - contradiction NO; eauto.
     }
@@ -651,13 +670,13 @@ Qed.
 Lemma rec_chain (t : Tree) (t' : Tree)
   : rec t ⊑ rec t' \/ rec t' ⊑ rec t.
 Proof.
-  find* [H | H] by (rLe_total t t'); [left | right]; eauto.
+  pose proof (rLe_total t t') as [H | H]; [left | right]; eauto.
 Qed.
 
 Lemma rec_next_chain (t : Tree) (t' : Tree)
   : next (rec t) ⊑ next (rec t') \/ next (rec t') ⊑ next (rec t).
 Proof.
-  find* [H | H] by (rLe_total t t'); [left | right]; eapply rec_next_dle; eauto.
+  pose proof (rLe_total t t') as [H | H]; [left | right]; eapply rec_next_dle; eauto.
 Qed.
 
 Lemma good_next_rec (cs : Type) (ts : cs -> Tree)
@@ -675,7 +694,7 @@ Lemma j_chain (cs : Type) (ts : cs -> Tree) (b : bool) (b' : bool)
   : j cs ts b ⊑ j cs ts b' \/ j cs ts b' ⊑ j cs ts b.
 Proof.
   assert (dbase ⊑ djoin cs (fun c => next (rec (ts c))) \/ djoin cs (fun c => next (rec (ts c))) ⊑ dbase) as claim1.
-  { find* [YES | NO] by (classic (inhabited cs)); [left | right].
+  { pose proof (classic (inhabited cs)) as [YES | NO]; [left | right].
     - destruct YES as [c]. eapply dle_trans with (d2 := next (rec (ts c))); eauto. eapply djoin_upperbound with (ds := fun c : cs => next (rec (ts c))); auto.
     - eapply djoin_supremum; auto. intros c. contradiction NO. econs. exact c.
   }
@@ -725,14 +744,14 @@ Proof.
   - eapply djoin_supremum; eauto. intros [ | ]; simpl.
     + eapply dle_trans with (d2 := rec (ts c)); auto. eapply djoin_upperbound with (ds := fun i : cs => rec (ts i)) (i := c); eauto.
     + eapply djoin_supremum; auto. clear c. intros c'. destruct LIM' as [LE1 LE2]; simpl in *. destruct LE1 as [H_rLt]; simpl in *.
-      find* [[c H_rLe]] by (H_rLt c'); simpl in *. eapply dle_trans with (d2 := rec (ts (projT1 c))); auto.
+      obtain [[c H_rLe]] with c' by H_rLt; simpl in *. eapply dle_trans with (d2 := rec (ts (projT1 c))); auto.
       * eapply lt_rec. econs. exists (projT2 c). exact H_rLe.
       * eapply djoin_upperbound with (ds := fun i : cs => rec (ts i)) (i := projT1 c); eauto.
   - eapply djoin_supremum; auto. clear c. intros c. eapply dle_trans with (d2 := djoin cs (fun c => rec (ts c))); auto.
     + eapply djoin_upperbound with (ds := fun i : cs => rec (ts i)) (i := c); eauto.
-    + clear c. eapply djoin_supremum; eauto. intros c1. simpl in *. find* [c2 H_rLt] by (APPROX c1).
+    + clear c. eapply djoin_supremum; eauto. intros c1. simpl in *. obtain [c2 H_rLt] with c1 by APPROX.
       destruct H_rLt as [[c H_rLe]]. destruct LIM' as [LE1 LE2]. destruct LE2 as [LE2]; simpl in *.
-      find* claim1 by (LE2 (@existT cs (fun i : cs => children (ts i)) c2 c)). simpl in *. destruct claim1 as [[c' H_rLe']]. simpl in *.
+      obtain claim1 with (@existT cs (fun i : cs => children (ts i)) c2 c) by LE2. simpl in *. destruct claim1 as [[c' H_rLe']]. simpl in *.
       eapply dle_trans with (d2 := rec (ts' c')); eauto. eapply dle_trans with (d2 := djoin cs' (fun i : cs' => next (rec (ts' i)))); auto.
       * eapply dle_trans with (d2 := next (rec (ts' c'))); auto. eapply djoin_upperbound with (ds := fun i : cs' => next (rec (ts' i))) (i := c'); eauto.
       * eapply djoin_upperbound with (ds := j cs' ts') (i := false); eauto.
@@ -792,7 +811,7 @@ Qed.
 Let BASEJOIN (cs : Type) (ts : cs -> Tree)
   : dbase ⊑ djoin cs (fun c : cs => rec (ts c)) \/ djoin cs (fun c : cs => rec (ts c)) ⊑ dbase.
 Proof.
-  find* [YES | NO] by (classic (inhabited cs)).
+  pose proof (classic (inhabited cs)) as [YES | NO].
   - destruct YES as [c]. left. eapply dle_trans with (d2 := rec (ts c)); auto.
     eapply djoin_upperbound with (ds := fun a => rec (ts a)) (i := c); eauto.
   - right. eapply djoin_supremum; auto. intros c. contradiction NO. econs. exact c.
@@ -801,7 +820,7 @@ Qed.
 Let BASENEXTJOIN (cs : Type) (ts : cs -> Tree)
   : dbase ⊑ djoin cs (fun c : cs => next (rec (ts c))) \/ djoin cs (fun c : cs => next (rec (ts c))) ⊑ dbase.
 Proof.
-  find* [YES | NO] by (classic (inhabited cs)).
+  pose proof (classic (inhabited cs)) as [YES | NO].
   - destruct YES as [c]. left.
     eapply dle_trans with (d2 := rec (ts c)); auto.
     eapply dle_trans with (d2 := next (rec (ts c))); auto.
@@ -906,7 +925,7 @@ Proof.
   - ii. eapply deq_trans with (d2 := next (f alpha)); auto. eapply deq_sym. eapply deq_trans with (d2 := next (rec alpha)); auto. eapply rec_succ; eauto.
   - ii. des.
     assert (CHAIN : forall i1, forall i2, dle (f (alpha i1)) (f (alpha i2)) \/ dle (f (alpha i2)) (f (alpha i1))).
-    { ii. find* [LE | LE] by (rec_chain (alpha i1) (alpha i2)); [left | right].
+    { ii. pose proof (rec_chain (alpha i1) (alpha i2)) as [LE | LE]; [left | right].
       - eapply dle_trans with (d2 := rec (alpha i1)); auto.
         eapply dle_trans with (d2 := rec (alpha i2)); auto.
       - eapply dle_trans with (d2 := rec (alpha i1)); auto.
@@ -930,9 +949,9 @@ Proof.
     - eapply dle_trans with (d2 := next (rec (ts c2))); auto. eapply next_congruence; eauto.
   }
   assert (NEXTCHAIN : forall c1 : cs, forall c2 : cs, next (f (ts c1)) ⊑ next (f (ts c2)) \/ next (f (ts c2)) ⊑ next (f (ts c1))).
-  { ii. find* [? | ?] by (rLe_total (ts c1) (ts c2)); eauto. }
+  { ii. pose proof (rLe_total (ts c1) (ts c2)) as [? | ?]; eauto. }
   assert (BASE : dbase ⊑ djoin cs (fun c => next (f (ts c))) \/ djoin cs (fun c => next (f (ts c))) ⊑ dbase).
-  { ii. find* [YES | NO] by (classic (inhabited cs)); [left | right].
+  { ii. pose proof (classic (inhabited cs)) as [YES | NO]; [left | right].
     - destruct YES as [c]. eapply dle_trans with (d2 := f (ts c)); auto.
       + eapply dle_trans with (d2 := rec (ts c)); eauto.
       + eapply dle_trans with (d2 := next (f (ts c))); auto. eapply djoin_upperbound with (ds := fun c => next (f (ts c))); eauto.
@@ -983,9 +1002,9 @@ Lemma strictly_increasing_well_founded
 Proof.
   enough (claim1 : forall o : Tree, Acc strictly_increasing (rec o)).
   { intros d. econs. intros d' H. inv H. eapply claim1. }
-  intros o. find* H_Acc by (rLt_wf o). induction H_Acc as [o H_Acc_inv IH].
+  intros o. pose proof (rLt_wf o) as H_Acc. induction H_Acc as [o H_Acc_inv IH].
   econs. intros o' H. inv H. eapply IH.
-  find* [LE | GT] by (rLe_or_rGt o alpha).
+  pose proof (rLe_or_rGt o alpha) as [LE | GT].
   - contradiction INCR. rewrite H2. eapply le_rec. exact LE.
   - exact GT.
 Qed.
@@ -1002,17 +1021,17 @@ Proof.
   - eapply le_rec; eauto. rewrite ZERO. econs. intros [].
   - assert (next (rec alpha) ≡ rec alpha) as claim1.
     { split; eauto. }
-    eapply rLe_iff_rLt_or_rEq in LE. destruct LE as [LT | EQ].
+    rewrite rLe_iff_rLt_or_rEq in LE. destruct LE as [LT | EQ].
     + unnw. eapply dle_trans with (d2 := next (rec beta2)); auto.
       * eapply rec_succ; eauto.
       * eapply dle_trans with (d2 := next (rec alpha)); auto. eapply next_congruence; auto. rewrite rEq_succ_iff in SUCC. rewrite -> SUCC in LT. split; eauto.
     + eapply le_rec; auto. eapply EQ.
   - hexploit rec_is_join_inhabited; try eassumption. i; des. rename I into cs, alpha into ts, alpha0 into alpha.
     assert (claim1 : forall c1 : cs, forall c2 : cs, rec (ts c1) ⊑ rec (ts c2) \/ rec (ts c2) ⊑ rec (ts c1)).
-    { ii. find* [H_LE | H_LE] by (rLe_total (ts c1) (ts c2)); [left | right]; eapply le_rec; eauto. }
+    { ii. pose proof (rLe_total (ts c1) (ts c2)) as [H_LE | H_LE]; [left | right]; eapply le_rec; eauto. }
     eapply dle_trans with (d2 := djoin cs (fun c => rec (ts c))); auto.
     + exact (proj1 H2).
-    + eapply djoin_supremum; auto. intros i. find* [H_LE | H_GT] by (rLe_or_rGt (ts i) alpha); auto with *.
+    + eapply djoin_supremum; auto. intros i. pose proof (rLe_or_rGt (ts i) alpha) as [H_LE | H_GT]; auto with *.
 Qed.
 
 Lemma end_le_end (o : Tree) (o' : Tree)
@@ -1037,8 +1056,8 @@ Lemma least_lt_incr_acc (o : Tree)
   (INCR : not_fixed o)
   : o ≦ᵣ @fromWf D strictly_increasing strictly_increasing_well_founded (rec o).
 Proof.
-  find* H_Acc by (rLt_wf o). induction H_Acc as [o H_Acc_inv IH].
-  find* [H_LE | H_GT] by (rLe_or_rGt o (@fromWf D strictly_increasing strictly_increasing_well_founded (rec o))); eauto.
+  pose proof (rLt_wf o) as H_Acc. induction H_Acc as [o H_Acc_inv IH].
+  pose proof (rLe_or_rGt o (@fromWf D strictly_increasing strictly_increasing_well_founded (rec o))) as [H_LE | H_GT]; eauto.
   destruct o; simpl. econs. simpl. intros c.
   assert (claim1 : not_fixed (ts c)).
   { eapply end_le_end with (o' := mkNode cs ts); eauto. eapply rLt_implies_rLe; eauto. }
@@ -1063,9 +1082,9 @@ Proof.
   split.
   - eapply NNPP. intros H_contra. eapply hartogs_fixed. eapply end_le_end with (o' := succ (hartogs D)).
     { eapply rLt_implies_rLe. econs. simpl. exists (@existT _ _ false true). simpl. reflexivity. }
-    intros o H_rLt H_dle. eapply H_contra. eapply dle_trans with (d2 := rec (succ (hartogs D))). 1,2,3: eauto.
+    intros o H_rLt H_dle. eapply H_contra. eapply dle_trans with (d2 := rec (succ (hartogs D))). 1, 2, 3: eauto.
     + eapply rec_succ. reflexivity.
-    + find* [H_rLe | H_rGt] by (rLe_or_rGt o (hartogs D)).
+    + pose proof (rLe_or_rGt o (hartogs D)) as [H_rLe | H_rGt].
       * eapply dle_trans with (d2 := rec o); eauto.
       * exfalso. eapply rLt_iff_not_rGe; [exact H_rLt | ].
         assert (claim1 : succ (hartogs D) =ᵣ succ (hartogs D)) by reflexivity.
@@ -1371,14 +1390,14 @@ Proof.
   { split.
     - eapply LE.
     - transitivity (add (add beta alpha1) alpha).
-      + find* [LE1 _] by (add_comm alpha (add beta alpha1)). exact LE1.
+      + pose proof (add_comm alpha (add beta alpha1)) as [LE1 _]. exact LE1.
       + transitivity (add (add alpha1 beta) alpha).
-        * eapply add_rLe_l. find* [LE1 _] by (add_comm beta alpha1). exact LE1.
+        * eapply add_rLe_l. pose proof (add_comm beta alpha1) as [LE1 _]. exact LE1.
         * transitivity (add alpha1 (add beta alpha)).
           { eapply LE. }
           { transitivity (add alpha1 (add alpha beta)).
-            - eapply add_rLe_r. find* [LE1 _] by (add_comm beta alpha). exact LE1.
-            - find* [LE1 _] by (add_comm alpha1 (add alpha beta)). exact LE1.
+            - eapply add_rLe_r. pose proof (add_comm beta alpha) as [LE1 _]. exact LE1.
+            - pose proof (add_comm alpha1 (add alpha beta)) as [LE1 _]. exact LE1.
           }
   }
   cut (forall alpha : Ord.t, forall beta_alpha1 : Ord.t * Ord.t, match beta_alpha1 with (beta, alpha1) => add (add alpha beta) alpha1 ≦ᵣ add alpha (add beta alpha1) end).
@@ -1415,7 +1434,7 @@ Lemma add_base_r (alpha : Ord.t) (beta : Ord.t)
 Proof.
   transitivity (add beta alpha).
   - eapply add_base_l.
-  - find* [LE _] by (add_comm beta alpha). exact LE.
+  - pose proof (add_comm beta alpha) as [LE _]. exact LE.
 Qed.
 
 Lemma arith_add_larger (alpha : Ord.t) (beta : Ord.t)
@@ -1423,7 +1442,7 @@ Lemma arith_add_larger (alpha : Ord.t) (beta : Ord.t)
 Proof.
   revert alpha. induction (rLt_wf beta) as [beta H_Acc_inv IH]. intros alpha. destruct beta as [cs ts]. destruct alpha as [cs0 ts0].
   transitivity (Ord_join (mkNode cs0 ts0) (Ord.sup cs (fun c : cs => Ord.suc (Ord.add (mkNode cs0 ts0) (ts c))))).
-  - find* [LE _] by (Ord_add_mkNode (mkNode cs0 ts0) cs ts). exact LE.
+  - pose proof (Ord_add_mkNode (mkNode cs0 ts0) cs ts) as [LE _]. exact LE.
   - rewrite add_red_eq. eapply Ord_join_spec.
     + change (mkNode cs0 ts0 ≦ᵣ add (mkNode cs0 ts0) (mkNode cs ts)). eapply add_base_l.
     + eapply Ord_sup_rLe_intro. intros c. transitivity (Ord.suc (add (mkNode cs0 ts0) (ts c))).
@@ -1510,7 +1529,7 @@ Lemma add_rLt_larger_r (alpha : Ord.t) (beta : Ord.t)
 Proof.
   eapply rLt_rLe_rLt with (y := add beta alpha).
   - eapply add_rLt_larger_l. exact LT.
-  - find* [LE _] by (add_comm beta alpha). exact LE.
+  - pose proof (add_comm beta alpha) as [LE _]. exact LE.
 Qed.
 
 Lemma add_isOrdinal (alpha : Ord.t) (beta : Ord.t)
@@ -1552,7 +1571,7 @@ Lemma arith_mult_larger (alpha : Ord.t) (beta : Ord.t)
 Proof.
   revert alpha. induction (rLt_wf beta) as [beta H_Acc_inv IH]. intros alpha. destruct beta as [cs ts].
   transitivity (Ord.sup cs (fun c : cs => Ord.add (Ord.mul alpha (ts c)) alpha)).
-  - find* [LE _] by (Ord_mul_mkNode alpha cs ts). exact LE.
+  - pose proof (Ord_mul_mkNode alpha cs ts) as [LE _]. exact LE.
   - etransitivity.
     + eapply Ord_sup_rLe. intros c. transitivity (Hessenberg.add (Ord.mul alpha (ts c)) alpha).
       * eapply Hessenberg.arith_add_larger.
@@ -1647,7 +1666,7 @@ Proof.
   eapply rLt_rLe_rLt with (y := mult alpha (Ord.suc beta)).
   - eapply rLt_rLe_rLt with (y := Hessenberg.add alpha (mult alpha beta)).
     + eapply Hessenberg.add_rLt_larger_r. exact POS.
-    + find* [_ LE] by (mult_suc alpha beta). exact LE.
+    + pose proof (mult_suc alpha beta) as [_ LE]. exact LE.
   - eapply mult_rLe_r. unfold Ord.suc. eapply succ_rLe_intro. exact LT.
 Qed.
 
@@ -1660,8 +1679,8 @@ Proof.
     + eapply Ord_sup_rLe_intro. intros c. transitivity (Hessenberg.add Ord.zer Ord.zer).
       * eapply Hessenberg.add_isMonotonic2.
         { reflexivity. }
-        { find* [LE _] by (IH c). exact LE. }
-      * find* [LE _] by (Hessenberg.add_zer_l Ord.zer). exact LE.
+        { obtain [LE _] with c by IH. exact LE. }
+      * pose proof (Hessenberg.add_zer_l Ord.zer) as [LE _]. exact LE.
     + eapply Ord_zer_rLe.
 Qed.
 
@@ -1732,7 +1751,7 @@ Lemma arith_expn_larger (alpha : Ord.t) (beta : Ord.t)
 Proof.
   revert alpha. induction (rLt_wf beta) as [beta H_Acc_inv IH]. intros alpha. destruct beta as [cs ts].
   transitivity (Ord_join Ord_one (Ord.sup cs (fun c : cs => Ord.mul (Ord_exp alpha (ts c)) alpha))).
-  - find* [LE _] by (Ord_exp_mkNode alpha cs ts). exact LE.
+  - pose proof (Ord_exp_mkNode alpha cs ts) as [LE _]. exact LE.
   - unfold expn. rewrite Ord_orec_unfold. eapply Ord_join_spec.
     + eapply Ord_join_l.
     + eapply Ord_sup_rLe_intro. intros c. transitivity (mult (Ord_exp alpha (ts c)) alpha).
@@ -1771,7 +1790,7 @@ Lemma expn_suc (base : Ord.t) (alpha : Ord.t)
 Proof.
   unfold expn. eapply Ord_orec_suc.
   - intros alpha1. unfold flip. transitivity (mult alpha1 Ord_one).
-    + find* [_ LE] by (mult_one_r alpha1). exact LE.
+    + pose proof (mult_one_r alpha1) as [_ LE]. exact LE.
     + eapply mult_rLe_r. unfold Ord_one, Ord.suc. eapply succ_rLe_intro. exact POS.
   - intros alpha1 beta1 LE. unfold flip. eapply mult_rLe_l. exact LE.
 Qed.
@@ -1783,7 +1802,7 @@ Lemma expn_rLe_r (base : Ord.t) (alpha : Ord.t) (beta : Ord.t)
 Proof.
   unfold expn. eapply Ord_orec_rLe; eauto.
   - intros alpha1. unfold flip. transitivity (mult alpha1 Ord_one).
-    + find* [_ LE'] by (mult_one_r alpha1). exact LE'.
+    + pose proof (mult_one_r alpha1) as [_ LE']. exact LE'.
     + eapply mult_rLe_r. unfold Ord_one, Ord.suc. eapply succ_rLe_intro. exact POS.
   - intros alpha1 beta1 LE'. unfold flip. eapply mult_rLe_l. exact LE'.
 Qed.
@@ -1802,7 +1821,7 @@ Lemma expn_sup (base : Ord.t) (I : Type@{Set_u}) (os : I -> Ord.t)
 Proof.
   unfold expn. eapply Ord_orec_sup.
   - intros alpha1. unfold flip. transitivity (mult alpha1 Ord_one).
-    + find* [_ LE] by (mult_one_r alpha1). exact LE.
+    + pose proof (mult_one_r alpha1) as [_ LE]. exact LE.
     + eapply mult_rLe_r. unfold Ord_one, Ord.suc. eapply succ_rLe_intro. exact POS.
   - intros alpha1 beta1 LE. unfold flip. eapply mult_rLe_l. exact LE.
 Qed.
@@ -1817,7 +1836,7 @@ Proof.
   - destruct INHABITED as [i]. eapply Ord_join_max_r. transitivity (expn base (os i)).
     + unfold expn. eapply Ord_orec_le_base.
       * intros alpha1. unfold flip. transitivity (mult alpha1 Ord_one).
-        { find* [_ LE] by (mult_one_r alpha1). exact LE. }
+        { pose proof (mult_one_r alpha1) as [_ LE]. exact LE. }
         { eapply mult_rLe_r. unfold Ord_one, Ord.suc. eapply succ_rLe_intro. exact POS. }
       * intros alpha1 beta1 LE. unfold flip. eapply mult_rLe_l. exact LE.
     + change ((fun i0 : I => expn base (os i0)) i ≦ᵣ Ord.sup I (fun i0 : I => expn base (os i0))). eapply Ord_rLe_sup_intro.
@@ -1864,7 +1883,7 @@ Proof.
   eapply rLt_rLe_rLt with (y := expn base (Ord.suc alpha)).
   - eapply rLt_rLe_rLt with (y := mult (expn base alpha) base).
     + eapply rLe_rLt_rLt with (y := mult (expn base alpha) Ord_one).
-      * find* [_ LE] by (mult_one_r (expn base alpha)). exact LE.
+      * pose proof (mult_one_r (expn base alpha)) as [_ LE]. exact LE.
       * eapply mult_rLt_r.
         { exact TWO. }
         { eapply expn_pos. }
@@ -1880,8 +1899,8 @@ Proof.
   induction alpha as [cs ts IH]. etransitivity.
   - eapply expn_mkNode.
   - eapply Ord_join_max_l. eapply Ord_sup_rLe_intro. intros c. transitivity (mult Ord_one Ord_one).
-    + eapply mult_rLe_l. find* [LE _] by (IH c). exact LE.
-    + find* [LE _] by (mult_one_r Ord_one). exact LE.
+    + eapply mult_rLe_l. obtain [LE _] with c by IH. exact LE.
+    + pose proof (mult_one_r Ord_one) as [LE _]. exact LE.
 Qed.
 
 Lemma expn_rLe_l (alpha : Ord.t) (beta : Ord.t) (alpha1 : Ord.t)
@@ -1890,7 +1909,7 @@ Lemma expn_rLe_l (alpha : Ord.t) (beta : Ord.t) (alpha1 : Ord.t)
 Proof.
   revert alpha beta LE. induction (rLt_wf alpha1) as [alpha1 H_Acc_inv IH]. intros alpha beta LE. destruct alpha1 as [cs ts].
   transitivity (Ord_join Ord_one (Ord.sup cs (fun c : cs => mult (expn alpha (ts c)) alpha))).
-  - find* [LE' _] by (expn_mkNode alpha cs ts). exact LE'.
+  - pose proof (expn_mkNode alpha cs ts) as [LE' _]. exact LE'.
   - transitivity (Ord_join Ord_one (Ord.sup cs (fun c : cs => mult (expn beta (ts c)) beta))).
     + eapply Ord_join_spec.
       * eapply Ord_join_l.
@@ -1903,7 +1922,7 @@ Proof.
           - change ((fun c0 : cs => mult (expn beta (ts c0)) beta) c ≦ᵣ Ord.sup cs (fun c0 : cs => mult (expn beta (ts c0)) beta)). eapply Ord_rLe_sup_intro.
           - eapply Ord_join_r.
         }
-    + find* [_ GE] by (expn_mkNode beta cs ts). exact GE.
+    + pose proof (expn_mkNode beta cs ts) as [_ GE]. exact GE.
 Qed.
 
 Lemma expn_rEq_l (alpha : Ord.t) (beta : Ord.t) (alpha1 : Ord.t)
@@ -1976,7 +1995,7 @@ Lemma mult_next_rLe (alpha : Ord.t) (beta : Ord.t) (alpha1 : Ord.t)
   : Hessenberg.add alpha (Jacobsthal.mult alpha beta) ≦ᵣ Jacobsthal.mult alpha alpha1.
 Proof.
   transitivity (Jacobsthal.mult alpha (Ord.suc beta)).
-  - find* [_ LE] by (Jacobsthal.mult_suc alpha beta). exact LE.
+  - pose proof (Jacobsthal.mult_suc alpha beta) as [_ LE]. exact LE.
   - eapply Jacobsthal.mult_rLe_r. unfold Ord.suc. eapply succ_rLe_intro. exact LT.
 Qed.
 
@@ -1985,7 +2004,7 @@ Lemma mult_supremum (alpha : Ord.t) (beta : Ord.t) (alpha1 : Ord.t)
   : Jacobsthal.mult alpha beta ≦ᵣ alpha1.
 Proof.
   destruct beta as [cs ts].
-  find* [LE_mult _] by (Jacobsthal.mult_mkNode alpha cs ts).
+  pose proof (Jacobsthal.mult_mkNode alpha cs ts) as [LE_mult _].
   transitivity (Ord.sup cs (fun c : cs => Hessenberg.add alpha (Jacobsthal.mult alpha (ts c)))).
   - exact LE_mult.
   - eapply Ord_sup_rLe_intro. intros c. eapply LE. eapply member_implies_rLt. eapply member_intro.
@@ -1996,7 +2015,7 @@ Lemma mult_rLt_elim (x : Ord.t) (alpha : Ord.t) (beta : Ord.t)
   : exists alpha1 : Ord.t, alpha1 <ᵣ beta /\ x <ᵣ Hessenberg.add alpha (Jacobsthal.mult alpha alpha1).
 Proof.
   destruct beta as [cs ts].
-  find* [LE_mult _] by (Jacobsthal.mult_mkNode alpha cs ts).
+  pose proof (Jacobsthal.mult_mkNode alpha cs ts) as [LE_mult _].
   obtain [c LT_c] with (rLt_rLe_rLt x (Jacobsthal.mult alpha (mkNode cs ts)) (Ord.sup cs (fun c : cs => Hessenberg.add alpha (Jacobsthal.mult alpha (ts c)))) LT LE_mult) by Hessenberg.Ord_sup_rLt_elim.
   exists (ts c). split.
   - eapply member_implies_rLt. eapply member_intro.
@@ -2015,7 +2034,7 @@ Proof.
       * transitivity (Hessenberg.add alpha (Hessenberg.add (Jacobsthal.mult alpha beta1) (Jacobsthal.mult alpha alpha1))).
         { eapply Hessenberg.add_rLe_r. obtain [LE_IH _] with LT1 by IHL. exact LE_IH. }
         { transitivity (Hessenberg.add (Hessenberg.add alpha (Jacobsthal.mult alpha beta1)) (Jacobsthal.mult alpha alpha1)).
-          - find* [_ GE] by (Hessenberg.add_assoc alpha (Jacobsthal.mult alpha beta1) (Jacobsthal.mult alpha alpha1)). exact GE.
+          - pose proof (Hessenberg.add_assoc alpha (Jacobsthal.mult alpha beta1) (Jacobsthal.mult alpha alpha1)) as [_ GE]. exact GE.
           - eapply Hessenberg.add_rLe_l. eapply mult_next_rLe. exact LT1.
         }
     + transitivity (Hessenberg.add alpha (Jacobsthal.mult alpha (Hessenberg.add beta alpha2))).
@@ -2023,7 +2042,7 @@ Proof.
       * transitivity (Hessenberg.add alpha (Hessenberg.add (Jacobsthal.mult alpha beta) (Jacobsthal.mult alpha alpha2))).
         { eapply Hessenberg.add_rLe_r. obtain [LE_IH _] with LT2 by IHR. exact LE_IH. }
         { transitivity (Hessenberg.add (Jacobsthal.mult alpha beta) (Hessenberg.add alpha (Jacobsthal.mult alpha alpha2))).
-          - find* [LE_rot _] by (add_rotate_l alpha (Jacobsthal.mult alpha beta) (Jacobsthal.mult alpha alpha2)). exact LE_rot.
+          - pose proof (add_rotate_l alpha (Jacobsthal.mult alpha beta) (Jacobsthal.mult alpha alpha2)) as [LE_rot _]. exact LE_rot.
           - eapply Hessenberg.add_rLe_r. eapply mult_next_rLe. exact LT2.
         }
   - eapply Hessenberg.add_spec.
@@ -2032,11 +2051,11 @@ Proof.
       eapply rLt_rLe_rLt with (y := Hessenberg.add (Hessenberg.add alpha (Jacobsthal.mult alpha beta1)) (Jacobsthal.mult alpha alpha1)).
       * eapply Hessenberg.add_rLt_l. exact LT_x.
       * transitivity (Hessenberg.add alpha (Hessenberg.add (Jacobsthal.mult alpha beta1) (Jacobsthal.mult alpha alpha1))).
-        { find* [LE_assoc _] by (Hessenberg.add_assoc alpha (Jacobsthal.mult alpha beta1) (Jacobsthal.mult alpha alpha1)). exact LE_assoc. }
+        { pose proof (Hessenberg.add_assoc alpha (Jacobsthal.mult alpha beta1) (Jacobsthal.mult alpha alpha1)) as [LE_assoc _]. exact LE_assoc. }
         { transitivity (Hessenberg.add alpha (Jacobsthal.mult alpha (Hessenberg.add beta1 alpha1))).
           - eapply Hessenberg.add_rLe_r. obtain [_ GE_IH] with LT1 by IHL. exact GE_IH.
           - transitivity (Jacobsthal.mult alpha (Ord.suc (Hessenberg.add beta1 alpha1))).
-            + find* [_ GE_mult] by (Jacobsthal.mult_suc alpha (Hessenberg.add beta1 alpha1)). exact GE_mult.
+            + pose proof (Jacobsthal.mult_suc alpha (Hessenberg.add beta1 alpha1)) as [_ GE_mult]. exact GE_mult.
             + eapply Jacobsthal.mult_rLe_r. unfold Ord.suc. eapply succ_rLe_intro. eapply Hessenberg.add_rLt_l. exact LT1.
         }
     + intros y LT.
@@ -2044,11 +2063,11 @@ Proof.
       eapply rLt_rLe_rLt with (y := Hessenberg.add (Jacobsthal.mult alpha beta) (Hessenberg.add alpha (Jacobsthal.mult alpha alpha2))).
       * eapply Hessenberg.add_rLt_r. exact LT_y.
       * transitivity (Hessenberg.add alpha (Hessenberg.add (Jacobsthal.mult alpha beta) (Jacobsthal.mult alpha alpha2))).
-        { find* [_ GE_rot] by (add_rotate_l alpha (Jacobsthal.mult alpha beta) (Jacobsthal.mult alpha alpha2)). exact GE_rot. }
+        { pose proof (add_rotate_l alpha (Jacobsthal.mult alpha beta) (Jacobsthal.mult alpha alpha2)) as [_ GE_rot]. exact GE_rot. }
         { transitivity (Hessenberg.add alpha (Jacobsthal.mult alpha (Hessenberg.add beta alpha2))).
           - eapply Hessenberg.add_rLe_r. obtain [_ GE_IH] with LT2 by IHR. exact GE_IH.
           - transitivity (Jacobsthal.mult alpha (Ord.suc (Hessenberg.add beta alpha2))).
-            + find* [_ GE_mult] by (Jacobsthal.mult_suc alpha (Hessenberg.add beta alpha2)). exact GE_mult.
+            + pose proof (Jacobsthal.mult_suc alpha (Hessenberg.add beta alpha2)) as [_ GE_mult]. exact GE_mult.
             + eapply Jacobsthal.mult_rLe_r. unfold Ord.suc. eapply succ_rLe_intro. eapply Hessenberg.add_rLt_r. exact LT2.
         }
 Qed.
@@ -2132,7 +2151,7 @@ Lemma Ordinal_comparison__aux1 (x : Tree) (alpha : Tree) (beta : Tree)
   (H_isOrdinal2 : isOrdinal beta)
   : (alpha <ᵣ beta -> alpha \in beta) /\ (alpha =ᵣ beta -> alpha == beta).
 Proof.
-  revert alpha beta x_rGe1 x_rGe2 H_isOrdinal1 H_isOrdinal2. find* H_Acc by (rLt_wf x). induction H_Acc as [x H_Acc_inv IH].
+  revert alpha beta x_rGe1 x_rGe2 H_isOrdinal1 H_isOrdinal2. pose proof (rLt_wf x) as H_Acc. induction H_Acc as [x H_Acc_inv IH].
   destruct alpha as [cs1 ts1], beta as [cs2 ts2]; ii. split; intros H.
   - destruct H as [[c2 H_rLe]]. simpl in *. exploit (IH (ts2 c2) _ (mkNode cs1 ts1) (ts2 c2)); eauto with *.
     { eapply rLt_rLe_rLt; eauto with *. }
@@ -2140,7 +2159,7 @@ Proof.
     + obtain H1' with H_LT by H1. inversion H_isOrdinal2. eapply TRANS with (y := ts2 c2); eauto with *.
     + obtain H2' with H_EQ by H2. rewrite -> H2'; eauto with *.
   - eapply extensionality. intros z; split; intros [c z_eq].
-    + simpl in *. change (z == ts1 c) in z_eq. destruct H as [H_rLe1 H_rLe2]. destruct H_rLe1. simpl in H_rLt. find* [[c' H_rLe]] by (H_rLt c).
+    + simpl in *. change (z == ts1 c) in z_eq. destruct H as [H_rLe1 H_rLe2]. destruct H_rLe1. simpl in H_rLt. obtain [[c' H_rLe]] with c by H_rLt.
       simpl in c', H_rLe. rewrite InducedOrdinal.rLe_iff_rLt_or_rEq in H_rLe. rewrite z_eq. clear z z_eq. destruct H_rLe as [H_LT | H_EQ].
       * exploit (IH (ts2 c') _ (ts1 c) (ts2 c')); eauto with *.
         { eapply rLt_rLe_rLt; eauto with *. }
@@ -2149,7 +2168,7 @@ Proof.
         { eapply rLt_rLe_rLt; eauto with *. }
         { rewrite -> H_EQ; eauto with *. }
         intros (H1 & H2). obtain H2' with H_EQ by H2. rewrite -> H2; eauto with *.
-    + simpl in *. change (z == ts2 c) in z_eq. destruct H as [H_rLe1 H_rLe2]. destruct H_rLe2. simpl in H_rLt. find* [[c' H_rLe]] by (H_rLt c).
+    + simpl in *. change (z == ts2 c) in z_eq. destruct H as [H_rLe1 H_rLe2]. destruct H_rLe2. simpl in H_rLt. obtain [[c' H_rLe]] with c by H_rLt.
       simpl in c', H_rLe. rewrite InducedOrdinal.rLe_iff_rLt_or_rEq in H_rLe. rewrite z_eq. clear z z_eq. destruct H_rLe as [H_LT | H_EQ].
       * exploit (IH (ts1 c') _ (ts2 c) (ts1 c')); eauto with *.
         { eapply rLt_rLe_rLt; eauto with *. }
@@ -2190,95 +2209,6 @@ Qed.
 
 End ORDINAL_section1.
 
-Section RANK.
-
-#[local] Infix "\in" := member.
-
-#[local] Infix "\subseteq" := isSubsetOf.
-
-Lemma toSet_wlt_Transitive (t : Tree)
-  : Transitive (toSet_wlt t).
-Proof.
-  red. i. eapply @toWellPoset_Transitive; eauto. now ii; eapply projT2_eq.
-Qed.
-
-#[local]
-Instance toSet_isWellPoset (t : Tree) : isWellPoset (toSet t) :=
-  { wltProp := toSet_wlt t
-  ; wltProp_well_founded := toSet_wlt_well_founded t
-  ; wltProp_Transitive := toSet_wlt_Transitive t
-  }.
-
-Lemma rank_isOrdinal (t : Tree)
-  : isOrdinal (rank t).
-Proof.
-  econs.
-  - intros y [cy y_eq] z. simpl in cy. rewrite y_eq. clear y y_eq. simpl. intros z_in.
-    rewrite fromWf_unfold in z_in. destruct z_in as (c & H_LT & z_eq). rewrite z_eq.
-    clear z z_eq. exists c. simpl. reflexivity.
-  - intros beta [c beta_eq] y. simpl in c. intros y_in z z_in. rewrite -> beta_eq in y_in |- *. simpl in y_in |- *.
-    clear beta beta_eq. rewrite fromWf_unfold in y_in. destruct y_in as (cy & H_LT1 & y_eq). rewrite y_eq in z_in.
-    rewrite fromWf_unfold in z_in. destruct z_in as (cz & H_LT2 & z_eq). rewrite z_eq. clear y y_eq z z_eq.
-    eapply fromAcc_member_fromAcc_intro. exact (toSet_wlt_Transitive t cz cy c H_LT2 H_LT1).
-Qed.
-
-Lemma rank_rEq (t : Tree)
-  : rank t =ᵣ t.
-Proof.
-  unfold rank. unfold toWellPoset, toSet_wlt_well_founded. rewrite -> @fromWfSet_toWellPoset_rEq with (t := t); [reflexivity | now ii; eapply projT2_eq].
-Qed.
-
-End RANK.
-
-Section toSet.
-
-#[local] Existing Instance toSet_isSetoid.
-
-#[local] Existing Instance toSet_isWoset.
-
-#[local] Infix "\in" := member.
-
-#[local] Infix "\subseteq" := isSubsetOf.
-
-Lemma FromOrderType_toSet_rEq (alpha : Tree)
-  : FromOrderType (toSet alpha) =ᵣ alpha.
-Proof.
-  symmetry. etransitivity.
-  - symmetry. eapply rank_rEq.
-  - eapply Totalify.fromWfSet_rEq.
-Qed.
-
-Lemma toSet_wlt_iff (alpha : Tree) (x : toSet alpha) (y : toSet alpha)
-  : x ≺ y <-> (exists z : toSet alpha, x == z /\ toSet_wlt alpha z y).
-Proof.
-  transitivity (@fromWf (toSet alpha) (toSet_wlt alpha) (toSet_wlt_well_founded alpha) x <ᵣ @fromWf (toSet alpha) (toSet_wlt alpha) (toSet_wlt_well_founded alpha) y).
-  { reflexivity. }
-  transitivity (@fromWf (toSet alpha) (toSet_wlt alpha) (toSet_wlt_well_founded alpha) x \in @fromWf (toSet alpha) (toSet_wlt alpha) (toSet_wlt_well_founded alpha) y).
-  { split.
-    - intros H_rLt. eapply Ordinal_rLt_Ordinal_elim; try eassumption; eapply fromWf_isOrdinal; eapply toSet_wlt_Transitive.
-    - intros H_in. eapply member_implies_rLt. exact H_in.
-  }
-  transitivity (fromWf (projT2 (toWellPoset alpha)) (toWellPoset_well_founded alpha) x \in fromWf (projT2 (toWellPoset alpha)) (toWellPoset_well_founded alpha) y).
-  { reflexivity. }
-  rewrite @fromWf_toWellPoset_in_fromWf_toWellPoset_iff; cycle 1.
-  { now ii; eapply projT2_eq. }
-  split; intros (z & H_R & H_EQ); exists z; split; try eassumption.
-  - cbn. now rewrite H_EQ.
-  - cbn in H_EQ. eapply Ordinal_rEq_Ordinal_elim; try eassumption; eapply fromWf_isOrdinal; eapply toSet_wlt_Transitive.
-Qed.
-
-Lemma FromOrderType_toSet_id (alpha : Tree)
-  (ORDINAL : isOrdinal alpha)
-  : FromOrderType (toSet alpha) == alpha.
-Proof.
-  eapply Ordinal_rEq_Ordinal_elim.
-  - eapply FromOrderType_isOrdinal.
-  - exact ORDINAL.
-  - eapply FromOrderType_toSet_rEq.
-Qed.
-
-End toSet.
-
 End Ordinal1.
 
 Lemma fromWfSet_embed `{Axms : ClassicalAxioms (b_AC := true)} (A : Type@{Set_u}) (B : Type@{Set_u}) (A_isSetoid : isSetoid A) (B_isSetoid : isSetoid B) (RA : A -> A -> Prop) (RB : B -> B -> Prop)
@@ -2300,7 +2230,7 @@ Proof.
     - eapply EQ.
     - eapply rLt_rLe_rLt with (y := fromWf RA RA_wf a2); eauto. eapply EQ.
   }
-  find* [H_EQ | [H_LT | H_GT]] by (RB_total (f a1) (f a2)).
+  obtain [H_EQ | [H_LT | H_GT]] with (f a1) (f a2) by RB_total.
   - exfalso. revert claim1. change (~ fromWf RB RB_wf (f a1) <ᵣ fromWf RB RB_wf (f a2)).
     eapply @well_founded_implies_Irreflexive' with (SETOID := rEq_asSetoid) (R := rLt).
     + exact rLt_wf.
@@ -2308,9 +2238,9 @@ Proof.
       destruct x1_rEq_x2 as [H1_rLe H2_rLe]. intros x H_rLt. eapply rLe_rLt_rLt; eauto.
     + set (WPOSET := {| wltProp := RB; wltProp_well_founded := RB_wf; wltProp_Transitive := RB_Transitive |}).
       set (WOSET := @O.WellfoundedToset_isWoset classic B B_isSetoid WPOSET RB_eqPropCompatible2 RB_total).
-      change (@fromOrderType B B_isSetoid WOSET (f a1) =ᵣ @fromOrderType B B_isSetoid WOSET (f a2)).
-      enough (fromOrderType B (f a1) == fromOrderType B (f a2)) as H by now rewrite H.
-      now rewrite fromOrderType_eq_fromOrderType_iff.
+      change (@fromWoset B B_isSetoid WOSET (f a1) =ᵣ @fromWoset B B_isSetoid WOSET (f a2)).
+      enough (fromWoset B (f a1) == fromWoset B (f a2)) as H by now rewrite H.
+      now rewrite fromWoset_eq_fromWoset_iff.
   - trivial.
   - assert (claim2 : fromWf RB RB_wf (f a2) <ᵣ fromWf RB RB_wf (f a1)).
     { eapply member_implies_rLt. rewrite fromWf_unfold. exists (f a2). now split. }
@@ -2339,7 +2269,7 @@ Proof.
       - eapply EQ.
       - eapply rLt_rLe_rLt with (y := fromWf RA RA_wf a2); eauto. eapply EQ.
     }
-    find* [H_EQ | [H_LT | H_GT]] by (RB_total (f a1) (f a2)).
+    obtain [H_EQ | [H_LT | H_GT]] with (f a1) (f a2) by RB_total.
     + exfalso. revert claim1. change (~ fromWf RB RB_wf (f a1) <ᵣ fromWf RB RB_wf (f a2)).
       eapply @well_founded_implies_Irreflexive' with (SETOID := rEq_asSetoid) (R := rLt).
       * exact rLt_wf.
@@ -2347,9 +2277,9 @@ Proof.
         destruct x1_rEq_x2 as [H1_rLe H2_rLe]. intros x H_rLt. eapply rLe_rLt_rLt; eauto.
       * set (WPOSET := {| wltProp := RB; wltProp_well_founded := RB_wf; wltProp_Transitive := RB_Transitive |}).
         set (WOSET := @O.WellfoundedToset_isWoset classic B B_isSetoid WPOSET RB_eqPropCompatible2 RB_total).
-        change (@fromOrderType B B_isSetoid WOSET (f a1) =ᵣ @fromOrderType B B_isSetoid WOSET (f a2)).
-        enough (fromOrderType B (f a1) == fromOrderType B (f a2)) as H by now rewrite H.
-        now rewrite fromOrderType_eq_fromOrderType_iff.
+        change (@fromWoset B B_isSetoid WOSET (f a1) =ᵣ @fromWoset B B_isSetoid WOSET (f a2)).
+        enough (fromWoset B (f a1) == fromWoset B (f a2)) as H by now rewrite H.
+        now rewrite fromWoset_eq_fromWoset_iff.
     + trivial.
     + assert (claim2 : fromWf RB RB_wf (f a2) <ᵣ fromWf RB RB_wf (f a1)).
       { eapply member_implies_rLt. rewrite fromWf_unfold. exists (f a2). now split. }
@@ -2358,7 +2288,7 @@ Proof.
     { eapply member_implies_rLt. rewrite fromWf_unfold. exists (f a1). now split; trivial. }
     assert (claim1 : fromWf RA RA_wf a1 <ᵣ fromWf RA RA_wf a2).
     { now do 2 rewrite EQ. }
-    find* [H_EQ | [H_LT | H_GT]] by (RA_total a1 a2).
+    obtain [H_EQ | [H_LT | H_GT]] with a1 a2 by RA_total.
     + exfalso. revert claim1. change (~ fromWf RA RA_wf a1 <ᵣ fromWf RA RA_wf a2).
       eapply @well_founded_implies_Irreflexive' with (SETOID := rEq_asSetoid) (R := rLt).
       * exact rLt_wf.
@@ -2366,9 +2296,9 @@ Proof.
         destruct x1_rEq_x2 as [H1_rLe H2_rLe]. intros x H_rLt. eapply rLe_rLt_rLt; eauto.
       * set (WPOSET := {| wltProp := RA; wltProp_well_founded := RA_wf; wltProp_Transitive := RA_Transitive |}).
         set (WOSET := @O.WellfoundedToset_isWoset classic A A_isSetoid WPOSET RA_eqPropCompatible2 RA_total).
-        change (@fromOrderType A A_isSetoid WOSET a1 =ᵣ @fromOrderType A A_isSetoid WOSET a2).
-        enough (fromOrderType A a1 == fromOrderType A a2) as H by now rewrite H.
-        now rewrite fromOrderType_eq_fromOrderType_iff.
+        change (@fromWoset A A_isSetoid WOSET a1 =ᵣ @fromWoset A A_isSetoid WOSET a2).
+        enough (fromWoset A a1 == fromWoset A a2) as H by now rewrite H.
+        now rewrite fromWoset_eq_fromWoset_iff.
     + trivial.
     + assert (claim2 : fromWf RA RA_wf a2 <ᵣ fromWf RA RA_wf a1).
       { eapply member_implies_rLt. rewrite fromWf_unfold. exists a2. now split. }
@@ -2447,7 +2377,7 @@ Proof.
     + eapply P_incl. simpl. exists i; eauto.
     + eapply R_incl. simpl. exists i; eauto.
     + rewrite -> NO_INSERTION; simpl; eauto. split.
-      * intros [i' H_R]. find* [[? ? ?] | [? ? ?]] by (H_chain i i'); eauto. rewrite <- NO_INSERTION0; eauto.
+      * intros [i' H_R]. obtain [[? ? ?] | [? ? ?]] with i i' by H_chain; eauto. rewrite <- NO_INSERTION0; eauto.
       * intros H_R. exists i. eauto.
   - intros u_in. cbn in u_in. econs; simpl; i; des.
     + hexploit (u_in (chain i)).
@@ -2460,7 +2390,7 @@ Proof.
       { exists i. reflexivity. }
       intros [? ? ?]. rewrite -> NO_INSERTION; eauto. split.
       * intros H_R. exists i. eauto.
-      * intros [i' H_R]. find* [[? ? ?] | [? ? ?]] by (H_chain i i'); eauto. rewrite <- NO_INSERTION0; eauto.
+      * intros [i' H_R]. obtain [[? ? ?] | [? ? ?]] with i i' by H_chain; eauto. rewrite <- NO_INSERTION0; eauto.
 Qed.
 
 Context {SETOID : isSetoid X}.
@@ -2478,22 +2408,22 @@ Lemma pair_sup_good (I : Type) (chain : I -> pair)
   : good (pair_sup I chain).
 Proof.
   split.
-  - intros a b [i H_R]. find* [? ? ?] by (chain_good i). obtain ? with H_R by SOUND. split; exists i; tauto.
-  - intros a b [i1 H_P1] [i2 H_P2]. find* [[? ? ?] | [? ? ?]] by (H_chain i1 i2).
-    + find* [? ? ?] by (chain_good i2). hexploit (COMPLETE _ _ (P_incl _ H_P1) H_P2); auto.
+  - intros a b [i H_R]. obtain [? ? ?] with i by chain_good. obtain ? with H_R by SOUND. split; exists i; tauto.
+  - intros a b [i1 H_P1] [i2 H_P2]. obtain [[? ? ?] | [? ? ?]] with i1 i2 by H_chain.
+    + obtain [? ? ?] with i2 by chain_good. hexploit (COMPLETE _ _ (P_incl _ H_P1) H_P2); auto.
       intros [? | [? | ?]]; [left; tauto | right | right]; [left | right]; exists i2; tauto.
-    + find* [? ? ?] by (chain_good i1). hexploit (COMPLETE _ _ H_P1 (P_incl _ H_P2)); auto.
+    + obtain [? ? ?] with i1 by chain_good. hexploit (COMPLETE _ _ H_P1 (P_incl _ H_P2)); auto.
       intros [? | [? | ?]]; [left; tauto | right | right]; [left | right]; exists i1; tauto.
-  - intros x1. econs. intros x0 [i H_R]. find* [? ? ?] by (chain_good i).
+  - intros x1. econs. intros x0 [i H_R]. obtain [? ? ?] with i by chain_good.
     assert (H_Acc : Acc (chain i).(R) x0) by eauto.
-    find* [H_P _] by (SOUND _ _ H_R). clear H_R. induction H_Acc as [x0 H_Acc_inv IH]; intros; econs; intros y [i' H_R'].
+    obtain [H_P _] with H_R by SOUND. clear H_R. induction H_Acc as [x0 H_Acc_inv IH]; intros; econs; intros y [i' H_R'].
     assert (LT : (chain i).(R) y x0).
-    { find* [[? ? ?] | [? ? ?]] by (H_chain i i'); eauto. rewrite <- NO_INSERTION; eauto. }
-    eapply IH; eauto. find* [? ?] by (SOUND _ _ LT); tauto.
-  - ii. cbn. unfold pair_sup. simpl. split; intros [i H]; find* [? ? ? ?] by (chain_good i); exists i.
+    { obtain [[? ? ?] | [? ? ?]] with i i' by H_chain; eauto. rewrite <- NO_INSERTION; eauto. }
+    eapply IH; eauto. obtain [? ?] with LT by SOUND; tauto.
+  - ii. cbn. unfold pair_sup. simpl. split; intros [i H]; obtain [? ? ? ?] with i by chain_good; exists i.
     + rewrite <- x_EQ, <- y_EQ; eauto.
     + rewrite -> x_EQ, -> y_EQ; eauto.
-  - ii. cbn. unfold pair_sup. simpl. split; intros [i H]; find* [? ? ? ?] by (chain_good i); exists i.
+  - ii. cbn. unfold pair_sup. simpl. split; intros [i H]; obtain [? ? ? ?] with i by chain_good; exists i.
     + rewrite <- x_EQ; eauto.
     + rewrite -> x_EQ; eauto.
 Qed.
@@ -2594,7 +2524,7 @@ Lemma choice_and_pred_exts_imply_well_ordering `{Axms : ClassicalAxioms (b_AC :=
 Proof.
   assert (exists next : pair -> pair, (forall s : pair, good s -> s =< next s) /\ (forall s : pair, good s -> good (next s)) /\ (forall s : pair, good s -> ((forall x : X, s.(P) x) \/ (exists x : X, (next s).(P) x /\ ~ s.(P) x)))) as [next H_next].
   { hexploit (Axiom_of_Choice pair (fun _ => pair) (fun x => fun y => forall GOOD : good x, good y /\ x =< y /\ ((forall a, x.(P) a) \/ (exists a, y.(P) a /\ ~ x.(P) a)))).
-    - intros d1. find* [YES | NO] by (classic (forall x, P d1 x)).
+    - intros d1. pose proof (classic (forall x, P d1 x)) as [YES | NO].
       { exists d1. i. now splits; eauto. }
       { assert (exists x : X, ~ d1.(P) x) as [x0 H].
         { eapply NNPP. intros H_contra. contradiction NO. intros x. eapply NNPP. ii. contradiction H_contra. now exists x. }
@@ -2644,7 +2574,7 @@ End WELL_ORDERING_THEOREM.
 Theorem well_ordering_thm `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} (X : Type) (SETOID : isSetoid X)
   : exists R : X -> X -> Prop, well_founded R /\ (forall x1, forall x2, x1 == x2 \/ R x1 x2 \/ R x2 x1) /\ Transitive R /\ eqPropCompatible2 R.
 Proof.
-  find* [[x] | NO] by (classic (inhabited X)).
+  pose proof (classic (inhabited X)) as [[x] | NO].
   - eapply choice_and_pred_exts_imply_well_ordering; eauto.
   - exists (fun _ => fun _ => False). splits; ii; contradiction NO; eauto.
 Qed.
@@ -2665,8 +2595,8 @@ Hypothesis TOTAL : forall x1 : A, forall x2 : A, x1 == x2 \/ RT x1 x2 \/ RT x2 x
 Lemma extendedOrder_total x1 x2
   : x1 == x2 \/ extendedOrder x1 x2 \/ extendedOrder x2 x1.
 Proof.
-  find* [H_EQ | [H_LT | H_GT]] by (O.wlt_trichotomous (classic := classic) (WOSET := rLt_isWellOrdering) (fromWf R R_wf x1) (fromWf R R_wf x2)).
-  - find* [H_EQ' | [H_LT' | H_GT']] by (@TOTAL x1 x2); eauto.
+  pose proof (O.wlt_trichotomous (classic := classic) (WOSET := rLt_isWellOrdering) (fromWf R R_wf x1) (fromWf R R_wf x2)) as [H_EQ | [H_LT | H_GT]].
+  - obtain [H_EQ' | [H_LT' | H_GT']] with x1 x2 by TOTAL; eauto.
     + right. left. right. split; eauto with *.
     + right. right. right. split; eauto with *.
   - right. left. left. eauto.
@@ -2739,7 +2669,7 @@ Lemma fromWfSet_comparable `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext :=
   (TOTALB : forall y1 : B, forall y2 : B, y1 == y2 \/ (RB y1 y2 \/ RB y2 y1))
   : ⟪ LE : exists f : A -> B, forall x1 : A, forall x2 : A, RA x1 x2 <-> RB (f x1) (f x2) ⟫ \/ ⟪ GE : exists g : B -> A, forall y1 : B, forall y2 : B, RB y1 y2 <-> RA (g y1) (g y2) ⟫.
 Proof.
-  find* [H_LE | H_GE] by (InducedOrdinal.rLe_total (fromWfSet RA WFA) (fromWfSet RB WFB)).
+  pose proof (InducedOrdinal.rLe_total (fromWfSet RA WFA) (fromWfSet RB WFB)) as [H_LE | H_GE].
   - left. eapply fromWfSet_embed'; eauto.
   - right. eapply fromWfSet_embed'; eauto.
 Qed.
@@ -2751,23 +2681,23 @@ Proof.
   hexploit (@well_ordering_thm Axms B B_isSetoid); eauto; i; des.
   hexploit (fromWfSet_comparable A B A_isSetoid B_isSetoid); eauto; i; des.
   - left. exists f; i; split; i.
-    + find* ? by (H4 (f x1) (f x2)); des; eauto.
+    + obtain H8 with (f x1) (f x2) by H4; des; eauto.
       * rewrite <- LE in H8. rewrite H7 in H8. exfalso.
         eapply well_founded_implies_Irreflexive with (R := R0); eauto.
       * rewrite <- LE in H8. rewrite H7 in H8. exfalso.
         eapply well_founded_implies_Irreflexive with (R := R0); eauto.
-    + find* ? by (H0 x1 x2); des; eauto.
+    + obtain H8 with x1 x2 by H0; des; eauto.
       * rewrite -> LE in H8. rewrite H7 in H8. exfalso.
         eapply well_founded_implies_Irreflexive with (R := R1); eauto.
       * rewrite -> LE in H8. rewrite H7 in H8. exfalso.
         eapply well_founded_implies_Irreflexive with (R := R1); eauto.
   - right. exists g; i; split; i.
-    + find* ? by (H0 (g y1) (g y2)); des; eauto.
+    + obtain H8 with (g y1) (g y2) by H0; des; eauto.
       * rewrite <- GE in H8. rewrite H7 in H8. exfalso.
         eapply well_founded_implies_Irreflexive with (R := R1); eauto.
       * rewrite <- GE in H8. rewrite H7 in H8. exfalso.
         eapply well_founded_implies_Irreflexive with (R := R1); eauto.
-    + find* ? by (H4 y1 y2); des; eauto.
+    + obtain H8 with y1 y2 by H4; des; eauto.
       * rewrite -> GE in H8. rewrite H7 in H8. exfalso.
         eapply well_founded_implies_Irreflexive with (R := R0); eauto.
       * rewrite -> GE in H8. rewrite H7 in H8. exfalso.
@@ -2782,10 +2712,6 @@ Section HARTOGS.
 
 #[local] Infix "\in" := member.
 
-#[local] Existing Instance toSet_isSetoid.
-
-#[local] Existing Instance toSet_isWoset.
-
 Definition Hartogs (D : Type@{Set_u}) {SETOID : isSetoid D} : Tree :=
   mkNode { P : D -> Prop & { R : @sig D P -> @sig D P -> Prop | well_founded R /\ (forall x, forall x', x == x' \/ R x x' \/ R x' x) /\ Transitive R /\ eqPropCompatible2 R } } (fun X => @fromWfSet (@sig D (projT1 X)) (proj1_sig (projT2 X)) (proj1 (proj2_sig (projT2 X)))).
 
@@ -2794,7 +2720,7 @@ Lemma Hartogs_isTransitiveSet {D : Type@{Set_u}} {SETOID : isSetoid D}
 Proof.
   intros y y_in z [cy z_eq]. rewrite z_eq. clear z z_eq. destruct y as [csy tsy]; simpl in *.
   destruct y_in as [(P & R & R_wf & R_total & R_Transitive & R_eqPropCompatible2) y_eq]; simpl in *.
-  destruct y_eq as [H1_eq H2_eq]; unred_eqTree. find* [c EQ] by (H1_eq cy).
+  destruct y_eq as [H1_eq H2_eq]; unred_eqTree. obtain [c EQ] with cy by H1_eq.
   rewrite EQ. rewrite fromWf_pirrel with (R_wf := _) (R_wf' := R_wf).
   rewrite fromWfSet_InitialSegment; eauto.
   refine (let P' (d : D) : Prop := { H_d : P d | R (@exist _ _ d H_d) c } in _).
@@ -2829,80 +2755,14 @@ Proof.
   intros alpha [(P & R & R_wf & R_total & R_Transitive & R_eqPropCompatible2) alpha_eq]; simpl in *.
   rewrite alpha_eq. rewrite fromWfSet_pirrel with (R_wf' := R_wf).
   pose (WOSET := @O.WellfoundedToset_isWoset classic (@sig D P) (@subSetoid D SETOID P) {| wltProp := R; wltProp_well_founded := R_wf; wltProp_Transitive := R_Transitive |} R_eqPropCompatible2 R_total).
-  change (isOrdinal (@FromOrderType (@sig D P) (@subSetoid D SETOID P) WOSET)). eapply FromOrderType_isOrdinal.
-Qed.
-
-Theorem Hartogs_spec1 `{Axms : ClassicalAxioms (b_AC := true)} (D : Type@{Set_u}) (D_isSetoid : isSetoid D) (alpha : Ord.t)
-  (H_isOrdinal : isOrdinal alpha)
-  : alpha \in Hartogs D <-> Cardinality.mk (toSet alpha) (toSet_isSetoid alpha) =< Cardinality.mk D D_isSetoid.
-Proof.
-  pose (RA_wf := (toSet_isWoset alpha).(Woset_isWellPoset).(wltProp_well_founded)).
-  set (RA := (toSet_isWoset alpha).(Woset_isWellPoset).(wltProp)) in *.
-  assert (claim2 : forall x : toSet alpha, forall x' : toSet alpha, eqProp (isSetoid := toSet_isSetoid alpha) x x' \/ RA x x' \/ RA x' x).
-  { eapply @O.wlt_trichotomous with (SETOID := toSet_isSetoid alpha) (WOSET := toSet_isWoset alpha). exact classic. }  
-  split.
-  - intros [(P & R & R_wf & R_total & R_Transitive & R_eqPropCompatible2) alpha_eq]; simpl in *.
-    pose proof (fromWfSet_embed' (toSet alpha) (@sig D P) (toSet_isSetoid alpha) (@subSetoid D D_isSetoid P)) as HH.
-    rewrite <- Ordinal1.FromOrderType_toSet_id in alpha_eq by eassumption.
-    rewrite fromWfSet_pirrel with (R_wf' := R_wf) in alpha_eq.
-    change (FromOrderType (toSet alpha)) with (fromWfSet RA RA_wf) in alpha_eq.
-    assert (claim1 : fromWfSet RA RA_wf ≦ᵣ fromWfSet R R_wf) by now rewrite alpha_eq.
-    find* HH' by (HH RA R RA_wf R_wf (toSet_isWoset alpha).(Woset_eqPropCompatible2) R_eqPropCompatible2 (toSet_isWoset alpha).(Woset_isWellPoset).(wltProp_Transitive) R_Transitive claim1 claim2 R_total).
-    assert (claim3 : forall x1 : toSet alpha, forall x2 : toSet alpha, eqProp (isSetoid := toSet_isSetoid alpha) x1 x2 -> forall x : toSet alpha, RA x1 x -> RA x2 x).
-    { pose proof (toSet_isWoset alpha).(Woset_eqPropCompatible2) as X. ii; eapply X with (x2 := x1) (y2 := x); eauto with *. }
-    assert (claim4 : forall x1, forall x2, x1 == x2 -> forall x : @sig D P, R x1 x -> R x2 x).
-    { ii. now rewrite <- H. }
-    destruct HH' as [f H_f]. exists (fun x : toSet alpha => proj1_sig (f x)).
-    + red; simpl Cardinality.carrier; ii. find* [H_EQ | [H_LT | H_GT]] by (R_total (f x1) (f x2)); eauto.
-      * rewrite <- H_f in H_LT. exfalso. contradiction (well_founded_implies_Irreflexive' (SETOID := toSet_isSetoid alpha) RA RA_wf claim3 x1 x2 x_EQ H_LT).
-      * rewrite <- H_f in H_GT. exfalso. symmetry in x_EQ. contradiction (well_founded_implies_Irreflexive' (SETOID := toSet_isSetoid alpha) RA RA_wf claim3 x2 x1 x_EQ H_GT).
-    + simpl Cardinality.carrier; ii. find* [H_EQ | [H_LT | H_GT]] by (claim2 x1 x2); eauto.
-      * rewrite -> H_f in H_LT. exfalso. contradiction (well_founded_implies_Irreflexive' R R_wf claim4 (f x1) (f x2) H H_LT).
-      * rewrite -> H_f in H_GT. exfalso. symmetry in H. contradiction (well_founded_implies_Irreflexive' R R_wf claim4 (f x2) (f x1) H H_GT).
-  - intros [f f_cong f_inj].
-    set (A := toSet alpha).
-    set (RA_Transitive := (toSet_isWoset alpha).(Woset_isWellPoset).(wltProp_Transitive)).
-    set (RA_eqPropCompatible2 := (toSet_isWoset alpha).(Woset_eqPropCompatible2)).
-    pose (Pimg := fun d : D => exists x, f x == d).
-    exploit (Axiom_of_Choice (@sig D Pimg) (fun _ => toSet alpha) (fun y => fun x => f x == proj1_sig y)).
-    { intros [d Hd]; exact Hd. }
-    intros [g Hg]. change (forall y : { d : D | Pimg d }, f (g y) == proj1_sig y) in Hg.
-    set (R := binary_relation_on_image RA g).
-    assert (g_cong : eqPropCompatible1 (B_isSetoid := toSet_isSetoid alpha) g).
-    { intros y1 y2 Hy. eapply f_inj. now do 2 rewrite Hg. }
-    assert (R_wf : well_founded R) by exact (relation_on_image_liftsWellFounded RA g RA_wf).
-    assert (R_total : forall x : { d : D | Pimg d }, forall x' : { d : D | Pimg d }, x == x' \/ R x x' \/ R x' x).
-    { intros y1 y2.
-      find* [H_eq | [H_lt | H_gt]] by (O.wlt_trichotomous (classic := classic) (WOSET := toSet_isWoset alpha) (g y1) (g y2)).
-      - left. change (proj1_sig y1 == proj1_sig y2). do 2 rewrite <- Hg. now rewrite H_eq.
-      - right; left; exact H_lt.
-      - right; right; exact H_gt.
-    }
-    assert (R_Transitive : Transitive R).
-    { ii; eapply RA_Transitive; eauto. }
-    assert (R_eqPropCompatible2 : eqPropCompatible2 R).
-    { ii; eapply RA_eqPropCompatible2; eapply g_cong; eauto. }
-    exists (@existT _ _ Pimg (@exist _ _ R (conj R_wf (conj R_total (conj R_Transitive R_eqPropCompatible2))))).
-    simpl. rewrite fromWfSet_pirrel with (R_wf' := R_wf). simpl Cardinality.carrier in *.
-    rewrite <- Ordinal1.FromOrderType_toSet_id with (alpha := alpha); eauto.
-    eapply Ordinal1.Ordinal_rEq_Ordinal_elim.
-    { eapply FromOrderType_isOrdinal. }
-    { pose (WOSET := @O.WellfoundedToset_isWoset classic (@sig D Pimg) (@subSetoid D D_isSetoid Pimg) {| wltProp := R; wltProp_well_founded := R_wf; wltProp_Transitive := R_Transitive |} R_eqPropCompatible2 R_total).
-      change (isOrdinal (@FromOrderType _ _ WOSET)). eapply FromOrderType_isOrdinal.
-    }
-    set (h := fun x : toSet alpha => @exist D Pimg (f x) (@ex_intro _ _ x (eqProp_Equivalence.(Equivalence_Reflexive) (f x)))).
-    assert (claim : forall x, g (h x) == x).
-    { intros x. eapply f_inj. now rewrite Hg. }
-    unfold FromOrderType. split.
-    + eapply fromWfSet_cong with (f := h). intros x1 x2 H_lt. eapply Woset_eqPropCompatible2 with (x2 := x1) (y2 := x2); eauto.
-    + eapply fromWfSet_cong with (f := g). intros y1 y2 H_lt; eauto.
+  change (isOrdinal (@FromWoset (@sig D P) (@subSetoid D SETOID P) WOSET)). eapply FromWoset_isOrdinal.
 Qed.
 
 #[local] Existing Instance children_isSetoid.
 
 #[local] Existing Instance children_isWoset.
 
-Theorem Hartogs_spec2 `{Axms : ClassicalAxioms (b_AC := true)} (D : Type@{Set_u}) (D_isSetoid : isSetoid D) (alpha : Tree)
+Theorem Hartogs_spec `{Axms : ClassicalAxioms (b_AC := true)} (D : Type@{Set_u}) (D_isSetoid : isSetoid D) (alpha : Tree)
   (H_isOrdinal : isOrdinal alpha)
   : alpha \in Hartogs D <-> Cardinality.mk (children alpha) (children_isSetoid alpha) =< Cardinality.mk D D_isSetoid.
 Proof.
@@ -2915,21 +2775,21 @@ Proof.
   split.
   - intros [(P & R & R_wf & R_total & R_Transitive & R_eqPropCompatible2) alpha_eq].
     pose proof (fromWfSet_embed' (children alpha) (@sig D P) (children_isSetoid alpha) (@subSetoid D D_isSetoid P)) as HH.
-    unshelve rewrite <- FromOrderType_children_id in alpha_eq; eauto.
+    unshelve rewrite <- FromWoset_children_id in alpha_eq; eauto.
     simpl childnodes in alpha_eq. rewrite fromWfSet_pirrel with (R_wf' := R_wf) in alpha_eq.
-    change (@FromOrderType (children alpha) (children_isSetoid alpha) (children_isWoset alpha H_isOrdinal)) with (@fromWfSet (children alpha) RA RA_wf) in alpha_eq.
+    change (@FromWoset (children alpha) (children_isSetoid alpha) (children_isWoset alpha H_isOrdinal)) with (@fromWfSet (children alpha) RA RA_wf) in alpha_eq.
     assert (claim1 : @fromWfSet (children alpha) RA RA_wf ≦ᵣ @fromWfSet (@sig D P) R R_wf).
-    { rewrite <- alpha_eq. unfold FromOrderType. now eapply fromWfSet_cong with (f := fun x => x). }
-    find* HH' by (HH RA R RA_wf R_wf RA_eqPropCompatible2 R_eqPropCompatible2 RA_Transitive R_Transitive claim1 RA_total R_total).
+    { rewrite <- alpha_eq. unfold FromWoset. now eapply fromWfSet_cong with (f := fun x => x). }
+    obtain HH' with RA R RA_wf R_wf RA_eqPropCompatible2 R_eqPropCompatible2 RA_Transitive R_Transitive claim1 RA_total R_total by HH.
     assert (claim3 : forall x1 : children alpha, forall x2 : children alpha, x1 == x2 -> forall x : children alpha, RA x1 x -> RA x2 x).
     { intros x1 x2 H x Hlt. eapply RA_eqPropCompatible2 with (x2 := x1) (y2 := x); eauto with *. }
     assert (claim4 : forall x1 : @sig D P, forall x2 : @sig D P, x1 == x2 -> forall x : @sig D P, R x1 x -> R x2 x).
     { intros x1 x2 H x Hlt. now rewrite <- H. }
     destruct HH' as [g Hg]. exists (fun x : children alpha => proj1_sig (g x)).
-    + red. simpl. intros x1 x2 x_EQ. find* [H_EQ | [H_LT | H_GT]] by (R_total (g x1) (g x2)); eauto.
+    + red. simpl. intros x1 x2 x_EQ. obtain [H_EQ | [H_LT | H_GT]] with (g x1) (g x2) by R_total; eauto.
       * rewrite <- Hg in H_LT. exfalso. contradiction (well_founded_implies_Irreflexive' (SETOID := children_isSetoid alpha) RA RA_wf claim3 x1 x2 x_EQ H_LT).
       * rewrite <- Hg in H_GT. exfalso. symmetry in x_EQ. contradiction (well_founded_implies_Irreflexive' (SETOID := children_isSetoid alpha) RA RA_wf claim3 x2 x1 x_EQ H_GT).
-    + intros x1 x2 H. find* [H_EQ | [H_LT | H_GT]] by (RA_total x1 x2); eauto.
+    + intros x1 x2 H. obtain [H_EQ | [H_LT | H_GT]] with x1 x2 by RA_total; eauto.
       * rewrite -> Hg in H_LT. exfalso. contradiction (well_founded_implies_Irreflexive' R R_wf claim4 (g x1) (g x2) H H_LT).
       * rewrite -> Hg in H_GT. exfalso. symmetry in H. contradiction (well_founded_implies_Irreflexive' R R_wf claim4 (g x2) (g x1) H H_GT).
   - intros [f f_cong f_inj]. pose (Pimg := fun d : D => exists x : children alpha, f x == d).
@@ -2942,7 +2802,7 @@ Proof.
     assert (R_wf : well_founded R).
     { exact (relation_on_image_liftsWellFounded RA g RA_wf). }
     assert (R_total : forall y1 : { d : D | Pimg d }, forall y2 : { d : D | Pimg d }, y1 == y2 \/ R y1 y2 \/ R y2 y1).
-    { intros y1 y2. find* [H_eq | [H_lt | H_gt]] by (O.wlt_trichotomous (classic := classic) (SETOID := children_isSetoid alpha) (WOSET := children_isWoset alpha H_isOrdinal) (g y1) (g y2)).
+    { intros y1 y2. pose proof (O.wlt_trichotomous (classic := classic) (SETOID := children_isSetoid alpha) (WOSET := children_isWoset alpha H_isOrdinal) (g y1) (g y2)) as [H_eq | [H_lt | H_gt]].
       - left. change (proj1_sig y1 == proj1_sig y2). do 2 rewrite <- Hg. now rewrite H_eq.
       - right; left; exact H_lt.
       - right; right; exact H_gt.
@@ -2952,15 +2812,15 @@ Proof.
     assert (R_eqPropCompatible2 : eqPropCompatible2 R).
     { intros y1 y1' y2 y2' Hy1 Hy2. eapply RA_eqPropCompatible2; eauto. }
     exists (@existT _ _ Pimg (@exist _ _ R (conj R_wf (conj R_total (conj R_Transitive R_eqPropCompatible2))))); simpl.
-    rewrite fromWfSet_pirrel with (R_wf' := R_wf). unshelve rewrite <- FromOrderType_children_id with (alpha := alpha); eauto.
+    rewrite fromWfSet_pirrel with (R_wf' := R_wf). unshelve rewrite <- FromWoset_children_id with (alpha := alpha); eauto.
     eapply Ordinal1.Ordinal_rEq_Ordinal_elim.
-    + eapply FromOrderType_isOrdinal.
+    + eapply FromWoset_isOrdinal.
     + pose (WOSET := @O.WellfoundedToset_isWoset classic (@sig D Pimg) (@subSetoid D D_isSetoid Pimg) {| wltProp := R; wltProp_well_founded := R_wf; wltProp_Transitive := R_Transitive |} R_eqPropCompatible2 R_total).
-      change (isOrdinal (@FromOrderType _ _ WOSET)). eapply FromOrderType_isOrdinal.
+      change (isOrdinal (@FromWoset _ _ WOSET)). eapply FromWoset_isOrdinal.
     + set (h := fun x : children alpha => @exist D Pimg (f x) (@ex_intro _ _ x (eqProp_Equivalence.(Equivalence_Reflexive) (f x)))).
       assert (claim : forall x, g (h x) == x).
       { intros x. eapply f_inj. now rewrite Hg. }
-      unfold FromOrderType. split.
+      unfold FromWoset. split.
       * eapply fromWfSet_cong with (f := h). intros x1 x2 Hlt. eapply RA_eqPropCompatible2 with (x2 := x1) (y2 := x2); eauto.
       * eapply fromWfSet_cong with (f := g); eauto.
 Qed.
@@ -2970,15 +2830,15 @@ Corollary Hartogs_rLt_iff `{Axms : ClassicalAxioms (b_AC := true)} (D : Type@{Se
   : alpha <ᵣ Hartogs D <-> Cardinality.mk (children alpha) (children_isSetoid alpha) =< Cardinality.mk D D_isSetoid.
 Proof.
   split.
-  - intros Hlt. rewrite <- Hartogs_spec2; eauto.
+  - intros Hlt. rewrite <- Hartogs_spec; eauto.
     eapply Ordinal1.Ordinal_rLt_Ordinal_elim; eauto using Hartogs_isOrdinal.
-  - intros Hle. eapply member_implies_rLt. rewrite -> Hartogs_spec2; eauto.
+  - intros Hle. eapply member_implies_rLt. rewrite -> Hartogs_spec; eauto.
 Qed.
 
 Corollary Hartogs_not_embed `{Axms : ClassicalAxioms (b_AC := true)} (D : Type@{Set_u}) (D_isSetoid : isSetoid D)
   : ~ Cardinality.mk (children (Hartogs D)) (children_isSetoid (Hartogs D)) =< Cardinality.mk D D_isSetoid.
 Proof.
-  intros Hle. obtain H_in with D_isSetoid (Hartogs_isOrdinal) Hle by Hartogs_spec2.
+  intros Hle. obtain H_in with D_isSetoid (Hartogs_isOrdinal) Hle by Hartogs_spec.
   contradiction (StrictOrder_Irreflexive (Hartogs D)). exact (member_implies_rLt (Hartogs D) (Hartogs D) H_in).
 Qed.
 
@@ -2991,24 +2851,24 @@ Proof.
   eapply NNPP; intros H_contra.
   obtain Hlt with H_contra by InducedOrdinal.rLt_iff_not_rGe.
   obtain Hin with H_isOrdinal (Hartogs_isOrdinal) Hlt by Ordinal1.Ordinal_rLt_Ordinal_elim.
-  contradiction H_nLe. exact (proj1 (Hartogs_spec2 D D_isSetoid beta H_isOrdinal) Hin).
+  contradiction H_nLe. exact (proj1 (Hartogs_spec D D_isSetoid beta H_isOrdinal) Hin).
 Qed.
 
-Lemma Hartogs_ordertype_iff `{Axms : ClassicalAxioms (b_AC := true)} (D : Type@{Set_u}) (D_isSetoid : isSetoid D) (A : Type@{Set_u}) (A_isSetoid : isSetoid A) (WOSET : @isWoset A A_isSetoid)
-  : @FromOrderType A A_isSetoid WOSET \in Hartogs D <-> Cardinality.mk A A_isSetoid =< Cardinality.mk D D_isSetoid.
+Lemma Hartogs_woset_iff `{Axms : ClassicalAxioms (b_AC := true)} (D : Type@{Set_u}) (D_isSetoid : isSetoid D) (A : Type@{Set_u}) (A_isSetoid : isSetoid A) (WOSET : @isWoset A A_isSetoid)
+  : @FromWoset A A_isSetoid WOSET \in Hartogs D <-> Cardinality.mk A A_isSetoid =< Cardinality.mk D D_isSetoid.
 Proof.
   split.
   - intros H_in.
-    obtain [f f_cong f_inj] with D_isSetoid FromOrderType_isOrdinal H_in by Hartogs_spec2; simpl in *. exists f.
-    + ii; eapply f_cong. now rewrite <- fromOrderType_eq_fromOrderType_iff in x_EQ.
+    obtain [f f_cong f_inj] with D_isSetoid FromWoset_isOrdinal H_in by Hartogs_spec; simpl in *. exists f.
+    + ii; eapply f_cong. now rewrite <- fromWoset_eq_fromWoset_iff in x_EQ.
     + ii; simpl in *.
-      assert (HH : @fromOrderType A A_isSetoid WOSET x1 == @fromOrderType A A_isSetoid WOSET x2) by now eapply f_inj.
-      now rewrite <- fromOrderType_eq_fromOrderType_iff.
+      assert (HH : @fromWoset A A_isSetoid WOSET x1 == @fromWoset A A_isSetoid WOSET x2) by now eapply f_inj.
+      now rewrite <- fromWoset_eq_fromWoset_iff.
   - intros [f f_cong f_inj].
-    rewrite Hartogs_spec2; [simpl in * | eapply FromOrderType_isOrdinal]. exists f.
-    + ii; eapply f_cong. now rewrite <- fromOrderType_eq_fromOrderType_iff.
-    + ii. change (@fromOrderType A A_isSetoid WOSET x1 == @fromOrderType A A_isSetoid WOSET x2).
-      rewrite -> fromOrderType_eq_fromOrderType_iff; eauto.
+    rewrite Hartogs_spec; [simpl in * | eapply FromWoset_isOrdinal]. exists f.
+    + ii; eapply f_cong. now rewrite <- fromWoset_eq_fromWoset_iff.
+    + ii. change (@fromWoset A A_isSetoid WOSET x1 == @fromWoset A A_isSetoid WOSET x2).
+      rewrite -> fromWoset_eq_fromWoset_iff; eauto.
 Qed.
 
 End HARTOGS.
@@ -3058,7 +2918,7 @@ Proof.
   set (WOSET := @O.WellfoundedToset_isWoset classic kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) WPOSET R0_eqPropCompatible2 R0_total).
   red. set (P := fun alpha : Tree => exists R : kappa.(Cardinality.carrier) -> kappa.(Cardinality.carrier) -> Prop, exists R_wf : well_founded R, (forall x, forall x', x == x' \/ R x x' \/ R x' x) /\ Transitive R /\ eqPropCompatible2 R /\ fromWfSet R R_wf == alpha).
   exploit (@O.minimisation_lemma classic _ _ rLt_isWellOrdering P).
-  { exists (@FromOrderType _ _ WOSET). red. exists R0, R0_wf. splits; eauto. unfold FromOrderType. reflexivity. }
+  { exists (@FromWoset _ _ WOSET). red. exists R0, R0_wf. splits; eauto. unfold FromWoset. reflexivity. }
   intros (c & H_c & MIN); unnw. red in H_c. destruct H_c as (R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & H_c). split.
   - exists R, R_wf. splits; eauto. eapply extensionality. intros z; split; intros z_in.
     + unfold Cardinality.toTree. rewrite unions_spec. exists (fromWfSet R R_wf). split; eauto.
@@ -3079,8 +2939,8 @@ Proof.
       set (WPOSET'' := {| wltProp := i.(B.proj1_sig); wltProp_Transitive := proj1 (proj2 (proj2 (i.(B.proj2_sig)))); wltProp_well_founded := proj1 (i.(B.proj2_sig)); |}).
       set (WOSET'' := @O.WellfoundedToset_isWoset classic kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) WPOSET'' (proj2 (proj2 (proj2 (i.(B.proj2_sig))))) (proj1 (proj2 (i.(B.proj2_sig))))).
       eapply Ordinal1.Ordinal_rEq_Ordinal_elim.
-      { change (isOrdinal (@FromOrderType _ _ WOSET')). eapply FromOrderType_isOrdinal. }
-      { change (isOrdinal (@FromOrderType _ _ WOSET'')). eapply FromOrderType_isOrdinal. }
+      { change (isOrdinal (@FromWoset _ _ WOSET')). eapply FromWoset_isOrdinal. }
+      { change (isOrdinal (@FromWoset _ _ WOSET'')). eapply FromWoset_isOrdinal. }
       split.
       * rewrite -> H_c. rewrite InducedOrdinal.rLe_iff_rLt_or_rEq. eapply MIN. red. exists (B.proj1_sig i), (proj1 (B.proj2_sig i)).
         split. { exact (proj1 (proj2 (i.(B.proj2_sig)))). }
@@ -3104,7 +2964,7 @@ Proof.
   destruct CARDINAL as [(R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & H_c) MIN]. rewrite <- H_c.
   set (WPOSET' := {| wltProp := R; wltProp_Transitive := R_Transitive; wltProp_well_founded := R_wf; |}).
   set (WOSET' := @O.WellfoundedToset_isWoset classic kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) WPOSET' R_eqPropCompatible2 R_total).
-  change (isOrdinal (@FromOrderType _ _ WOSET')). eapply FromOrderType_isOrdinal.
+  change (isOrdinal (@FromWoset _ _ WOSET')). eapply FromWoset_isOrdinal.
 Qed.
 
 Lemma hasCardinality_unique kappa c c'
@@ -3162,7 +3022,7 @@ Proof.
   hexploit (hasCardinality_intro kappa'); intros [(R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & H_kappa') MIN].
   rewrite <- H_kappa'. inversion H_cLe.
   assert (R1_total : forall x, forall x', x == x' \/ binary_relation_on_image R f x x' \/ binary_relation_on_image R f x' x).
-  { unfold binary_relation_on_image; intros x1 x2. find* [H_EQ | [H_LT | H_GT]] by (R_total (f x1) (f x2)); eauto. }
+  { unfold binary_relation_on_image; intros x1 x2. obtain [H_EQ | [H_LT | H_GT]] with (f x1) (f x2) by R_total; eauto. }
   assert (R1_Transitive : Transitive (binary_relation_on_image R f)).
   { unfold binary_relation_on_image; ii; eauto. }
   assert (R1_eqPropCompatible2 : eqPropCompatible2 (binary_relation_on_image R f)).
@@ -3170,7 +3030,7 @@ Proof.
   set (R1 := binary_relation_on_image R f) in *.
   set (R1_wf := relation_on_image_liftsWellFounded R f R_wf) in *.
   clearbody R1_wf. splits; eauto. transitivity (fromWfSet R1 R1_wf).
-  - find* [_ MIN'] by (hasCardinality_intro kappa). eapply MIN'. exists R1, R1_wf. splits; eauto with *.
+  - pose proof (hasCardinality_intro kappa) as [_ MIN']. eapply MIN'. exists R1, R1_wf. splits; eauto with *.
   - eapply fromWfSet_cong with (f := f); eauto with *.
 Qed.
 
@@ -3190,7 +3050,7 @@ Proof.
   set (WOSET := @O.WellfoundedToset_isWoset classic kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) WPOSET R0_eqPropCompatible2 R0_total).
   set (P := fun alpha : Tree => exists R : kappa.(Cardinality.carrier) -> kappa.(Cardinality.carrier) -> Prop, exists R_wf : well_founded R, (forall x, forall x', x == x' \/ R x x' \/ R x' x) /\ Transitive R /\ eqPropCompatible2 R /\ fromWfSet R R_wf == alpha).
   exploit (@O.minimisation_lemma classic _ _ rLt_isWellOrdering P).
-  { exists (@FromOrderType _ _ WOSET). red. exists R0, R0_wf. splits; eauto. unfold FromOrderType. reflexivity. }
+  { exists (@FromWoset _ _ WOSET). red. exists R0, R0_wf. splits; eauto. unfold FromWoset. reflexivity. }
   intros (c & H_c & MIN); unnw. red in H_c. destruct H_c as (R1 & R1_wf & R1_total & R1_Transitive & R1_eqPropCompatible2 & H_c).
   unfold Cardinality.toTree. rewrite rLt_unions_iff. exists (fromWfSet R1 R1_wf). rewrite filter_spec. split.
   { unshelve eexists (B.exist R1 _).
@@ -3209,22 +3069,22 @@ Proof.
   { eapply Ordinal1.Ordinal_rLe_Ordinal_elim.
     - set (WPOSET' := {| wltProp := R1; wltProp_Transitive := R1_Transitive; wltProp_well_founded := R1_wf; |}).
       set (WOSET' := @O.WellfoundedToset_isWoset classic kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) WPOSET' R1_eqPropCompatible2 R1_total).
-      change (isOrdinal (@FromOrderType _ _ WOSET')). eapply FromOrderType_isOrdinal.
+      change (isOrdinal (@FromWoset _ _ WOSET')). eapply FromWoset_isOrdinal.
     - set (WPOSET' := {| wltProp := R; wltProp_Transitive := R_Transitive; wltProp_well_founded := R_wf; |}).
       set (WOSET' := @O.WellfoundedToset_isWoset classic kappa'.(Cardinality.carrier) kappa'.(Cardinality.carrier_isSetoid) WPOSET' R_eqPropCompatible2 R_total).
-      change (isOrdinal (@FromOrderType _ _ WOSET')). eapply FromOrderType_isOrdinal.
-    - find* [H | H] by (InducedOrdinal.rLe_or_rGt (fromWfSet R1 R1_wf) (fromWfSet R R_wf)); [exact H | contradiction H].
+      change (isOrdinal (@FromWoset _ _ WOSET')). eapply FromWoset_isOrdinal.
+    - pose proof (InducedOrdinal.rLe_or_rGt (fromWfSet R1 R1_wf) (fromWfSet R R_wf)) as [H | H]; [exact H | contradiction H].
   }
   hexploit (fromWfSet_comparable _ _ _ _ R1 R); eauto. i; des.
   - contradiction H_cLt'. exists f.
-    + intros x1 x2 x_EQ. find* [H_EQ | [H_LT | H_GT]] by (R_total (f x1) (f x2)); eauto.
+    + intros x1 x2 x_EQ. obtain [H_EQ | [H_LT | H_GT]] with (f x1) (f x2) by R_total; eauto.
       * rewrite <- LE in H_LT. exploit (well_founded_implies_Irreflexive' R1 R1_wf _ x1 x2); eauto.
         { intros a a' EQ b. now rewrite <- EQ. }
         intros H_not. contradiction H_not.
       * rewrite <- LE in H_GT. symmetry in x_EQ. exploit (well_founded_implies_Irreflexive' R1 R1_wf _ x2 x1); eauto.
         { intros a a' EQ b. now rewrite <- EQ. }
         intros H_not. contradiction H_not.
-    + intros x1 x2 x_EQ. find* [H_EQ | [H_LT | H_GT]] by (R1_total x1 x2); eauto.
+    + intros x1 x2 x_EQ. obtain [H_EQ | [H_LT | H_GT]] with x1 x2 by R1_total; eauto.
       * rewrite -> LE in H_LT. exploit (well_founded_implies_Irreflexive' R R_wf _ (f x1) (f x2)); eauto.
         { intros a a' EQ b. now rewrite <- EQ. }
         intros H_not. contradiction H_not.
@@ -3251,23 +3111,23 @@ Proof.
     set (WOSET1 := @O.WellfoundedToset_isWoset classic kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) WPOSET1 R1_eqPropCompatible2 R1_total).
     assert (claim5 : fromWfSet R R_wf == fromWfSet R1 R1_wf).
     { eapply Ordinal1.Ordinal_rEq_Ordinal_elim.
-      - change (isOrdinal (@FromOrderType _ _ WOSET0)). eapply FromOrderType_isOrdinal.
-      - change (isOrdinal (@FromOrderType _ _ WOSET1)). eapply FromOrderType_isOrdinal.
+      - change (isOrdinal (@FromWoset _ _ WOSET0)). eapply FromWoset_isOrdinal.
+      - change (isOrdinal (@FromWoset _ _ WOSET1)). eapply FromWoset_isOrdinal.
       - exact claim3.
     }
     assert (exists f : Cardinality.carrier kappa -> Cardinality.carrier kappa', forall x, fromWf R R_wf (f x) == fromWf R1 R1_wf x) as [h claim6].
     { destruct claim5 as [_ H]. exploit (Axiom_of_Choice (Cardinality.carrier kappa) (fun _ => Cardinality.carrier kappa')).
-      - intros x. find* [y H_y] by (H x). exists y. exact H_y.
+      - intros x. obtain [y H_y] with x by H. exists y. exact H_y.
       - eauto.
     }
     assert (claim7 : forall x, forall x', x == x' <-> h x == h x').
     { clear WPOSET WOSET. intros x x'; split; intros H_EQ.
-      - find* COPY by H_EQ. rewrite <- fromOrderType_eq_fromOrderType_iff in H_EQ.
+      - pose proof H_EQ as COPY. rewrite <- fromWoset_eq_fromWoset_iff in H_EQ.
         change (fromWf R1 R1_wf x == fromWf R1 R1_wf x') in H_EQ. do 2 rewrite <- claim6 in H_EQ.
-        rewrite <- fromOrderType_eq_fromOrderType_iff. exact H_EQ.
-      - find* COPY by H_EQ. rewrite <- fromOrderType_eq_fromOrderType_iff in H_EQ.
+        rewrite <- fromWoset_eq_fromWoset_iff. exact H_EQ.
+      - pose proof H_EQ as COPY. rewrite <- fromWoset_eq_fromWoset_iff in H_EQ.
         change (fromWf R R_wf (h x) == fromWf R R_wf (h x')) in H_EQ. do 2 rewrite -> claim6 in H_EQ.
-        rewrite <- fromOrderType_eq_fromOrderType_iff. exact H_EQ.
+        rewrite <- fromWoset_eq_fromWoset_iff. exact H_EQ.
     }
     exploit (claim4 h).
     { ii. now rewrite <- claim7. }
@@ -3280,7 +3140,7 @@ Proof.
   split.
   - eapply Cardinality_le_elim. 
   - hexploit (hasCardinality_intro kappa'). intros [(R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & H_kappa') MIN] H_rLe.
-    eapply NNPP. intros H_contra. find* [H_cLe | H_cGe] by (Cardinality_le_total kappa kappa'); eauto.
+    eapply NNPP. intros H_contra. pose proof (Cardinality_le_total kappa kappa') as [H_cLe | H_cGe]; eauto.
     obtain H_rGe with H_cGe by Cardinality_le_elim.
     assert (theSameCardinality : Cardinality.toTree kappa == Cardinality.toTree kappa').
     { eapply Ordinal1.Ordinal_rEq_Ordinal_elim; eauto. split; eauto. }
@@ -3296,7 +3156,7 @@ Theorem Cardinality_eq_iff `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext :=
   : kappa == kappa' <-> Cardinality.toTree kappa =ᵣ Cardinality.toTree kappa'.
 Proof.
   split; i.
-  - destruct H. split; eapply Cardinality_le_iff.
+  - destruct H. split; rewrite <- Cardinality_le_iff.
     + exists f; eauto.
     + exists g; eauto.
   - enough (kappa =< kappa' /\ kappa' =< kappa) as [[f ? ?] [g ? ?]].
@@ -3325,7 +3185,7 @@ Proof.
   intros kappa kappa' kappa_EQ c c' c_EQ. transitivity (kappa `hasCardinality` c').
   - split; now eapply hasCardinality_rewrite_r.
   - split; intros H.
-    + find* claim1 by (hasCardinality_intro kappa).
+    + pose proof (hasCardinality_intro kappa) as claim1.
       assert (claim2 : c' == Cardinality.toTree kappa).
       { eapply hasCardinality_unique; eauto. }
       assert (claim3 : Cardinality.toTree kappa == Cardinality.toTree kappa').
@@ -3337,7 +3197,7 @@ Proof.
       eapply hasCardinality_rewrite_r with (c := Cardinality.toTree kappa').
       { now rewrite -> claim2. }
       eapply hasCardinality_intro.
-    + find* claim1 by (hasCardinality_intro kappa').
+    + pose proof (hasCardinality_intro kappa') as claim1.
       assert (claim2 : c' == Cardinality.toTree kappa').
       { eapply hasCardinality_unique; eauto. }
       assert (claim3 : Cardinality.toTree kappa == Cardinality.toTree kappa').
@@ -3392,7 +3252,7 @@ Proof.
   { rewrite -> claim5. reflexivity. }
   eapply rLt_rLe_rLt with (y := fromWfSet x.(B.proj1_sig) (proj1 x.(B.proj2_sig))).
   { eapply member_implies_rLt. exists w. reflexivity. }
-  find* [R2 MIN2] by (hasCardinality_intro kappa). destruct R2 as (R2 & R2_wf & R2_total & R2_Transitive & R2_eqPropCompatible2 & H_R2).
+  pose proof (hasCardinality_intro kappa) as [R2 MIN2]. destruct R2 as (R2 & R2_wf & R2_total & R2_Transitive & R2_eqPropCompatible2 & H_R2).
   set (WPOSET2 := {| wltProp := R2; wltProp_Transitive := R2_Transitive; wltProp_well_founded := R2_wf; |}).
   set (WOSET2 := @O.WellfoundedToset_isWoset classic kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) WPOSET2 R2_eqPropCompatible2 R2_total).
   rewrite <- H_R2. change (fromWfSet (B.proj1_sig x) (proj1 (B.proj2_sig x)) ≦ᵣ fromWfSet WOSET2.(Woset_isWellPoset).(wltProp) WOSET2.(Woset_isWellPoset).(wltProp_well_founded)). exact (H_x WOSET2).
@@ -3415,22 +3275,6 @@ Proof.
   - eapply Cardinality_toTree_eq_intro.
 Qed.
 
-Lemma toSet_Card_le `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} kappa (alpha : Tree)
-  (CARDINAL : kappa `hasCardinality` alpha)
-  : Cardinality.mk (toSet alpha) (toSet_isSetoid alpha) =< kappa.
-Proof.
-  destruct alpha as [cs ts]. cbv [toSet]. simpl toWellPoset at 1.
-  obtain HH with CARDINAL by Cardinality_toTree_eq_intro.
-  rewrite <- Ordinal1.FromOrderType_toSet_id with (alpha := mkNode cs ts) in HH by now eapply hasCardinality_isOrdinal; exact CARDINAL.
-  rewrite -> Cardinality_le_iff. rewrite HH. clear HH kappa CARDINAL. set (kappa := {| Cardinality.carrier := _ |}).
-  find* [R MIN] by (hasCardinality_intro kappa). eapply MIN.
-  exists (toSet_isWoset (mkNode cs ts)).(Woset_isWellPoset).(wltProp). exists (toSet_isWoset (mkNode cs ts)).(Woset_isWellPoset).(wltProp_well_founded). splits.
-  - intros x x'. eapply @O.wlt_trichotomous with (SETOID := toSet_isSetoid (mkNode cs ts)) (WOSET := toSet_isWoset (mkNode cs ts)). exact classic.
-  - intros x x' x''. exact ((toSet_isWoset (mkNode cs ts)).(Woset_isWellPoset).(wltProp_Transitive) x x' x'').
-  - intros x x' y y'. exact ((toSet_isWoset (mkNode cs ts)).(Woset_eqPropCompatible2) x x' y y').
-  - reflexivity.
-Qed.
-
 Definition isCardinal (alpha : Tree) : Prop :=
   exists kappa : Cardinality.t, kappa `hasCardinality` alpha.
 
@@ -3446,13 +3290,13 @@ Lemma isCardinal_elim `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true
   : card alpha `hasCardinality` alpha.
 Proof.
   unfold card. destruct CARDINAL as [kappa CARDINAL]. obtain ORDINAL with CARDINAL by hasCardinality_isOrdinal.
-  find* COPY by CARDINAL. destruct CARDINAL as [(R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & H_alpha) MIN].
+  pose proof CARDINAL as COPY. destruct CARDINAL as [(R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & H_alpha) MIN].
   set (WOSET := @O.WellfoundedToset_isWoset classic kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) {| wltProp := R; wltProp_well_founded := R_wf; wltProp_Transitive := R_Transitive |} R_eqPropCompatible2 R_total).
-  change (@FromOrderType kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) WOSET == alpha) in H_alpha.
+  change (@FromWoset kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) WOSET == alpha) in H_alpha.
   assert (H_le1 : Cardinality.mk (children alpha) (children_isSetoid alpha) =< kappa).
-  { rewrite <- Hartogs_spec2; eauto. rewrite <- H_alpha; eauto. rewrite Hartogs_ordertype_iff. reflexivity. }
+  { rewrite <- Hartogs_spec; eauto. rewrite <- H_alpha; eauto. rewrite Hartogs_woset_iff. reflexivity. }
   assert (H_le2 : kappa =< Cardinality.mk (children alpha) (children_isSetoid alpha)).
-  { rewrite <- Hartogs_ordertype_iff. rewrite -> H_alpha. rewrite Hartogs_spec2; eauto. reflexivity. }
+  { rewrite <- Hartogs_woset_iff. rewrite -> H_alpha. rewrite Hartogs_spec; eauto. reflexivity. }
   assert (H_eq : Cardinality.mk (children alpha) (children_isSetoid alpha) == kappa).
   { destruct H_le1 as [f f_cong f_inj], H_le2 as [g g_cong g_inj]; exists f g; eauto. }
   now rewrite H_eq.
@@ -3469,7 +3313,7 @@ Proof.
   obtain BETA_EQ with (isCardinal_elim beta BETA) by Cardinality_toTree_eq_intro.
   rewrite BETA_EQ.
   eapply rLe_rLt_rLt; [pose (WOSET := children_isWoset alpha ALPHA) | exact LT].
-  transitivity (@FromOrderType (children alpha) (children_isSetoid alpha) WOSET).
+  transitivity (@FromWoset (children alpha) (children_isSetoid alpha) WOSET).
   - change (Cardinality.toTree (card alpha) ≦ᵣ @fromWfSet (children alpha) (isElemOf alpha) (WOSET.(Woset_isWellPoset).(wltProp_well_founded))).
     eapply Cardinality_lowerbound.
     + eapply @O.wlt_trichotomous with (SETOID := children_isSetoid alpha) (WOSET := WOSET). exact classic.
@@ -3477,7 +3321,7 @@ Proof.
     + exact (WOSET.(Woset_eqPropCompatible2)).
   - eapply rLe_eqTree_rLe.
     + reflexivity.
-    + eapply FromOrderType_children_id.
+    + eapply FromWoset_children_id.
 Qed.
 
 Lemma indexed_union_ofCardinals_hasCardinality `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} (I : Type@{Set_u}) (alphas : I -> Tree)
@@ -3495,10 +3339,10 @@ Proof.
     + eapply @O.wlt_trichotomous with (SETOID := children_isSetoid u) (WOSET := children_isWoset u Hord_u). exact classic.
     + exact ((children_isWoset u Hord_u).(Woset_isWellPoset).(wltProp_Transitive)).
     + exact ((children_isWoset u Hord_u).(Woset_eqPropCompatible2)).
-    + exact (FromOrderType_children_id u Hord_u).
+    + exact (FromWoset_children_id u Hord_u).
   - intros beta (R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & H_beta).
     set (WOSET := @O.WellfoundedToset_isWoset classic (children u) (children_isSetoid u) {| wltProp := R; wltProp_well_founded := R_wf; wltProp_Transitive := R_Transitive |} R_eqPropCompatible2 R_total).
-    change (@FromOrderType (children u) (children_isSetoid u) WOSET == beta) in H_beta.
+    change (@FromWoset (children u) (children_isSetoid u) WOSET == beta) in H_beta.
     rewrite <- H_beta. unfold u. rewrite indexed_union_rLe_iff. intros i.
     obtain [_ MIN_i] with (HCARD i) by isCardinal_elim.
     set (A := children (alphas i)).
@@ -3508,15 +3352,15 @@ Proof.
     assert (h_cong : @eqPropCompatible1 A (children u) A_isSetoid (children_isSetoid u) h) by now ii; eauto.
     assert (Ri_wf : well_founded Ri) by exact (relation_on_image_liftsWellFounded R h R_wf).
     assert (Ri_total : forall x : A, forall y : A, x == y \/ Ri x y \/ Ri y x).
-    { intros x y. unfold Ri, binary_relation_on_image. find* [Heq | [Hlt | Hgt]] by (R_total (h x) (h y)); eauto. }
+    { intros x y. unfold Ri, binary_relation_on_image. obtain [Heq | [Hlt | Hgt]] with (h x) (h y) by R_total; eauto. }
     assert (Ri_Transitive : Transitive Ri).
     { ii; eapply R_Transitive; eauto. }
     assert (Ri_eqPropCompatible2 : eqPropCompatible2 Ri).
     { ii; eapply R_eqPropCompatible2; eauto. }
     set (WOSET_i := @O.WellfoundedToset_isWoset classic A A_isSetoid {| wltProp := Ri; wltProp_well_founded := Ri_wf; wltProp_Transitive := Ri_Transitive |} Ri_eqPropCompatible2 Ri_total).
-    assert (H_left : alphas i ≦ᵣ @FromOrderType A A_isSetoid WOSET_i).
+    assert (H_left : alphas i ≦ᵣ @FromWoset A A_isSetoid WOSET_i).
     { eapply MIN_i. exists Ri, Ri_wf; splits; eauto. reflexivity. }
-    assert (H_right : @FromOrderType A A_isSetoid WOSET_i ≦ᵣ @FromOrderType (children u) (children_isSetoid u) WOSET).
+    assert (H_right : @FromWoset A A_isSetoid WOSET_i ≦ᵣ @FromWoset (children u) (children_isSetoid u) WOSET).
     { eapply fromWfSet_cong with (f := h); eauto. }
     eapply rLe_trans; [exact H_left | exact H_right].
 Qed.
@@ -3668,14 +3512,14 @@ End CARDINAL_ARITHMETIC.
 
 Section NEXT.
 
-Corollary Hartogs_ordertype_lowerbound `{Axms : ClassicalAxioms (b_AC := true)} (D : Type@{Set_u}) (D_isSetoid : isSetoid D) (A : Type@{Set_u}) (A_isSetoid : isSetoid A) (WOSET : @isWoset A A_isSetoid)
+Corollary Hartogs_woset_lowerbound `{Axms : ClassicalAxioms (b_AC := true)} (D : Type@{Set_u}) (D_isSetoid : isSetoid D) (A : Type@{Set_u}) (A_isSetoid : isSetoid A) (WOSET : @isWoset A A_isSetoid)
   (H_nLe : ~ Cardinality.mk A A_isSetoid =< Cardinality.mk D D_isSetoid)
-  : Hartogs D ≦ᵣ @FromOrderType A A_isSetoid WOSET.
+  : Hartogs D ≦ᵣ @FromWoset A A_isSetoid WOSET.
 Proof.
   eapply NNPP; intros H_contra.
-  contradiction H_nLe. rewrite <- Hartogs_ordertype_iff.
+  contradiction H_nLe. rewrite <- Hartogs_woset_iff.
   eapply Ordinal1.Ordinal_rLt_Ordinal_elim.
-  - eapply FromOrderType_isOrdinal.
+  - eapply FromWoset_isOrdinal.
   - eapply Hartogs_isOrdinal.
   - now rewrite -> InducedOrdinal.rLt_iff_not_rGe.
 Qed.
@@ -3688,11 +3532,11 @@ Proof.
     + eapply @O.wlt_trichotomous with (SETOID := children_isSetoid (Hartogs D)) (WOSET := children_isWoset (Hartogs D) Hartogs_isOrdinal). exact classic.
     + exact ((children_isWoset (Hartogs D) Hartogs_isOrdinal).(Woset_isWellPoset).(wltProp_Transitive)).
     + exact ((children_isWoset (Hartogs D) Hartogs_isOrdinal).(Woset_eqPropCompatible2)).
-    + exact (FromOrderType_children_id (Hartogs D) Hartogs_isOrdinal).
+    + exact (FromWoset_children_id (Hartogs D) Hartogs_isOrdinal).
   - intros alpha (R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & H_alpha).
     set (WOSET := @O.WellfoundedToset_isWoset classic (children (Hartogs D)) (children_isSetoid (Hartogs D)) {| wltProp := R; wltProp_well_founded := R_wf; wltProp_Transitive := R_Transitive; |} R_eqPropCompatible2 R_total).
-    change (@FromOrderType (children (Hartogs D)) (children_isSetoid (Hartogs D)) WOSET == alpha) in H_alpha.
-    rewrite <- H_alpha. eapply Hartogs_ordertype_lowerbound with (A := children (Hartogs D)) (A_isSetoid := children_isSetoid (Hartogs D)) (WOSET := WOSET). exact (Hartogs_not_embed D D_isSetoid).
+    change (@FromWoset (children (Hartogs D)) (children_isSetoid (Hartogs D)) WOSET == alpha) in H_alpha.
+    rewrite <- H_alpha. eapply Hartogs_woset_lowerbound with (A := children (Hartogs D)) (A_isSetoid := children_isSetoid (Hartogs D)) (WOSET := WOSET). exact (Hartogs_not_embed D D_isSetoid).
 Qed.
 
 Definition next (kappa : Cardinality.t) : Cardinality.t :=
@@ -3719,11 +3563,12 @@ Qed.
 Theorem next_gt `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} (kappa : Cardinality.t)
   : kappa ≨ next kappa.
 Proof.
-  find* H_card by (hasCardinality_intro kappa).
+  pose proof (hasCardinality_intro kappa) as H_card.
   obtain H_ord with H_card by hasCardinality_isOrdinal.
   rewrite Cardinality_lt_iff. rewrite next_toTree_eq.
-  eapply member_implies_rLt. rewrite Hartogs_spec1; eauto.
-  exact (toSet_Card_le kappa (Cardinality.toTree kappa) H_card).
+  eapply member_implies_rLt. rewrite Hartogs_spec; eauto.
+  obtain H_eq with (isCardinal_elim (Cardinality.toTree kappa) (Cardinality_toTree_isCardinal kappa)) by Cardinality_toTree_eq_intro.
+  change (card (Cardinality.toTree kappa) =< kappa). rewrite Cardinality_le_iff. now rewrite H_eq.
 Qed.
 
 Theorem next_le_iff_lt `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} (kappa : Cardinality.t) (lambda : Cardinality.t)
@@ -3732,24 +3577,24 @@ Proof.
   split.
   - intros H_le; eapply Cardinality_lt_le_lt; [exact (next_gt kappa) | exact H_le].
   - intros [H_le H_ne].
-    find* [(R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & H_lambda) MIN] by (hasCardinality_intro lambda).
+    pose proof (hasCardinality_intro lambda) as [(R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & H_lambda) MIN].
     set (WOSET := @O.WellfoundedToset_isWoset classic lambda.(Cardinality.carrier) lambda.(Cardinality.carrier_isSetoid) {| wltProp := R; wltProp_well_founded := R_wf; wltProp_Transitive := R_Transitive; |} R_eqPropCompatible2 R_total).
     assert (H_nLe : ~ Cardinality.mk lambda.(Cardinality.carrier) lambda.(Cardinality.carrier_isSetoid) =< Cardinality.mk kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid)).
     { intros H_ge. contradiction H_ne. destruct H_le as [f f_cong f_inj], H_ge as [g g_cong g_inj]. exists f g; eauto. }
     rewrite Cardinality_le_iff. rewrite next_toTree_eq.
-    change (@FromOrderType lambda.(Cardinality.carrier) lambda.(Cardinality.carrier_isSetoid) WOSET == Cardinality.toTree lambda) in H_lambda.
-    rewrite <- H_lambda. now eapply Hartogs_ordertype_lowerbound with (A := lambda.(Cardinality.carrier)) (A_isSetoid := lambda.(Cardinality.carrier_isSetoid)) (WOSET := WOSET).
+    change (@FromWoset lambda.(Cardinality.carrier) lambda.(Cardinality.carrier_isSetoid) WOSET == Cardinality.toTree lambda) in H_lambda.
+    rewrite <- H_lambda. now eapply Hartogs_woset_lowerbound with (A := lambda.(Cardinality.carrier)) (A_isSetoid := lambda.(Cardinality.carrier_isSetoid)) (WOSET := WOSET).
 Qed.
 
-Corollary FromOrderType_lt_next `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} (kappa : Cardinality.t) (A : Type@{Set_u}) (A_isSetoid : isSetoid A) (WOSET : @isWoset A A_isSetoid)
+Corollary FromWoset_lt_next `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} (kappa : Cardinality.t) (A : Type@{Set_u}) (A_isSetoid : isSetoid A) (WOSET : @isWoset A A_isSetoid)
   (H_le : Cardinality.mk A A_isSetoid =< kappa)
-  : @FromOrderType A A_isSetoid WOSET <ᵣ Cardinality.toTree (next kappa).
+  : @FromWoset A A_isSetoid WOSET <ᵣ Cardinality.toTree (next kappa).
 Proof.
-  rewrite next_toTree_eq. eapply member_implies_rLt. now rewrite -> Hartogs_ordertype_iff.
+  rewrite next_toTree_eq. eapply member_implies_rLt. now rewrite -> Hartogs_woset_iff.
 Qed.
 
 Corollary next_supremum `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} (kappa : Cardinality.t) (c : Tree)
-  (UPPER : forall A : Type@{Set_u}, forall A_isSetoid : isSetoid A, forall WOSET : @isWoset A A_isSetoid, Cardinality.mk A A_isSetoid =< kappa -> @FromOrderType A A_isSetoid WOSET <ᵣ c)
+  (UPPER : forall A : Type@{Set_u}, forall A_isSetoid : isSetoid A, forall WOSET : @isWoset A A_isSetoid, Cardinality.mk A A_isSetoid =< kappa -> @FromWoset A A_isSetoid WOSET <ᵣ c)
   : Cardinality.toTree (next kappa) ≦ᵣ c.
 Proof.
   rewrite next_toTree_eq. eapply rLe_intro_var1.
@@ -3784,44 +3629,44 @@ End NEXT.
 
 Theorem Woset_iso_Ord `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} (A : Type@{Set_u}) (SETOID : isSetoid A) (WOSET : isWoset A) (alpha : Tree)
   (ORDINAL : isOrdinal alpha)
-  : @FromOrderType A SETOID WOSET == alpha <-> (exists f : A -> children alpha, ⟪ f_inj : forall x1 : A, forall x2 : A, x1 == x2 <-> f x1 == f x2 ⟫ /\ ⟪ f_preserves : forall x1 : A, forall x2 : A, x1 ≺ x2 <-> isElemOf alpha (f x1) (f x2) ⟫ /\ ⟪ f_surj : forall y, exists x, y == f x ⟫).
+  : @FromWoset A SETOID WOSET == alpha <-> (exists f : A -> children alpha, ⟪ f_inj : forall x1 : A, forall x2 : A, x1 == x2 <-> f x1 == f x2 ⟫ /\ ⟪ f_preserves : forall x1 : A, forall x2 : A, x1 ≺ x2 <-> isElemOf alpha (f x1) (f x2) ⟫ /\ ⟪ f_surj : forall y, exists x, y == f x ⟫).
 Proof.
   pose (B := children alpha). pose (BWOSET := children_isWoset alpha ORDINAL). split.
   - intros H_eq.
-    assert (Hex : forall x : A, exists y : B, @fromOrderType A SETOID WOSET x == @fromOrderType B (children_isSetoid alpha) BWOSET y).
+    assert (Hex : forall x : A, exists y : B, @fromWoset A SETOID WOSET x == @fromWoset B (children_isSetoid alpha) BWOSET y).
     { intros x.
-      assert (Hx : @fromOrderType A SETOID WOSET x \in @FromOrderType A SETOID WOSET).
-      { rewrite FromOrderType_spec. exists x. reflexivity. }
+      assert (Hx : @fromWoset A SETOID WOSET x \in @FromWoset A SETOID WOSET).
+      { rewrite FromWoset_spec. exists x. reflexivity. }
       rewrite H_eq in Hx.
-      rewrite <- (FromOrderType_children_id alpha ORDINAL) in Hx.
-      now rewrite FromOrderType_spec in Hx.
+      rewrite <- FromWoset_children_id with (ORDINAL := ORDINAL) in Hx.
+      now rewrite FromWoset_spec in Hx.
     }
     obtain [f Hf] with (fun _ => B) Hex by Axiom_of_Choice.
     exists f. splits.
     + intros x1 x2; split; [intros Hxx | intros Hff].
-      * erewrite <- fromOrderType_eq_fromOrderType_iff. unfold B in Hf. do 2 rewrite <- Hf. now rewrite -> fromOrderType_eq_fromOrderType_iff.
-      * erewrite <- fromOrderType_eq_fromOrderType_iff. do 2 rewrite -> Hf. now rewrite -> fromOrderType_eq_fromOrderType_iff.
+      * erewrite <- fromWoset_eq_fromWoset_iff. unfold B in Hf. do 2 rewrite <- Hf. now rewrite -> fromWoset_eq_fromWoset_iff.
+      * erewrite <- fromWoset_eq_fromWoset_iff. do 2 rewrite -> Hf. now rewrite -> fromWoset_eq_fromWoset_iff.
     + intros x1 x2; split; [intros Hxx | intros Hff].
       * change (wlt (WOSET := children_isWoset alpha ORDINAL) (f x1) (f x2)).
-        rewrite <- fromOrderType_in_fromOrderType_iff in Hxx. do 2 rewrite Hf in Hxx.
-        now rewrite <- fromOrderType_in_fromOrderType_iff.
-      * rewrite <- fromOrderType_in_fromOrderType_iff. do 2 rewrite Hf.
+        rewrite <- fromWoset_in_fromWoset_iff in Hxx. do 2 rewrite Hf in Hxx.
+        now rewrite <- fromWoset_in_fromWoset_iff.
+      * rewrite <- fromWoset_in_fromWoset_iff. do 2 rewrite Hf.
         change (wlt (WOSET := children_isWoset alpha ORDINAL) (f x1) (f x2)) in Hff.
-        now rewrite <- fromOrderType_in_fromOrderType_iff in Hff.
+        now rewrite <- fromWoset_in_fromWoset_iff in Hff.
     + intros y.
-      assert (Hy : @fromOrderType B (children_isSetoid alpha) BWOSET y \in @FromOrderType B (children_isSetoid alpha) BWOSET).
-      { rewrite FromOrderType_spec. exists y. reflexivity. }
-      obtain claim1 with ORDINAL by FromOrderType_children_id. change (@FromOrderType B _ BWOSET == alpha) in claim1.
-      rewrite claim1 in Hy. rewrite <- H_eq in Hy at 2. rewrite FromOrderType_spec in Hy.
-      destruct Hy as [x Hy]. exists x. rewrite Hf in Hy. now rewrite <- fromOrderType_eq_fromOrderType_iff.
+      assert (Hy : @fromWoset B (children_isSetoid alpha) BWOSET y \in @FromWoset B (children_isSetoid alpha) BWOSET).
+      { rewrite FromWoset_spec. exists y. reflexivity. }
+      obtain claim1 with ORDINAL by FromWoset_children_id. change (@FromWoset B _ BWOSET == alpha) in claim1.
+      rewrite claim1 in Hy. rewrite <- H_eq in Hy at 2. rewrite FromWoset_spec in Hy.
+      destruct Hy as [x Hy]. exists x. rewrite Hf in Hy. now rewrite <- fromWoset_eq_fromWoset_iff.
   - i; des.
     obtain [g Hg] with B (fun _ => A) f_surj by Axiom_of_Choice.
-    assert (H_le1 : @FromOrderType A SETOID WOSET ≦ᵣ @FromOrderType B (children_isSetoid alpha) BWOSET).
-    { unfold FromOrderType. eapply fromWfSet_cong with (f := f).
+    assert (H_le1 : @FromWoset A SETOID WOSET ≦ᵣ @FromWoset B (children_isSetoid alpha) BWOSET).
+    { unfold FromWoset. eapply fromWfSet_cong with (f := f).
       intros x1 x2 Hlt. change (isElemOf alpha (f x1) (f x2)). now rewrite <- f_preserves.
     }
-    assert (H_le2 : @FromOrderType B (children_isSetoid alpha) BWOSET ≦ᵣ @FromOrderType A SETOID WOSET).
-    { unfold FromOrderType. eapply fromWfSet_cong with (f := g). intros y1 y2 Hlt.
+    assert (H_le2 : @FromWoset B (children_isSetoid alpha) BWOSET ≦ᵣ @FromWoset A SETOID WOSET).
+    { unfold FromWoset. eapply fromWfSet_cong with (f := g). intros y1 y2 Hlt.
       assert (Hlt' : isElemOf alpha (f (g y1)) (f (g y2))).
       { pose proof (children_isWoset alpha ORDINAL).(Woset_eqPropCompatible2) as H_compat.
         eapply H_compat.
@@ -3831,13 +3676,13 @@ Proof.
       }
       now rewrite <- f_preserves in Hlt'.
     }
-    assert (H_eq' : @FromOrderType A SETOID WOSET == @FromOrderType B (children_isSetoid alpha) BWOSET).
+    assert (H_eq' : @FromWoset A SETOID WOSET == @FromWoset B (children_isSetoid alpha) BWOSET).
     { eapply Ordinal1.Ordinal_rEq_Ordinal_elim.
-      - apply FromOrderType_isOrdinal.
-      - apply FromOrderType_isOrdinal.
+      - apply FromWoset_isOrdinal.
+      - apply FromWoset_isOrdinal.
       - split; assumption.
     }
-    rewrite H_eq'. exact (FromOrderType_children_id alpha ORDINAL).
+    rewrite H_eq'. exact (FromWoset_children_id alpha ORDINAL).
 Qed.
 
 Section COUNTABLE.
@@ -3904,7 +3749,7 @@ Proof.
         rewrite fromAcc_pirrel with (x := m) (H_Acc' := lt_wf m).
          eapply member_implies_rLt. eapply fromAcc_member_fromAcc_intro. exact Hm.
     + rewrite <- IH'. econs. intros [b c]; simpl in b, c |- *. destruct b as [ | ].
-      * eapply member_implies_rLt. find* [? ?] by (claim1 (S n)).
+      * eapply member_implies_rLt. obtain [? ?] with (S n) by claim1.
         eapply TRANS with (y := fromWf Nat.lt lt_wf n); eauto with *.
         unfold fromWf. rewrite fromAcc_unfold.
         assert (n < S n) as Hn by lia.
@@ -3923,7 +3768,7 @@ Proof.
     + reflexivity.
   - intros [y' [Hy Hy']]. subst y'.
     assert (Hy_n : y < n).
-    { find* Hx' by (proj2_sig (Fin.runFin x')). unfold Fin.evalFin in Hy. lia. }
+    { pose proof (proj2_sig (Fin.runFin x')) as Hx'. unfold Fin.evalFin in Hy. lia. }
     exists (Fin.getFin y Hy_n). split.
     + unfold Fin.Fin_lt, Fin.evalFin. rewrite Fin.runFin_getFin_id. simpl. exact Hy.
     + unfold Fin.evalFin. rewrite Fin.runFin_getFin_id. reflexivity.
@@ -3960,10 +3805,10 @@ Proof.
     set (y := Fin.getFin (S m) Hm).
     assert (Hy_eval : Fin.evalFin y = S m).
     { unfold y, Fin.evalFin. rewrite Fin.runFin_getFin_id. reflexivity. }
-    find* [H_eq | [H_top_y | H_y_top]] by (R_total top y).
+    obtain [H_eq | [H_top_y | H_y_top]] with top y by R_total.
     + exists top. split.
       { lia. }
-      intros x Hx. find* [Heq | Hneq] by (Nat.eq_dec (Fin.evalFin x) (S m)).
+      intros x Hx. pose proof (Nat.eq_dec (Fin.evalFin x) (S m)) as [Heq | Hneq].
       * left. transitivity y; auto with *.
         rewrite -> Fin.Fin_eqProp_iff. eapply Fin.evalFin_inj. now rewrite Hy_eval.
       * assert (Hx_small : Fin.evalFin x <= m) by lia.
@@ -3971,7 +3816,7 @@ Proof.
     + exists y. split.
       { lia. }
       intros x Hx.
-      find* [Heq | Hneq] by (Nat.eq_dec (Fin.evalFin x) (S m)).
+      pose proof (Nat.eq_dec (Fin.evalFin x) (S m)) as [Heq | Hneq].
       * left. rewrite -> Fin.Fin_eqProp_iff. eapply Fin.evalFin_inj.
         rewrite Hy_eval. exact Heq.
       * assert (Hx_small : Fin.evalFin x <= m) by lia.
@@ -3981,7 +3826,7 @@ Proof.
     + exists top. split.
       { lia. }
       intros x Hx.
-      find* [Heq | Hneq] by (Nat.eq_dec (Fin.evalFin x) (S m)).
+      pose proof (Nat.eq_dec (Fin.evalFin x) (S m)) as [Heq | Hneq].
       * assert (Hx_eq_y : x == y).
         { rewrite -> Fin.Fin_eqProp_iff. eapply Fin.evalFin_inj. rewrite Hy_eval. exact Heq. }
         right. rewrite -> Fin.Fin_eqProp_iff in Hx_eq_y. subst x. exact H_y_top.
@@ -3996,7 +3841,7 @@ Lemma Fin_choose_top (n : nat) (R : Fin.t (S n) -> Fin.t (S n) -> Prop)
 Proof.
   exploit (Fin_choose_top_aux n n R); eauto.
   intros [top ?]; des. exists top. i. eapply TOP.
-  find* ? by (Fin.Fin_evalFin_lt x). lia.
+  pose proof (Fin.Fin_evalFin_lt x). lia.
 Qed.
 
 #[refine]
@@ -4084,7 +3929,7 @@ Proof.
     { intros x; split.
       - intros Hlt Heq. refine (well_founded_implies_Irreflexive' R R_wf _ x top Heq Hlt).
         ii. now rewrite <- H.
-      - intros Hneq. find* [Heq | Hlt] by (Htop x); ss!.
+      - intros Hneq. obtain [Heq | Hlt] with x by Htop; ss!.
     }
     set (A := { x : Fin.t (S n) | R x top }).
     set (A_isSetoid := @subSetoid (Fin.t (S n)) (@Fin.t_isSetoid (S n)) (fun x => R x top)).
@@ -4103,7 +3948,7 @@ Proof.
     assert (embed_cong : eqPropCompatible1 (fun i : Fin.t n => proj1_sig (embed i))).
     { intros i i' H. rewrite Fin.Fin_eqProp_iff in H |- *. congruence. }
     assert (Rn_total : forall x : Fin.t n, forall x' : Fin.t n, x == x' \/ Rn x x' \/ Rn x' x).
-    { intros x x'. find* [Heq | [Hlt | Hgt]] by (R_total (proj1_sig (embed x)) (proj1_sig (embed x'))).
+    { intros x x'. obtain [Heq | [Hlt | Hgt]] with (proj1_sig (embed x)) (proj1_sig (embed x')) by R_total.
       - left. exact (Fin_omit_inj top x x' Heq).
       - now right; left.
       - now right; right.
@@ -4119,8 +3964,8 @@ Proof.
     set (WOSETn := @O.WellfoundedToset_isWoset classic (Fin.t n) (@Fin.t_isSetoid n) WPOSETn Rn_eqPropCompatible2 Rn_total).
     assert (Hseg_eq : @fromWfSet A RA RA_wf == @fromWfSet (Fin.t n) Rn Rn_wf).
     { eapply Ordinal1.Ordinal_rEq_Ordinal_elim.
-      - change (isOrdinal (@FromOrderType A A_isSetoid WOSETA)). exact FromOrderType_isOrdinal.
-      - change (isOrdinal (@FromOrderType (Fin.t n) (@Fin.t_isSetoid n) WOSETn)). exact FromOrderType_isOrdinal.
+      - change (isOrdinal (@FromWoset A A_isSetoid WOSETA)). exact FromWoset_isOrdinal.
+      - change (isOrdinal (@FromWoset (Fin.t n) (@Fin.t_isSetoid n) WOSETn)). exact FromWoset_isOrdinal.
       - split.
         + eapply fromWfSet_cong with (f := forget).
           intros y1 y2 Hlt. unfold Rn. eapply R_eqPropCompatible2.
@@ -4131,7 +3976,7 @@ Proof.
     }
     assert (Htop_eq : @fromWfSet (Fin.t (S n)) R R_wf == succ (@fromWf (Fin.t (S n)) R R_wf top)).
     { eapply extensionality. intros z; split; intros Hz.
-      - destruct Hz as [x Hz]. rewrite Hz. rewrite succ_spec. find* [Hx | Hlt] by (Htop x).
+      - destruct Hz as [x Hz]. rewrite Hz. rewrite succ_spec. obtain [Hx | Hlt] with x by Htop.
         + right. rewrite Fin.Fin_eqProp_iff in Hx. now subst.
         + left. rewrite fromWf_spec. exists x; eauto with *.
       - rewrite succ_spec in Hz. destruct Hz as [Hz | Hz].
@@ -4159,7 +4004,7 @@ Qed.
 Corollary Fin_hasCardinality_var1 (n : nat)
   : Cardinality.ofType (Fin.t n) `hasCardinality` Ord_of_nat n.
 Proof.
-  find* [HH1 HH2] by (Fin_hasCardinality n); simpl Cardinality.carrier in *. split.
+  pose proof (Fin_hasCardinality n) as [HH1 HH2]; simpl Cardinality.carrier in *. split.
   - destruct HH1 as (R & R_wf & R_total & R_Transitive & R_eqPropCompatible2 & HH1).
     exists R, R_wf. splits; eauto.
     + ii. change (x == x') with (x = x'). simpl in x, x'. erewrite <- Fin.Fin_eqProp_iff with (i := x) (i' := x'). eauto.
@@ -4197,7 +4042,7 @@ Proof.
   intros H_le. rewrite Cardinality_le_iff in H_le.
   change (Cardinality.toTree (card (Ord_of_nat (S n))) ≦ᵣ Cardinality.toTree (Cardinality.ofType (Fin.t n))) in H_le.
   rewrite card_Ord_of_nat_toTree_eq in H_le. rewrite Fin_toTree_eq in H_le.
-  find* H_irrefl by (rLt_StrictOrder.(StrictOrder_Irreflexive) (Ord_of_nat n)).
+  pose proof (rLt_StrictOrder.(StrictOrder_Irreflexive) (Ord_of_nat n)) as H_irrefl.
   eapply H_irrefl.
   eapply rLt_rLe_rLt.
   - unfold Ord.suc. eapply rLt_succ_intro.
@@ -4229,7 +4074,7 @@ Lemma fromWfSet_vs_omega
   : @fromWfSet nat Nat.lt lt_wf == omega.
 Proof.
   eapply Ordinal1.Ordinal_rEq_Ordinal_elim.
-  { change (isOrdinal (@FromOrderType _ _ nat_isWoset)). eapply FromOrderType_isOrdinal. }
+  { change (isOrdinal (@FromWoset _ _ nat_isWoset)). eapply FromWoset_isOrdinal. }
   { eapply omega_isOrdinal. }
   split.
   - econs. simpl. intros n. rewrite -> fromWf_vs_Ord_of_nat.
@@ -4257,7 +4102,7 @@ Proof.
     set (Rn_wf := relation_on_image_liftsWellFounded R (@Fin.evalFin n) R_wf).
     assert (Rn_total : forall x : Fin.t n, forall x' : Fin.t n, x == x' \/ Rn x x' \/ Rn x' x).
     { intros x x'. unfold Rn, binary_relation_on_image.
-      find* [H_eq | [H_lt | H_gt]] by (R_total (Fin.evalFin x) (Fin.evalFin x')).
+      obtain [H_eq | [H_lt | H_gt]] with (Fin.evalFin x) (Fin.evalFin x') by R_total.
       - left. rewrite Fin.Fin_eqProp_iff. now apply Fin.evalFin_inj.
       - now right; left.
       - now right; right.
@@ -4461,12 +4306,12 @@ Qed.
 Theorem aleph_rec_spec (o : Tree)
   : ⟪ mono_rec : forall o', o' ≦ᵣ o -> rec o' ⊑ rec o ⟫ /\ ⟪ base_rec : dbase ⊑ rec o ⟫ /\ ⟪ next_rec : forall o', o' <ᵣ o -> next (rec o') ⊑ rec o ⟫ /\ ⟪ good_rec : good (rec o) ⟫.
 Proof.
-  rename o into t. find* H_Acc by (rLt_wf t). induction H_Acc as [t H_Acc_inv IH]. destruct t as [cs ts]; simpl.
+  rename o into t. pose proof (rLt_wf t) as H_Acc. induction H_Acc as [t H_Acc_inv IH]. destruct t as [cs ts]; simpl.
   assert (H_chain : forall cs' : Type@{Set_u}, forall ts' : cs' -> Tree, forall LE : forall c' : cs', exists c : cs, ts' c' ≦ᵣ ts c, forall c1 : cs', forall c2 : cs', next (rec (ts' c1)) ⊑ next (rec (ts' c2)) \/ next (rec (ts' c2)) ⊑ next (rec (ts' c1))).
   { ii.
     assert (ts' c1 <ᵣ mkNode cs ts /\ ts' c2 <ᵣ mkNode cs ts) as [helper1 helper2].
     { split; econs; eapply LE. }
-    find* [EQ | [LT | GT]] by (rank_trichotomy (ts' c1) (ts' c2)).
+    pose proof (rank_trichotomy (ts' c1) (ts' c2)) as [EQ | [LT | GT]].
     - hexploit (next_congruence (rec (ts' c1)) (rec (ts' c2))).
       + eapply IH; eauto.
       + eapply IH; eauto.
@@ -4491,7 +4336,7 @@ Proof.
     assert (GOOD1 : forall i : cs', isCardinal (next (rec (ts' i)))).
     { i; eapply next_good. exploit (IH (ts' i)); auto. i; des; eauto. }
     assert (helper2 : dbase ⊑ djoin cs' (fun c' : cs' => next (rec (ts' c'))) \/ djoin cs' (fun c' : cs' => next (rec (ts' c'))) ⊑ dbase).
-    { find* [YES | NO] by (classic (inhabited cs')); [left | right].
+    { pose proof (classic (inhabited cs')) as [YES | NO]; [left | right].
       - destruct YES as [c']. exploit (IH (ts' c')); auto. i; des.
         enough (next (rec (ts' c')) ⊑ djoin cs' (fun i : cs' => next (rec (ts' i)))) by now eapply dle_trans with (d2 := next (rec (ts' c'))); eauto.
         eapply aleph_djoin_upperbound with (ds := fun c' : cs' => next (rec (ts' c'))); eauto.
@@ -4514,7 +4359,7 @@ Proof.
     - ii; eapply claim2; eauto with *.
   }
   assert (claim5 : forall cs' : Type@{Set_u}, forall ts' : cs' -> Tree, forall H_rLt : forall c, ts' c <ᵣ mkNode cs ts, forall c' : cs', exists c : cs, ts' c' ≦ᵣ ts c).
-  { ii. find* [[c H_rLe]] by (H_rLt c'); simpl in *. exists c. exact H_rLe. }
+  { ii. obtain [[c H_rLe]] with c' by H_rLt; simpl in *. exists c. exact H_rLe. }
   assert (claim6 : forall o : Tree, forall LE : o ≦ᵣ mkNode cs ts, rec o ⊑ x).
   { intros [cs' ts'] [H_rLt]. simpl in *. unfold Ord.join.
     change (fun b : bool => if b then dbase else djoin cs' (fun c : cs' => next (rec (ts' c)))) with (f cs' ts').
@@ -4522,7 +4367,7 @@ Proof.
     { unfold x. eapply dle_trans with (d2 := djoin cs' (fun c' => next (rec (ts' c')))); eauto.
       - eapply aleph_djoin_upperbound with (ds := fun c' : cs' => next (rec (ts' c'))); eauto.
       - eapply djoin_supremum; eauto.
-        intros c'. find* [[c H_rLe]] by (H_rLt c'); simpl in *.
+        intros c'. obtain [[c H_rLe]] with c' by H_rLt; simpl in *.
         rewrite InducedOrdinal.rLe_iff_rLt_or_rEq in H_rLe. destruct H_rLe as [H_LT | H_EQ].
         + eapply dle_trans with (d2 := next (rec (ts c))); auto.
           { eapply dle_trans with (d2 := rec (ts c)); auto.
@@ -4549,12 +4394,12 @@ Proof.
     }
   }
   splits; auto. intros o H_rLt.
-  find* [YES | NO] by (classic (exists o' : Tree, o <ᵣ o' /\ o' <ᵣ mkNode cs ts)).
+  pose proof (classic (exists o' : Tree, o <ᵣ o' /\ o' <ᵣ mkNode cs ts)) as [YES | NO].
   - unfold Ord.join. des. hexploit (IH o'); auto. i; des. eapply dle_trans with (d2 := rec o'); auto.
     eapply claim6. eapply rLt_implies_rLe; eauto.
   - assert (exists c, ts c =ᵣ o) as [c H_rEq].
     { eapply NNPP. intros H_contra. rewrite InducedOrdinal.rLt_iff_not_rGe in H_rLt. contradiction H_rLt.
-      econs. simpl. intros c. find* [H_EQ | [H_LT | H_GT]] by (rank_trichotomy (ts c) o); eauto.
+      econs. simpl. intros c. pose proof (rank_trichotomy (ts c) o) as [H_EQ | [H_LT | H_GT]]; eauto.
       - contradiction H_contra; eauto.
       - contradiction NO; eauto with *.
     }
@@ -4622,13 +4467,13 @@ Qed.
 Lemma aleph_rec_chain (t : Tree) (t' : Tree)
   : rec t ⊑ rec t' \/ rec t' ⊑ rec t.
 Proof.
-  find* [H | H] by (InducedOrdinal.rLe_total t t'); [left | right]; eauto with *.
+  pose proof (InducedOrdinal.rLe_total t t') as [H | H]; [left | right]; eauto with *.
 Qed.
 
 Lemma aleph_rec_next_chain (t : Tree) (t' : Tree)
   : next (rec t) ⊑ next (rec t') \/ next (rec t') ⊑ next (rec t).
 Proof.
-  find* [H | H] by (InducedOrdinal.rLe_total t t'); [left | right]; eapply aleph_rec_next_dle; eauto.
+  pose proof (InducedOrdinal.rLe_total t t') as [H | H]; [left | right]; eapply aleph_rec_next_dle; eauto.
 Qed.
 
 Lemma aleph_good_next_rec (cs : Type@{Set_u}) (ts : cs -> Tree)
@@ -4654,7 +4499,7 @@ Lemma aleph_j_chain (cs : Type@{Set_u}) (ts : cs -> Tree) (b : bool) (b' : bool)
   : j cs ts b ⊑ j cs ts b' \/ j cs ts b' ⊑ j cs ts b.
 Proof.
   assert (dbase ⊑ djoin cs (fun c => next (rec (ts c))) \/ djoin cs (fun c => next (rec (ts c))) ⊑ dbase) as claim1.
-  { find* [YES | NO] by (classic (inhabited cs)); [left | right].
+  { pose proof (classic (inhabited cs)) as [YES | NO]; [left | right].
     - destruct YES as [c]. eapply dle_trans with (d2 := next (rec (ts c))); auto.
       eapply aleph_djoin_upperbound with (ds := fun c : cs => next (rec (ts c))); eauto with *.
     - eapply djoin_supremum; auto. intros c. contradiction NO. econs. exact c.
@@ -4727,14 +4572,14 @@ Proof.
       eapply aleph_djoin_upperbound with (ds := fun i : cs => rec (ts i)) (i := c); eauto with *.
     + eapply djoin_supremum; auto.
       clear c. intros c'. destruct LIM' as [LE1 LE2]; simpl in *. destruct LE1 as [H_rLt]; simpl in *.
-      find* [[c H_rLe]] by (H_rLt c'); simpl in *. eapply dle_trans with (d2 := rec (ts (projT1 c))); auto.
+      obtain [[c H_rLe]] with c' by H_rLt; simpl in *. eapply dle_trans with (d2 := rec (ts (projT1 c))); auto.
       * eapply aleph_lt_rec. econs. exists (projT2 c). exact H_rLe.
       * eapply aleph_djoin_upperbound with (ds := fun i : cs => rec (ts i)) (i := projT1 c); eauto with *.
   - eapply djoin_supremum; auto with *. clear c. intros c. eapply dle_trans with (d2 := djoin cs (fun c => rec (ts c))); auto.
     + eapply aleph_djoin_upperbound with (ds := fun i : cs => rec (ts i)) (i := c); eauto with *.
-    + clear c. eapply djoin_supremum; auto with *. intros c1. simpl in *. find* [c2 H_rLt] by (APPROX c1).
+    + clear c. eapply djoin_supremum; auto with *. intros c1. simpl in *. obtain [c2 H_rLt] with c1 by APPROX.
       destruct H_rLt as [[c H_rLe]]. destruct LIM' as [LE1 LE2]. destruct LE2 as [LE2]; simpl in *.
-      find* claim1 by (LE2 (@existT cs (fun i : cs => children (ts i)) c2 c)). simpl in *. destruct claim1 as [[c' H_rLe']]. simpl in *.
+      obtain claim1 with (@existT cs (fun i : cs => children (ts i)) c2 c) by LE2. simpl in *. destruct claim1 as [[c' H_rLe']]. simpl in *.
       eapply dle_trans with (d2 := rec (ts' c')); auto.
       { eapply aleph_le_rec. transitivity (childnodes (ts c2) c); auto. }
       { eapply dle_trans with (d2 := djoin cs' (fun i : cs' => next (rec (ts' i)))); auto.
@@ -4852,7 +4697,7 @@ Lemma subset_children_Cardinality_le x y
 Proof.
   destruct x as [csx tsx], y as [csy tsy]. simpl in *.
   exploit (Axiom_of_Choice csx (fun _ => csy) (fun c => fun d => tsx c == tsy d)).
-  { intros c. find* [d EQ] by (SUBSET _ (member_intro _ _ c)); eauto. }
+  { intros c. obtain [d EQ] with (member_intro _ _ c) by SUBSET; eauto. }
   intros [f Hf]. exists f.
   - intros c1 c2 H_EQ; simpl in c1, c2. change (tsy (f c1) == tsy (f c2)).
     do 2 rewrite <- Hf. exact H_EQ.
@@ -4990,12 +4835,6 @@ Proof.
   eapply indexed_union_ofCardinals_isSupremum; eauto.
 Qed.
 
-Let beth_base_good
-  : isCardinal beth0.
-Proof.
-  exact aleph0_isCardinal.
-Qed.
-
 Let beth_next_good (d : Tree)
   (GOOD : isCardinal d)
   : isCardinal (bethS d).
@@ -5021,8 +4860,14 @@ Qed.
 
 #[local] Hint Resolve beth_djoin_isSupremum beth_next_extensive beth_next_congruence : aczel_hints.
 
-Definition beth : Tree -> Tree :=
-  Ord.orec beth0 bethS.
+Section BETH_FROM.
+
+Variable kappa : Tree.
+
+Hypothesis CARDINAL : isCardinal kappa.
+
+Definition beth_from : Tree -> Tree :=
+  Ord.orec kappa bethS.
 
 #[local] Abbreviation rank_trichotomy := (O.wlt_trichotomous (classic := classic) (WOSET := rLt_isWellOrdering)).
 
@@ -5032,9 +4877,9 @@ Definition beth : Tree -> Tree :=
 
 #[local] Abbreviation good := isCardinal.
 
-#[local] Abbreviation rec := beth.
+#[local] Abbreviation rec := beth_from.
 
-#[local] Abbreviation dbase := beth0.
+#[local] Abbreviation dbase := kappa.
 
 #[local] Abbreviation next := bethS.
 
@@ -5060,15 +4905,15 @@ Qed.
 
 #[local] Hint Resolve bethS_isCardinal : core.
 
-Theorem beth_rec_spec (o : Tree)
+Theorem beth_from_rec_spec (o : Tree)
   : ⟪ mono_rec : forall o', o' ≦ᵣ o -> rec o' ⊑ rec o ⟫ /\ ⟪ base_rec : dbase ⊑ rec o ⟫ /\ ⟪ next_rec : forall o', o' <ᵣ o -> next (rec o') ⊑ rec o ⟫ /\ ⟪ good_rec : good (rec o) ⟫.
 Proof.
-  rename o into t. find* H_Acc by (rLt_wf t). induction H_Acc as [t H_Acc_inv IH]. destruct t as [cs ts]; simpl.
+  rename o into t. pose proof (rLt_wf t) as H_Acc. induction H_Acc as [t H_Acc_inv IH]. destruct t as [cs ts]; simpl.
   assert (H_chain : forall cs' : Type@{Set_u}, forall ts' : cs' -> Tree, forall LE : forall c' : cs', exists c : cs, ts' c' ≦ᵣ ts c, forall c1 : cs', forall c2 : cs', next (rec (ts' c1)) ⊑ next (rec (ts' c2)) \/ next (rec (ts' c2)) ⊑ next (rec (ts' c1))).
   { ii.
     assert (ts' c1 <ᵣ mkNode cs ts /\ ts' c2 <ᵣ mkNode cs ts) as [helper1 helper2].
     { split; econs; eapply LE. }
-    find* [EQ | [LT | GT]] by (rank_trichotomy (ts' c1) (ts' c2)).
+    pose proof (rank_trichotomy (ts' c1) (ts' c2)) as [EQ | [LT | GT]].
     - hexploit (next_congruence (rec (ts' c1)) (rec (ts' c2))).
       + eapply IH; eauto.
       + eapply IH; eauto.
@@ -5081,7 +4926,7 @@ Proof.
       + eapply IH; eauto.
       + eapply next_extensive. eapply IH; eauto.
   }
-  assert (H_next_good : forall cs' : Type@{Set_u}, forall ts' : cs' -> Tree,forall LE : forall c' : cs', exists c : cs, ts' c' ≦ᵣ ts c, forall c', good (next (rec (ts' c')))).
+  assert (H_next_good : forall cs' : Type@{Set_u}, forall ts' : cs' -> Tree, forall LE : forall c' : cs', exists c : cs, ts' c' ≦ᵣ ts c, forall c', good (next (rec (ts' c')))).
   { ii. eapply next_good. eapply IH; eauto. econs. eapply LE. }
   set (fun cs' : Type@{Set_u} => fun ts' : cs' -> Tree => fun b : bool => if b then dbase else djoin cs' (fun c' => next (rec (ts' c')))) as f.
   assert (claim1 : forall b1 : bool, forall b2 : bool, forall cs' : Type@{Set_u}, forall ts' : cs' -> Tree, forall LE : forall c' : cs', exists c : cs, ts' c' ≦ᵣ ts c, f cs' ts' b1 ⊑ f cs' ts' b2 \/ f cs' ts' b2 ⊑ f cs' ts' b1).
@@ -5091,7 +4936,7 @@ Proof.
     assert (GOOD1 : forall i : cs', isCardinal (next (rec (ts' i)))).
     { i. eapply next_good. exploit (IH (ts' i)); eauto. i; des; eauto. }
     assert (helper2 : dbase ⊑ djoin cs' (fun c' => next (rec (ts' c'))) \/ djoin cs' (fun c' => next (rec (ts' c'))) ⊑ dbase).
-    { find* [YES | NO] by (classic (inhabited cs')); [left | right].
+    { pose proof (classic (inhabited cs')) as [YES | NO]; [left | right].
       - destruct YES as [c']. exploit (IH (ts' c')); auto. i; des.
         enough (next (rec (ts' c')) ⊑ djoin cs' (fun i : cs' => next (rec (ts' i)))).
         { transitivity (next (rec (ts' c'))); auto with *. transitivity (rec (ts' c')); eauto with *. }
@@ -5115,14 +4960,14 @@ Proof.
     - ii; eapply claim2; eauto with *.
   }
   assert (claim5 : forall cs' : Type@{Set_u}, forall ts' : cs' -> Tree, forall H_rLt : forall c, ts' c <ᵣ mkNode cs ts, forall c' : cs', exists c : cs, ts' c' ≦ᵣ ts c).
-  { ii. find* [[c H_rLe]] by (H_rLt c'). simpl in *. exists c. exact H_rLe. }
+  { ii. obtain [[c H_rLe]] with c' by H_rLt. simpl in *. exists c. exact H_rLe. }
   assert (claim6 : forall o : Tree, forall LE : o ≦ᵣ mkNode cs ts, rec o ⊑ x).
   { intros [cs' ts'] [H_rLt]. simpl in *. unfold Ord.join.
     change (fun b : bool => if b then dbase else djoin cs' (fun c : cs' => next (rec (ts' c)))) with (f cs' ts').
     rewrite -> djoin_supremum; eauto. destruct i; eauto. simpl. eapply djoin_supremum; i; eauto.
     { unfold x. transitivity (djoin cs' (fun c' => next (rec (ts' c')))); eauto.
       - eapply beth_djoin_upperbound with (ds := fun c' : cs' => next (rec (ts' c'))); eauto.
-      - eapply djoin_supremum; eauto. intros c'. find* [[c H_rLe]] by (H_rLt c'); simpl in *.
+      - eapply djoin_supremum; eauto. intros c'. obtain [[c H_rLe]] with c' by H_rLt; simpl in *.
         rewrite InducedOrdinal.rLe_iff_rLt_or_rEq in H_rLe. destruct H_rLe as [H_LT | H_EQ].
         + transitivity (next (rec (ts c))); auto.
           { transitivity (rec (ts c)); auto.
@@ -5146,14 +4991,14 @@ Proof.
     }
   }
   splits; auto. intros o H_rLt.
-  find* [YES | NO] by (classic (exists o' : Tree, o <ᵣ o' /\ o' <ᵣ mkNode cs ts)).
+  pose proof (classic (exists o' : Tree, o <ᵣ o' /\ o' <ᵣ mkNode cs ts)) as [YES | NO].
   - unfold Ord.join. des. hexploit (IH o'); auto. i; des.
     transitivity (rec o'); eauto.
     eapply claim6. eapply rLt_implies_rLe; eauto.
   - assert (exists c, ts c =ᵣ o) as [c H_rEq].
     { eapply NNPP. intros H_contra. rewrite InducedOrdinal.rLt_iff_not_rGe in H_rLt.
       contradiction H_rLt. econs. simpl. intros c.
-      find* [H_EQ | [H_LT | H_GT]] by (rank_trichotomy (ts c) o); eauto.
+      pose proof (rank_trichotomy (ts c) o) as [H_EQ | [H_LT | H_GT]]; eauto.
       - contradiction H_contra; eauto.
       - contradiction NO; eauto with *.
     }
@@ -5172,44 +5017,44 @@ Proof.
     }
 Qed.
 
-Lemma beth_le_rec t t'
+Corollary beth_from_le_rec (t : Tree) (t' : Tree)
   (H_rLe : t ⊑ t')
   : rec t ⊑ rec t'.
 Proof.
-  eapply beth_rec_spec; eauto.
+  eapply beth_from_rec_spec; eauto.
 Qed.
 
-Lemma beth_eq_rec t t'
+Corollary beth_from_eq_rec (t : Tree) (t' : Tree)
   (H_rEq : t ≡ t')
   : rec t ≡ rec t'.
 Proof.
-  destruct H_rEq; split; eapply beth_rec_spec; eauto.
+  destruct H_rEq; split; eapply beth_from_rec_spec; eauto.
 Qed.
 
-Lemma beth_lt_rec t t'
+Corollary beth_from_lt_rec (t : Tree) (t' : Tree)
   (H_rLt : t <ᵣ t')
   : next (rec t) ⊑ rec t'.
 Proof.
-  eapply beth_rec_spec; eauto.
+  eapply beth_from_rec_spec; eauto.
 Qed.
 
-Lemma beth_rec_le_base (t : Tree)
+Corollary beth_from_rec_le_base (t : Tree)
   : dbase ⊑ rec t.
 Proof.
-  eapply beth_rec_spec; eauto.
+  eapply beth_from_rec_spec; eauto.
 Qed.
 
-Lemma beth_good_rec (t : Tree)
+Corollary beth_from_good_rec (t : Tree)
   : good (rec t).
 Proof.
-  eapply beth_rec_spec; eauto.
+  eapply beth_from_rec_spec; eauto.
 Qed.
 
-#[local] Hint Resolve beth_le_rec beth_eq_rec beth_lt_rec : aczel_hints.
+#[local] Hint Resolve beth_from_le_rec beth_from_eq_rec beth_from_lt_rec : aczel_hints.
 
-#[local] Hint Resolve beth_rec_le_base beth_good_rec : aczel_hints.
+#[local] Hint Resolve beth_from_rec_le_base beth_from_good_rec : aczel_hints.
 
-Lemma beth_rec_next_dle t t'
+Lemma beth_from_rec_next_dle (t : Tree) (t' : Tree)
   (H_rLe : t ≦ᵣ t')
   : next (rec t) ⊑ next (rec t').
 Proof.
@@ -5219,27 +5064,27 @@ Proof.
   - eapply next_congruence; eauto with *.
 Qed.
 
-Lemma beth_rec_chain t t'
+Corollary beth_from_rec_chain (t : Tree) (t' : Tree)
   : rec t ⊑ rec t' \/ rec t' ⊑ rec t.
 Proof.
-  find* [H | H] by (InducedOrdinal.rLe_total t t'); [left | right]; eauto with *.
+  pose proof (InducedOrdinal.rLe_total t t') as [H | H]; [left | right]; eauto with *.
 Qed.
 
-Lemma beth_rec_next_chain t t'
+Corollary beth_from_rec_next_chain (t : Tree) (t' : Tree)
   : next (rec t) ⊑ next (rec t') \/ next (rec t') ⊑ next (rec t).
 Proof.
-  find* [H | H] by (InducedOrdinal.rLe_total t t'); [left | right]; eapply beth_rec_next_dle; eauto.
+  pose proof (InducedOrdinal.rLe_total t t') as [H | H]; [left | right]; eapply beth_from_rec_next_dle; eauto.
 Qed.
 
-Lemma beth_good_next_rec (cs : Type@{Set_u}) (ts : cs -> Tree)
+Corollary beth_from_good_next_rec (cs : Type@{Set_u}) (ts : cs -> Tree)
   : forall c : cs, good (next (rec (ts c))).
 Proof.
   eauto.
 Qed.
 
-#[local] Hint Resolve beth_rec_next_dle beth_rec_chain : aczel_hints.
+#[local] Hint Resolve beth_from_rec_next_dle beth_from_rec_chain : aczel_hints.
 
-#[local] Hint Resolve beth_rec_next_chain beth_good_next_rec : core.
+#[local] Hint Resolve beth_from_rec_next_chain beth_from_good_next_rec : core.
 
 Let dbase_next_rec alpha
   : dbase ⊑ next (rec alpha).
@@ -5250,11 +5095,11 @@ Qed.
 Let j (cs : Type@{Set_u}) (ts : cs -> Tree) (b : bool) : Tree :=
   if b then dbase else djoin cs (fun c => next (rec (ts c))).
 
-Lemma beth_j_chain (cs : Type@{Set_u}) (ts : cs -> Tree) (b : bool) (b' : bool)
+Lemma beth_from_j_chain (cs : Type@{Set_u}) (ts : cs -> Tree) (b : bool) (b' : bool)
   : j cs ts b ⊑ j cs ts b' \/ j cs ts b' ⊑ j cs ts b.
 Proof.
   assert (dbase ⊑ djoin cs (fun c => next (rec (ts c))) \/ djoin cs (fun c => next (rec (ts c))) ⊑ dbase) as claim1.
-  { find* [YES | NO] by (classic (inhabited cs)); [left | right].
+  { pose proof (classic (inhabited cs)) as [YES | NO]; [left | right].
     - destruct YES as [c]. transitivity (next (rec (ts c))); eauto.
       eapply beth_djoin_upperbound with (ds := fun c : cs => next (rec (ts c))); eauto with *.
     - eapply djoin_supremum; eauto.
@@ -5263,15 +5108,15 @@ Proof.
   destruct b, b'; simpl; eauto with *; try tauto.
 Qed.
 
-Lemma beth_good_j (cs : Type@{Set_u}) (ts : cs -> Tree)
+Corollary beth_from_good_j (cs : Type@{Set_u}) (ts : cs -> Tree)
   : forall b, good (j cs ts b).
 Proof.
   intros [ | ]; simpl; eauto with *.
 Qed.
 
-#[local] Hint Resolve beth_j_chain beth_good_j : core.
+#[local] Hint Resolve beth_from_j_chain beth_from_good_j : core.
 
-Lemma beth_rec_zero (o : Tree)
+Lemma beth_from_rec_zero (o : Tree)
   (ZERO : o ≡ empty)
   : rec o ≡ dbase.
 Proof.
@@ -5280,14 +5125,14 @@ Proof.
   - eapply beth_djoin_upperbound with (ds := j Empty_set (Empty_set_rect _)) (i := true); eauto.
 Qed.
 
-Lemma beth_rec_succ (o : Tree) (alpha : Tree)
+Lemma beth_from_rec_succ (o : Tree) (alpha : Tree)
   (SUCC : o ≡ succ alpha)
   : rec o ≡ next (rec alpha).
 Proof.
   transitivity (rec (succ alpha)); eauto with *.
   change (djoin bool (j { b : bool & children (if b then alpha else singleton alpha) } (fun c => childnodes (if projT1 c then alpha else singleton alpha) (projT2 c))) ≡ next (rec alpha)). split.
   - eapply djoin_supremum; auto. unfold j. intros [ | ]; simpl; auto.
-    eapply djoin_supremum; auto. intros [[ | ] c]; simpl; eapply beth_rec_next_dle.
+    eapply djoin_supremum; auto. intros [[ | ] c]; simpl; eapply beth_from_rec_next_dle.
     + eapply rLt_implies_rLe. econs. exists c. reflexivity.
     + simpl in c. destruct c as [ | ]; reflexivity.
   - refine (let c : { b : bool & children (if b then alpha else singleton alpha) } := @existT _ _ false true in _).
@@ -5314,7 +5159,7 @@ Proof.
   eauto with *.
 Qed.
 
-Lemma beth_rec_lim' (o : Tree) (cs : Type@{Set_u}) (ts : cs -> Tree)
+Lemma beth_from_rec_lim' (o : Tree) (cs : Type@{Set_u}) (ts : cs -> Tree)
   (APPROX : forall c1 : cs, exists c2 : cs, ts c1 <ᵣ ts c2)
   (INHABITED : inhabited cs)
   (LIM' : o ≡ indexed_union cs ts)
@@ -5324,17 +5169,17 @@ Proof.
   - eapply djoin_supremum; auto. intros [ | ]; simpl.
     + transitivity (rec (ts c)); auto. eapply beth_djoin_upperbound with (ds := fun i : cs => rec (ts i)) (i := c); eauto with *.
     + eapply djoin_supremum; auto. clear c. intros c'. destruct LIM' as [LE1 LE2]; simpl in *. destruct LE1 as [H_rLt]; simpl in *.
-      find* [[c H_rLe]] by (H_rLt c'). simpl in *. transitivity (rec (ts (projT1 c))).
-      * eapply beth_lt_rec. econs. exists (projT2 c). exact H_rLe.
+      obtain [[c H_rLe]] with c' by H_rLt. simpl in *. transitivity (rec (ts (projT1 c))).
+      * eapply beth_from_lt_rec. econs. exists (projT2 c). exact H_rLe.
       * eapply beth_djoin_upperbound with (ds := fun i : cs => rec (ts i)) (i := projT1 c); eauto with *.
   - eapply djoin_supremum; auto with *. clear c. intros c. transitivity (djoin cs (fun c => rec (ts c))).
     + eapply beth_djoin_upperbound with (ds := fun i : cs => rec (ts i)) (i := c); eauto with *.
     + clear c. eapply djoin_supremum; auto with *. intros c1. simpl in *.
-      find* [c2 H_rLt] by (APPROX c1). destruct H_rLt as [[c H_rLe]]. destruct LIM' as [LE1 LE2]. destruct LE2 as [LE2]. simpl in *.
-      find* claim1 by (LE2 (@existT cs (fun i : cs => children (ts i)) c2 c)). simpl in *.
+      obtain [c2 H_rLt] with c1 by APPROX. destruct H_rLt as [[c H_rLe]]. destruct LIM' as [LE1 LE2]. destruct LE2 as [LE2]. simpl in *.
+      obtain claim1 with (@existT cs (fun i : cs => children (ts i)) c2 c) by LE2. simpl in *.
       destruct claim1 as [[c' H_rLe']]. simpl in *.
       transitivity (rec (ts' c')).
-      { eapply beth_le_rec. transitivity (childnodes (ts c2) c); auto. }
+      { eapply beth_from_le_rec. transitivity (childnodes (ts c2) c); auto. }
       { transitivity (djoin cs' (fun i : cs' => next (rec (ts' i)))); auto.
         - transitivity (next (rec (ts' c'))); auto with *.
           eapply beth_djoin_upperbound with (ds := fun i : cs' => next (rec (ts' i))) (i := c'); eauto with *.
@@ -5342,85 +5187,226 @@ Proof.
       }
 Qed.
 
-Lemma beth_isCardinal (o : Tree)
+Corollary beth_from_isCardinal (o : Tree)
+  : isCardinal (beth_from o).
+Proof.
+  exact (beth_from_good_rec o).
+Qed.
+
+Corollary beth_from_isOrdinal (o : Tree)
+  : isOrdinal (beth_from o).
+Proof.
+  eapply isCardinal_isOrdinal. eapply beth_from_isCardinal.
+Qed.
+
+Corollary beth_from_zero (o : Tree)
+  (ZERO : o =ᵣ empty)
+  : beth_from o =ᵣ kappa.
+Proof.
+  exact (beth_from_rec_zero o ZERO).
+Qed.
+
+Corollary beth_from_succ (o : Tree) (alpha : Tree)
+  (SUCC : o =ᵣ succ alpha)
+  : beth_from o =ᵣ bethS (beth_from alpha).
+Proof.
+  exact (beth_from_rec_succ o alpha SUCC).
+Qed.
+
+Corollary beth_from_lim' (o : Tree) (I : Type@{Set_u}) (alpha : I -> Tree)
+  (APPROX : forall i1 : I, exists i2 : I, alpha i1 <ᵣ alpha i2)
+  (INHABITED : inhabited I)
+  (LIMIT : o =ᵣ indexed_union I alpha)
+  : beth_from o =ᵣ indexed_union I (fun i => beth_from (alpha i)).
+Proof.
+  exact (beth_from_rec_lim' o I alpha APPROX INHABITED LIMIT).
+Qed.
+
+Corollary beth_from_le_beth_from_intro (o : Tree) (o' : Tree)
+  (LE : o ≦ᵣ o')
+  : beth_from o ≦ᵣ beth_from o'.
+Proof.
+  exact (beth_from_le_rec o o' LE).
+Qed.
+
+Lemma beth_from_lt_beth_from_intro (o : Tree) (o' : Tree)
+  (LT : o <ᵣ o')
+  : beth_from o <ᵣ beth_from o'.
+Proof.
+  eapply rLt_rLe_rLt with (y := bethS (beth_from o)).
+  - eapply bethS_gt. eapply beth_from_isOrdinal.
+  - eapply beth_from_lt_rec. exact LT.
+Qed.
+
+Corollary base_le_beth_from (o : Tree)
+  : kappa ≦ᵣ beth_from o.
+Proof.
+  exact (beth_from_rec_le_base o).
+Qed.
+
+Theorem beth_from_expand
+  : forall o : Tree, o ≦ᵣ beth_from o.
+Proof.
+  eapply member_rect. intros o IH. eapply rLe_intro_var1. intros x x_in. eapply rLe_rLt_rLt.
+  - eapply IH. exact x_in.
+  - eapply rLt_rLe_rLt.
+    + eapply bethS_gt. eapply beth_from_isOrdinal.
+    + eapply beth_from_lt_rec. eapply member_implies_rLt. exact x_in.
+Qed.
+
+Corollary beth_from_hasCardinality (o : Tree)
+  : Cardinality.mk (children (beth_from o)) (children_isSetoid (beth_from o)) `hasCardinality` beth_from o.
+Proof.
+  eapply isCardinal_elim. eapply beth_from_isCardinal.
+Qed.
+
+Corollary beth_from_unfold (cs : Type@{Set_u}) (ts : cs -> Tree)
+  : beth_from (mkNode cs ts) = Ord_join kappa (Ord.sup cs (fun c : cs => bethS (beth_from (ts c)))).
+Proof.
+  reflexivity.
+Qed.
+
+Lemma beth_from_sup (I : Type@{Set_u}) (alphas : I -> Tree)
+  : beth_from (Ord.sup I alphas) =ᵣ Ord_join kappa (Ord.sup I (fun i : I => beth_from (alphas i))).
+Proof.
+  rewrite rEq_iff. split.
+  - change (beth_from (mkNode { i : I & children (alphas i) } (fun c => childnodes (alphas (projT1 c)) (projT2 c))) ≦ᵣ Ord_join kappa (Ord.sup I (fun i : I => beth_from (alphas i)))).
+    rewrite beth_from_unfold. eapply Ord_join_spec; [eapply Ord_join_l | eapply Ord_sup_rLe_intro].
+    intros [i c]. transitivity (beth_from (alphas i)).
+    { eapply beth_from_lt_rec. eapply member_implies_rLt. eapply member_intro. }
+    transitivity (Ord.sup I (fun i : I => beth_from (alphas i))).
+    { change ((fun i : I => beth_from (alphas i)) i ≦ᵣ Ord.sup I (fun i : I => beth_from (alphas i))). eapply Ord_rLe_sup_intro. }
+    { eapply Ord_join_r. }
+  - eapply Ord_join_spec; [eapply base_le_beth_from | eapply Ord_sup_rLe_intro].
+    intros i. eapply beth_from_le_rec. eapply Ord_rLe_sup_intro.
+Qed.
+
+Lemma beth_from_sup_inhabited (I : Type@{Set_u}) (alphas : I -> Tree)
+  (INHABITED : inhabited I)
+  : beth_from (Ord.sup I alphas) =ᵣ Ord.sup I (fun i : I => beth_from (alphas i)).
+Proof.
+  etransitivity.
+  - eapply beth_from_sup.
+  - destruct INHABITED as [i]. eapply Ord_join_max_r. transitivity (beth_from (alphas i)).
+    + eapply base_le_beth_from.
+    + change ((fun i : I => beth_from (alphas i)) i ≦ᵣ Ord.sup I (fun i : I => beth_from (alphas i))). eapply Ord_rLe_sup_intro.
+Qed.
+
+Lemma beth_from_join (alpha : Tree) (beta : Tree)
+  : beth_from (Ord_join alpha beta) =ᵣ Ord_join (beth_from alpha) (beth_from beta).
+Proof.
+  unfold Ord_join at 1. etransitivity.
+  - eapply beth_from_sup_inhabited. econs. exact true.
+  - unfold Ord_join. eapply Ord_sup_rEq. intros [ | ]; reflexivity.
+Qed.
+
+End BETH_FROM.
+
+Definition beth : Tree -> Tree :=
+  beth_from beth0.
+
+Corollary beth_isCardinal (o : Tree)
   : isCardinal (beth o).
 Proof.
-  exact (beth_good_rec o).
+  exact (beth_from_isCardinal beth0 aleph0_isCardinal o).
 Qed.
 
-Lemma beth_isOrdinal (o : Tree)
+Corollary beth_isOrdinal (o : Tree)
   : isOrdinal (beth o).
 Proof.
-  eapply isCardinal_isOrdinal. eapply beth_isCardinal.
+  exact (beth_from_isOrdinal beth0 aleph0_isCardinal o).
 Qed.
 
-Lemma beth_zero (o : Tree)
+Corollary beth_zero (o : Tree)
   (ZERO : o =ᵣ empty)
   : beth o =ᵣ beth0.
 Proof.
-  exact (beth_rec_zero o ZERO).
+  exact (beth_from_zero beth0 aleph0_isCardinal o ZERO).
 Qed.
 
-Lemma beth_succ (o : Tree) (alpha : Tree)
+Corollary beth_succ (o : Tree) (alpha : Tree)
   (SUCC : o =ᵣ succ alpha)
   : beth o =ᵣ bethS (beth alpha).
 Proof.
-  exact (beth_rec_succ o alpha SUCC).
+  exact (beth_from_succ beth0 aleph0_isCardinal o alpha SUCC).
 Qed.
 
-Lemma beth_lim' (o : Tree) (I : Type@{Set_u}) (alpha : I -> Tree)
+Corollary beth_lim' (o : Tree) (I : Type@{Set_u}) (alpha : I -> Tree)
   (APPROX : forall i1 : I, exists i2 : I, alpha i1 <ᵣ alpha i2)
   (INHABITED : inhabited I)
   (LIMIT : o =ᵣ indexed_union I alpha)
   : beth o =ᵣ indexed_union I (fun i => beth (alpha i)).
 Proof.
-  exact (beth_rec_lim' o I alpha APPROX INHABITED LIMIT).
+  exact (beth_from_lim' beth0 aleph0_isCardinal o I alpha APPROX INHABITED LIMIT).
 Qed.
 
-Lemma beth_le_beth_intro o o'
+Corollary beth_le_beth_intro (o : Tree) (o' : Tree)
   (LE : o ≦ᵣ o')
   : beth o ≦ᵣ beth o'.
 Proof.
-  exact (beth_le_rec o o' LE).
+  exact (beth_from_le_beth_from_intro beth0 aleph0_isCardinal o o' LE).
 Qed.
 
-Lemma beth_lt_beth_intro o o'
+Corollary beth_lt_beth_intro (o : Tree) (o' : Tree)
   (LT : o <ᵣ o')
   : beth o <ᵣ beth o'.
 Proof.
-  eapply rLt_rLe_rLt with (y := bethS (beth o)).
-  - eapply bethS_gt. eapply beth_isOrdinal.
-  - eapply beth_lt_rec. exact LT.
+  exact (beth_from_lt_beth_from_intro beth0 aleph0_isCardinal o o' LT).
 Qed.
 
-Lemma beth0_le_beth (o : Tree)
+Corollary beth0_le_beth (o : Tree)
   : beth0 ≦ᵣ beth o.
 Proof.
-  exact (beth_rec_le_base o).
+  exact (base_le_beth_from beth0 aleph0_isCardinal o).
 Qed.
 
-Theorem beth_expand
+Corollary beth_expand
   : forall o : Tree, o ≦ᵣ beth o.
 Proof.
-  eapply member_rect. intros o IH. eapply rLe_intro_var1. intros x x_in. eapply rLe_rLt_rLt.
-  - eapply IH. exact x_in.
-  - eapply rLt_rLe_rLt.
-    + eapply bethS_gt. eapply beth_isOrdinal.
-    + eapply beth_lt_rec. eapply member_implies_rLt. exact x_in.
+  exact (beth_from_expand beth0 aleph0_isCardinal).
 Qed.
 
-Theorem beth_hasCardinality (o : Tree)
+Corollary beth_hasCardinality (o : Tree)
   : Cardinality.mk (children (beth o)) (children_isSetoid (beth o)) `hasCardinality` beth o.
 Proof.
-  eapply isCardinal_elim. eapply beth_isCardinal.
+  exact (beth_from_hasCardinality beth0 aleph0_isCardinal o).
+Qed.
+
+(** ℶ_{α+β}(κ) = ℶ_β(ℶ_α(κ)). *)
+Theorem beth_from_add (kappa : Tree) (alpha : Tree) (beta : Tree)
+  (CARDINAL : isCardinal kappa)
+  : beth_from kappa (Ord.add alpha beta) =ᵣ beth_from (beth_from kappa alpha) beta.
+Proof.
+  induction (rLt_wf beta) as [beta H_Acc_inv IH]. destruct beta as [cs ts].
+  rewrite beth_from_unfold with (kappa := beth_from kappa alpha).
+  etransitivity.
+  { eapply beth_from_eq_rec; [exact CARDINAL | eapply Ord_add_mkNode]. }
+  etransitivity.
+  { eapply beth_from_join. exact CARDINAL. }
+  etransitivity.
+  { eapply Ord_join_rEq_r. eapply beth_from_sup. exact CARDINAL. }
+  etransitivity.
+  { eapply Ord_join_absorb_l. eapply base_le_beth_from. exact CARDINAL. }
+  eapply Ord_join_rEq_r. eapply Ord_sup_rEq. intros c. etransitivity.
+  - eapply beth_from_succ with (alpha := Ord.add alpha (ts c)); [exact CARDINAL | reflexivity].
+  - eapply beth_next_congruence.
+    + eapply beth_from_isCardinal. exact CARDINAL.
+    + eapply beth_from_isCardinal. eapply beth_from_isCardinal. exact CARDINAL.
+    + eapply IH. eapply member_implies_rLt. eapply member_intro.
+Qed.
+
+Corollary beth_add (alpha : Tree) (beta : Tree)
+  : beth (Ord.add alpha beta) =ᵣ beth_from (beth alpha) beta.
+Proof.
+  exact (beth_from_add beth0 alpha beta aleph0_isCardinal).
 Qed.
 
 Theorem aleph_le_beth
   : forall o : Tree, aleph o ≦ᵣ beth o.
 Proof.
   induction o as [cs ts IH]; simpl. eapply rLe_intro_var1. intros x x_in.
-  change (x \in indexed_union bool (fun b => if b then aleph0 else djoin cs (fun c : cs => alephS (aleph (ts c))))) in x_in.
-  change (x <ᵣ indexed_union bool (fun b => if b then beth0 else djoin cs (fun c : cs => bethS (beth (ts c))))).
+  change (x \in indexed_union bool (fun b => if b then aleph0 else indexed_union cs (fun c : cs => alephS (aleph (ts c))))) in x_in.
+  change (x <ᵣ indexed_union bool (fun b => if b then beth0 else indexed_union cs (fun c : cs => bethS (beth (ts c))))).
   rewrite indexed_union_spec in x_in. destruct x_in as [[ | ] x_in].
   - eapply member_implies_rLt. rewrite indexed_union_spec. exists true. exact x_in.
   - rewrite indexed_union_spec in x_in. destruct x_in as [c x_in]. eapply member_implies_rLt.
@@ -5448,34 +5434,34 @@ Proof.
   { destruct LE1 as [f f_cong f_inj], LE2 as [g g_cong g_inj]. now exists f g. }
   assert (H_tree : Cardinality.toTree kappa =ᵣ Cardinality.toTree lambda).
   { now rewrite <- Cardinality_eq_iff. }
-  find* [(Rk & Rk_wf & Rk_total & Rk_Transitive & Rk_eqPropCompatible2 & Hk) _] by (hasCardinality_intro kappa).
-  find* [(Rl & Rl_wf & Rl_total & Rl_Transitive & Rl_eqPropCompatible2 & Hl) _] by (hasCardinality_intro lambda).
+  pose proof (hasCardinality_intro kappa) as [(Rk & Rk_wf & Rk_total & Rk_Transitive & Rk_eqPropCompatible2 & Hk) _].
+  pose proof (hasCardinality_intro lambda) as [(Rl & Rl_wf & Rl_total & Rl_Transitive & Rl_eqPropCompatible2 & Hl) _].
   set (WPOSET1 := {| wltProp := Rk; wltProp_well_founded := Rk_wf; wltProp_Transitive := Rk_Transitive; |}).
   set (WPOSET2 := {| wltProp := Rl; wltProp_well_founded := Rl_wf; wltProp_Transitive := Rl_Transitive; |}).
   set (WOSET1 := @O.WellfoundedToset_isWoset classic kappa.(Cardinality.carrier) kappa.(Cardinality.carrier_isSetoid) WPOSET1 Rk_eqPropCompatible2 Rk_total).
   set (WOSET2 := @O.WellfoundedToset_isWoset classic lambda.(Cardinality.carrier) lambda.(Cardinality.carrier_isSetoid) WPOSET2 Rl_eqPropCompatible2 Rl_total).
   assert (H_fromWfSet : @fromWfSet kappa.(Cardinality.carrier) Rk Rk_wf == @fromWfSet lambda.(Cardinality.carrier) Rl Rl_wf).
   { eapply Ordinal1.Ordinal_rEq_Ordinal_elim.
-    - change (isOrdinal (@FromOrderType _ _ WOSET1)). eapply FromOrderType_isOrdinal.
-    - change (isOrdinal (@FromOrderType _ _ WOSET2)). eapply FromOrderType_isOrdinal.
+    - change (isOrdinal (@FromWoset _ _ WOSET1)). eapply FromWoset_isOrdinal.
+    - change (isOrdinal (@FromWoset _ _ WOSET2)). eapply FromWoset_isOrdinal.
     - rewrite -> Hl, -> Hk. exact H_tree.
   }
   destruct H_fromWfSet as [H_left H_right].
   exploit (Axiom_of_Choice kappa.(Cardinality.carrier) (fun _ => lambda.(Cardinality.carrier)) (fun x => fun y => @fromWf _ Rl Rl_wf y == @fromWf _ Rk Rk_wf x)).
-  { intros x. find* [y Hy] by (H_left x). exists y. eauto with *. }
+  { intros x. obtain [y Hy] with x by H_left. exists y. eauto with *. }
   intros [f Hf].
   exploit (Axiom_of_Choice lambda.(Cardinality.carrier) (fun _ => kappa.(Cardinality.carrier)) (fun y => fun x => @fromWf _ Rk Rk_wf x == @fromWf _ Rl Rl_wf y)).
-  { intros y. find* [x Hx] by (H_right y). exists x. eauto with *. }
+  { intros y. obtain [x Hx] with y by H_right. exists x. eauto with *. }
   intros [g Hg].
   exists f. split.
   - intros x1 x2. split.
-    + intros Hxx. rewrite <- fromOrderType_eq_fromOrderType_iff in Hxx.
+    + intros Hxx. rewrite <- fromWoset_eq_fromWoset_iff in Hxx.
       change (fromWf Rk Rk_wf x1 == fromWf Rk Rk_wf x2) in Hxx.
-      do 2 rewrite <- Hf in Hxx. now rewrite <- fromOrderType_eq_fromOrderType_iff.
-    + intros Hff. rewrite <- fromOrderType_eq_fromOrderType_iff in Hff.
+      do 2 rewrite <- Hf in Hxx. now rewrite <- fromWoset_eq_fromWoset_iff.
+    + intros Hff. rewrite <- fromWoset_eq_fromWoset_iff in Hff.
       change (fromWf Rl Rl_wf (f x1) == fromWf Rl Rl_wf (f x2)) in Hff.
-      do 2 rewrite -> Hf in Hff. now rewrite <- fromOrderType_eq_fromOrderType_iff.
-  - intros y. exists (g y). rewrite <- fromOrderType_eq_fromOrderType_iff.
+      do 2 rewrite -> Hf in Hff. now rewrite <- fromWoset_eq_fromWoset_iff.
+  - intros y. exists (g y). rewrite <- fromWoset_eq_fromWoset_iff.
     change (fromWf Rl Rl_wf y == fromWf Rl Rl_wf (f (g y))).
     now rewrite -> Hf, -> Hg.
 Qed.
@@ -5582,7 +5568,7 @@ Proof.
   exists (fun x : (ensemble_card X).(Cardinality.carrier) => @exist D (fun y : D => y \in Y) (proj1_sig x) (SUB (proj1_sig x) (proj2_sig x))).
   - intros x y EQ. change (x = y) in EQ. subst y. reflexivity.
   - intros [x Hx] [y Hy] EQ. change (@exist D (fun z : D => z \in Y) x (SUB x Hx) = @exist D (fun z : D => z \in Y) y (SUB y Hy)) in EQ.
-    apply exist_eq_iff in EQ. subst y. change (@exist D (fun z : D => z \in X) x Hx = @exist D (fun z : D => z \in X) x Hy). apply exist_eq_iff. reflexivity.
+    rewrite exist_eq_iff in EQ. subst y. change (@exist D (fun z : D => z \in X) x Hx = @exist D (fun z : D => z \in X) x Hy). rewrite exist_eq_iff. reflexivity.
 Qed.
 
 Lemma finite_if_card_le_finite `{Axms : ClassicalAxioms (b_AC := true)} {D : Type@{Set_u}} (X : ensemble D) (Y : ensemble D)
@@ -5595,7 +5581,7 @@ Proof.
   destruct LE as [f f_cong f_inj].
   destruct Y_FIN as [ys Y_SPEC].
   assert (Hchoice : forall y : D, exists x : D, x \in X /\ (exists Hx : x \in X, proj1_sig (f (@exist D (fun z : D => z \in X) x Hx)) = y) \/ x = x0 /\ ~ exists x' : D, exists Hx' : x' \in X, proj1_sig (f (@exist D (fun z : D => z \in X) x' Hx')) = y).
-  { intros y. find* [(x & Hx & Hx_eq) | Hnone] by (classic (exists x : D, exists Hx : x \in X, proj1_sig (f (@exist D (fun z : D => z \in X) x Hx)) = y)).
+  { intros y. pose proof (classic (exists x : D, exists Hx : x \in X, proj1_sig (f (@exist D (fun z : D => z \in X) x Hx)) = y)) as [(x & Hx & Hx_eq) | Hnone].
     - exists x. left. split.
       + exact Hx.
       + exists Hx. exact Hx_eq.
@@ -5606,14 +5592,14 @@ Proof.
   - intros x_in. rewrite L.in_map_iff.
     pose (fx := f (@exist D (fun z : D => z \in X) x x_in)).
     exists (proj1_sig fx). split.
-    + find* [(pick_in & Hpick & Hpick_eq) | (Hpick_eq & Hnone)] by (PICK (proj1_sig fx)).
+    + obtain [(pick_in & Hpick & Hpick_eq) | (Hpick_eq & Hnone)] with (proj1_sig fx) by PICK.
       * assert (EQf : f (@exist D (fun z : D => z \in X) (pick (proj1_sig fx)) Hpick) == f (@exist D (fun z : D => z \in X) x x_in)).
-        { change (f (@exist D (fun z : D => z \in X) (pick (proj1_sig fx)) Hpick) = fx). destruct (f (@exist D (fun z : D => z \in X) (pick (proj1_sig fx)) Hpick)) as [y0 Hy0]. destruct fx as [y1 Hy1]. simpl in Hpick_eq. subst y1. apply exist_eq_iff. reflexivity. }
-        find* EQx by (f_inj _ _ EQf). change (@exist D (fun z : D => z \in X) (pick (proj1_sig fx)) Hpick = @exist D (fun z : D => z \in X) x x_in) in EQx. exact (f_equal (@proj1_sig D (fun z : D => z \in X)) EQx).
+        { change (f (@exist D (fun z : D => z \in X) (pick (proj1_sig fx)) Hpick) = fx). destruct (f (@exist D (fun z : D => z \in X) (pick (proj1_sig fx)) Hpick)) as [y0 Hy0]. destruct fx as [y1 Hy1]. simpl in Hpick_eq. subst y1. setoid_rewrite exist_eq_iff. reflexivity. }
+        obtain EQx with EQf by f_inj. change (@exist D (fun z : D => z \in X) (pick (proj1_sig fx)) Hpick = @exist D (fun z : D => z \in X) x x_in) in EQx. exact (f_equal (@proj1_sig D (fun z : D => z \in X)) EQx).
       * contradiction Hnone. exists x, x_in. reflexivity.
     + exact (proj1 (Y_SPEC (proj1_sig fx)) (proj2_sig fx)).
   - intros x_in. rewrite L.in_map_iff in x_in. destruct x_in as (y & EQ & y_in). subst x.
-    find* [(pick_in & _) | (pick_eq & _)] by (PICK y).
+    obtain [(pick_in & _) | (pick_eq & _)] with y by PICK.
     + exact pick_in.
     + rewrite pick_eq. exact x0_in.
 Qed.
@@ -5650,7 +5636,7 @@ Lemma nat_lt_of_uncountable `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext :
   (UNCOUNTABLE : ~ kappa =< Cardinality.ofType nat)
   : Cardinality.ofType nat ≨ kappa.
 Proof.
-  find* [LE | LE] by (Cardinal1.Cardinality_le_total kappa (Cardinality.ofType nat)).
+  pose proof (Cardinal1.Cardinality_le_total kappa (Cardinality.ofType nat)) as [LE | LE].
   - contradiction UNCOUNTABLE.
   - split.
     + exact LE.
@@ -5704,7 +5690,7 @@ Lemma Cardinality_ofType_sum_le (A : Type@{Set_u}) (B : Type@{Set_u}) (C : Type@
   (LEB : Cardinality.ofType B =< Cardinality.ofType C)
   : Cardinality.ofType (A + B) =< Cardinality.mul (Cardinality.ofType bool) (Cardinality.ofType C).
 Proof.
-  find* EQ by (Cardinality_ofType_sum_eq A B). rewrite EQ. now eapply Cardinal1.Cardinality_add_le.
+  pose proof (Cardinality_ofType_sum_eq A B) as EQ. rewrite EQ. now eapply Cardinal1.Cardinality_add_le.
 Qed.
 
 Lemma Cardinality_ofType_prod_le (A : Type@{Set_u}) (B : Type@{Set_u}) (C : Type@{Set_u}) (D : Type@{Set_u})
@@ -5712,7 +5698,7 @@ Lemma Cardinality_ofType_prod_le (A : Type@{Set_u}) (B : Type@{Set_u}) (C : Type
   (LEB : Cardinality.ofType B =< Cardinality.ofType D)
   : Cardinality.ofType (A * B) =< Cardinality.ofType (C * D).
 Proof.
-  find* EQ1 by (Cardinality_ofType_prod_eq A B). find* EQ2 by (Cardinality_ofType_prod_eq C D).
+  pose proof (Cardinality_ofType_prod_eq A B) as EQ1. pose proof (Cardinality_ofType_prod_eq C D) as EQ2.
   rewrite EQ1, EQ2. now eapply Cardinal1.Cardinality_mul_le.
 Qed.
 
@@ -5844,9 +5830,9 @@ Proof.
     + reflexivity.
     + f_equal.
       * eapply IH with (m := rose_size t).
-        { find* LE by (rose_size_in_roses_size_le t (t :: ts) (or_introl eq_refl)). unfold roses_size in LE. lia. }
+        { obtain LE with t (t :: ts) (or_introl eq_refl) by rose_size_in_roses_size_le. unfold roses_size in LE. lia. }
         { reflexivity. }
-      * eapply IHlist. find* POS by (rose_size_pos t). unfold roses_size in SIZE. simpl in SIZE. lia.
+      * eapply IHlist. pose proof (rose_size_pos t) as POS. unfold roses_size in SIZE. simpl in SIZE. lia.
 Qed.
 
 Lemma eval_rose_image_card_lt `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} {D : Type@{Set_u}} (X : ensemble D) (merge : list D -> D) (A : Type@{Set_u}) (seed : A -> D)
@@ -5878,13 +5864,13 @@ Proof.
       - inv EQ_length. unfold encode_roses in EQ'. simpl in EQ'. do 2 rewrite <- app_assoc in EQ'. fold (@encode_roses A) in EQ'.
         unfold roses_size in BOUND. simpl in BOUND. fold (@roses_size A) in BOUND.
         assert (LT_head : rose_size t1' < S (fold_right (fun t : B.rose A => fun n : nat => rose_size t + n) 0 ts1)) by lia.
-        find* [EQ_t EQ_rest] by (IH (rose_size t1') LT_head t1' eq_refl t2' (encode_roses ts1' ++ rest1') (encode_roses ts2' ++ rest2') EQ').
+        obtain [EQ_t EQ_rest] with (rose_size t1') LT_head t1' eq_refl t2' (encode_roses ts1' ++ rest1') (encode_roses ts2' ++ rest2') EQ' by IH.
         assert (BOUND_tail : roses_size ts1' <= roses_size ts1).
         { unfold roses_size. lia. }
         obtain [EQ_ts EQ_rest'] with BOUND_tail H2 EQ_rest by IHlist. split; now subst t2' ts2'.
     }
     assert (BOUND_all : roses_size ts1 <= roses_size ts1) by reflexivity.
-    find* [EQ_ts EQ_rest] by (LIST ts1 ts2 rest1 rest2 BOUND_all H0 H1). split; now subst ts2.
+    obtain [EQ_ts EQ_rest] with ts1 ts2 rest1 rest2 BOUND_all H0 H1 by LIST. split; now subst ts2.
 Qed.
 
 Lemma encode_rose_inj {A : Type} (t1 : B.rose A) (t2 : B.rose A)
@@ -5963,7 +5949,7 @@ Lemma Cardinality_ofType_option_le_self_of_nat_le `{Axms : ClassicalAxioms (b_AC
 Proof.
   destruct NAT_LE as [f f_cong f_inj].
   assert (Hchoice : forall a : A, exists n_opt : option nat, match n_opt with Some n => a = f n | None => forall n : nat, ~ a = f n end).
-  { intros a. find* [[n EQ] | NONE] by (classic (exists n : nat, a = f n)).
+  { intros a. pose proof (classic (exists n : nat, a = f n)) as [[n EQ] | NONE].
     - exists (Some n). exact EQ.
     - exists None. intros n EQ. contradiction NONE. exists n. exact EQ.
   }
@@ -5973,21 +5959,21 @@ Proof.
   - intros [a | ] [b | ] EQ; simpl in *.
     + destruct (code a) as [n | ] eqn: CODE_a, (code b) as [m | ] eqn: CODE_b; simpl in *.
       * obtain EQ_nm with EQ by f_inj. change (S n = S m) in EQ_nm. inv EQ_nm.
-        find* CODE_a_spec by (CODE a). rewrite CODE_a in CODE_a_spec.
-        find* CODE_b_spec by (CODE b). rewrite CODE_b in CODE_b_spec.
+        obtain CODE_a_spec with a by CODE. rewrite CODE_a in CODE_a_spec.
+        obtain CODE_b_spec with b by CODE. rewrite CODE_b in CODE_b_spec.
         change (Some a = Some b). now rewrite CODE_a_spec, CODE_b_spec.
-      * find* CODE_b_spec by (CODE b). rewrite CODE_b in CODE_b_spec.
+      * obtain CODE_b_spec with b by CODE. rewrite CODE_b in CODE_b_spec.
         exfalso. exact (CODE_b_spec (S n) (eq_sym EQ)).
-      * find* CODE_a_spec by (CODE a). rewrite CODE_a in CODE_a_spec.
+      * obtain CODE_a_spec with a by CODE. rewrite CODE_a in CODE_a_spec.
         exfalso. exact (CODE_a_spec (S m) EQ).
       * now rewrite EQ.
     + destruct (code a) as [n | ] eqn: CODE_a; simpl in *.
       * obtain EQ_n with EQ by f_inj. discriminate EQ_n.
-      * find* CODE_a_spec by (CODE a). rewrite CODE_a in CODE_a_spec.
+      * obtain CODE_a_spec with a by CODE. rewrite CODE_a in CODE_a_spec.
         exfalso. exact (CODE_a_spec O EQ).
     + destruct (code b) as [n | ] eqn: CODE_b; simpl in *.
       * obtain EQ_n with EQ by f_inj. discriminate EQ_n.
-      * find* CODE_b_spec by (CODE b). rewrite CODE_b in CODE_b_spec.
+      * obtain CODE_b_spec with b by CODE. rewrite CODE_b in CODE_b_spec.
         exfalso. exact (CODE_b_spec O (eq_sym EQ)).
     + reflexivity.
 Qed.
@@ -5997,7 +5983,7 @@ Lemma Cardinality_ofType_option_lt_of_lt_uncountable `{Axms : ClassicalAxioms (b
   (UNCOUNTABLE : ~ kappa =< Cardinality.ofType nat)
   : Cardinality.ofType (option A) ≨ kappa.
 Proof.
-  find* [A_LE_NAT | NAT_LE_A] by (Cardinal1.Cardinality_le_total (Cardinality.ofType A) (Cardinality.ofType nat)).
+  pose proof (Cardinal1.Cardinality_le_total (Cardinality.ofType A) (Cardinality.ofType nat)) as [A_LE_NAT | NAT_LE_A].
   - eapply Cardinal1.Cardinality_le_lt_lt.
     + transitivity (Cardinality.ofType (option nat)).
       * destruct A_LE_NAT as [f f_cong f_inj].
@@ -6137,7 +6123,7 @@ Lemma chain_join_good (I : Type) (ds : I -> chain)
   (GOODs : forall i, isChain (ds i))
   : isChain (chain_join I ds).
 Proof.
-  intros x y [i Hx] [j Hy]. find* [LE | LE] by (CHAIN i j).
+  intros x y [i Hx] [j Hy]. obtain [LE | LE] with i j by CHAIN.
   - eapply GOODs with (i := j); auto with *. now eapply LE.
   - eapply GOODs with (i := i); auto with *. now eapply LE.
 Qed.
@@ -6151,13 +6137,13 @@ Proof.
   - intros LE i. destruct LE as [H1 H2]. split.
     + intros b Hb. eapply H1. now exists i.
     + intros b Hb. obtain [Hjoin | Hub] with Hb by H2.
-      * destruct Hjoin as [j Hj]. find* [LEij | LEji] by (CHAIN i j).
+      * destruct Hjoin as [j Hj]. obtain [LEij | LEji] with i j by CHAIN.
         { exact (proj2 LEij b Hj). }
         { left. exact (proj1 LEji _ Hj). }
       * right. intros x Hx. eapply Hub. now exists i.
   - intros LE. split.
-    + intros b [i Hb]. find* ? by (proj1 (LE i)). eauto.
-    + intros b Hb. find* [Hjoin | Hjoin] by (classic (b \in chain_join I ds)).
+    + intros b [i Hb]. find* [? _] by (LE i). eauto.
+    + intros b Hb. pose proof (classic (b \in chain_join I ds)) as [Hjoin | Hjoin].
       * left. exact Hjoin.
       * right. intros x [i Hx]. obtain [Hb' | Hub] with i Hb by LE.
         { contradiction Hjoin. now exists i. }
@@ -6221,7 +6207,7 @@ Lemma eventually_maximal
   : False.
 Proof.
   set (c := Ord.rec chain_base chain_next chain_join (hartogs chain)).
-  find* Hgood by (@InducedOrdinal.rec_good chain isChain chain_le chain_le_refl chain_le_trans chain_join chain_join_good chain_join_supremum chain_base chain_base_good chain_next chain_next_good chain_next_extensive chain_next_congruence (hartogs chain)).
+  obtain Hgood with chain isChain chain_le chain_le_refl chain_le_trans chain_join chain_join_good chain_join_supremum chain_base chain_base_good chain_next chain_next_good chain_next_extensive chain_next_congruence (hartogs chain) by @InducedOrdinal.rec_good.
   pose proof (@InducedOrdinal.BourbakiWittFixedpointTheorem chain isChain chain_le chain_le_refl chain_le_trans chain_join chain_join_good chain_join_supremum chain_base chain_base_good chain_next chain_next_good chain_next_extensive chain_next_congruence) as Hfix.
   destruct Hfix as [[H1 H2] H3].
   assert (f c \in chain_next c).
@@ -6240,14 +6226,14 @@ Theorem zorn_lemma_lt
 Proof.
   eapply NNPP. intros H_contra.
   assert (NOT_MAX : forall b : B, exists b' : B, LT b b').
-  { intros b. find* [H | H] by (classic (exists b' : B, LT b b')); auto.
+  { intros b. pose proof (classic (exists b' : B, LT b b')) as [H | H]; auto.
     contradiction H_contra. exists b. intros b' Hb'; eauto.
   }
   obtain [b0 IN0] with chain_base_good by upperbound_exists.
   assert (Hchoice : forall c : chain, exists b1 : B, forall GOOD : isChain c, forall b0' : B, b0' \in c -> LT b0' b1).
-  { intros c. find* [CHAIN | NCHAIN] by (classic (isChain c)).
+  { intros c. pose proof (classic (isChain c)) as [CHAIN | NCHAIN].
     - obtain [b_u HUB] with CHAIN by upperbound_exists.
-      find* [b1 Hb1] by (NOT_MAX b_u).
+      obtain [b1 Hb1] with b_u by NOT_MAX.
       exists b1. intros _ b IN.
       obtain [Hlt | Heq] with IN by HUB.
       + transitivity b_u; eauto.
@@ -6299,14 +6285,14 @@ Proof.
       + left. eapply eqProp_implies_leProp. exact Heq.
       + right. exact (proj1 Hlt).
       + right. eapply eqProp_implies_leProp. exact Heq.
-    - exists b_u. intros x Hx. obtain HH with Hx by HUB. find* [Hbx | Hbx] by (classic (leProp (isProset := PROSET) b_u x)).
+    - exists b_u. intros x Hx. obtain HH with Hx by HUB. pose proof (classic (leProp (isProset := PROSET) b_u x)) as [Hbx | Hbx].
       + right. eapply leProp_antisymmetry; eauto.
       + left. split; eauto.
   }
   exploit (zorn_lemma_lt (LT := lt)).
   { ii. obtain [b_u HH] with GOOD by upperbound_exists_strict. exists b_u. eauto. }
   intros [b_m Hm]. exists b_m. intros b Hle.
-  find* [YES | NO] by (classic (leProp (isProset := PROSET) b b_m)); auto.
+  pose proof (classic (leProp (isProset := PROSET) b b_m)) as [YES | NO]; auto.
   contradiction (Hm b). split; eauto.
 Qed.
 
@@ -6317,7 +6303,7 @@ Theorem Zorn's_lemma (D : Type@{U_discourse}) (PROSET : isProset D)
   (upperbound_exists : forall C : ensemble D, ⟪ NONEMPTY : exists d : D, d \in C ⟫ -> ⟪ CHAIN : forall x1 : D, forall x2 : D, forall IN1 : x1 \in C, forall IN2 : x2 \in C, leProp (isProset := PROSET) x1 x2 \/ leProp (isProset := PROSET) x2 x1 ⟫ -> ⟪ upperbound_exists : exists u : D, forall d : D, forall IN : d \in C, leProp (isProset := PROSET) d u ⟫)
   : exists d_m : D, ⟪ MAXIMAL : forall d : D, forall LE : leProp (isProset := PROSET) d_m d, leProp (isProset := PROSET) d d_m ⟫.
 Proof.
-  unnw. eapply zorn_lemma. intros C CHAIN. find* [Hin | Hempty] by (classic (exists d : D, d \in C)).
+  unnw. eapply zorn_lemma. intros C CHAIN. pose proof (classic (exists d : D, d \in C)) as [Hin | Hempty].
   - eapply upperbound_exists; eauto.
   - destruct INHABITED as [d0]. exists d0. intros d Hd. contradiction Hempty. now exists d.
 Qed.
@@ -6329,10 +6315,10 @@ Theorem hartogs_rEq_Hartogs `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext :
 Proof.
   refine (let lift (P : D -> Prop) (R : @sig D P -> @sig D P -> Prop) (x : D) (y : D) : Prop := exists Hx : P x, exists Hy : P y, R (@exist D P x Hx) (@exist D P y Hy) in _).
   assert (lift_wf : forall P : D -> Prop, forall R : @sig D P -> @sig D P -> Prop, well_founded R -> well_founded (lift P R)).
-  { intros P R R_wf x. unfold lift. find* [YES | NO] by (classic (P x)).
+  { intros P R R_wf x. unfold lift. pose proof (classic (P x)) as [YES | NO].
     - remember (@exist D P x YES) as sx eqn: H_eq. revert x YES H_eq. induction (R_wf sx) as [sx H_Acc_inv IH].
       intros x Hx ?. subst sx. econs. intros y (Hy & Hx' & Hrel).
-      rewrite (proof_irrelevance _ Hx' Hx) in Hrel.
+      rewrite proof_irrelevance with (p1 := Hx') (p2 := Hx) in Hrel.
       exact (IH (@exist D P y Hy) Hrel y Hy eq_refl).
     - econs. intros y (_ & Hyx & _). contradiction.
   }
@@ -6344,7 +6330,7 @@ Proof.
     assert (Rsig_wf : well_founded Rsig).
     { eapply relation_on_image_liftsWellFounded. exact R'_wf. }
     assert (Rsig_total : forall x : @sig D P, forall y : @sig D P, proj1_sig x = proj1_sig y \/ Rsig x y \/ Rsig y x).
-    { intros [x Hx'] [y Hy']. simpl. find* [H | [H | H]] by (R'_total x y); eauto. }
+    { intros [x Hx'] [y Hy']. simpl. obtain [H | [H | H]] with x y by R'_total; eauto. }
     assert (Rsig_trans : Transitive Rsig).
     { ii; eapply R'_trans; eauto. }
     assert (Rsig_compat : eqPropCompatible2 (A_isSetoid := @subSetoid D mkSetoid_from_eq P) (B_isSetoid := @subSetoid D mkSetoid_from_eq P) Rsig).

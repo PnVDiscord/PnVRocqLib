@@ -444,6 +444,18 @@ Proof.
     + exact (IH i).
 Qed.
 
+Lemma map_id {A : Type} {n : nat} (xs : Vector.t A n)
+  : map id xs = xs.
+Proof.
+  rewrite vec_ext_eq. intros i. rewrite <- map_spec. reflexivity.
+Qed.
+
+Lemma map_map {A : Type} {B : Type} {C : Type} {n : nat} (f : A -> B) (g : B -> C) (xs : Vector.t A n)
+  : map g (map f xs) = map (fun x => g (f x)) xs.
+Proof.
+  rewrite vec_ext_eq. intros i. rewrite <- !map_spec. reflexivity.
+Qed.
+
 Section PURE_and_JOIN.
 
 Context {A : Type}.
@@ -512,8 +524,8 @@ Instance vec_isMonad {n : nat} : isMonad (vec n) :=
   ; pure {A : Type} (x : A) := replicate x
   }.
 
-Definition zipWith {n : nat} {A : Type} {B : Type} {C : Type} (f : A -> B -> C) (xs : Vector.t A n) (ys : Vector.t B n) : Vector.t C n :=
-  liftM2 (MONAD := @vec_isMonad n) (A := A) (B := B) (C := C) f xs ys.
+Definition zipWith {n : nat} {A : Type} {B : Type} {C : Type} : (A -> B -> C) -> Vector.t A n -> Vector.t B n -> Vector.t C n :=
+  liftM2 (MONAD := @vec_isMonad n) (A := A) (B := B) (C := C).
 
 Lemma zipWith_spec {n : nat} {A : Type} {B : Type} {C : Type} (f : A -> B -> C) (xs : Vector.t A n) (ys : Vector.t B n)
   : forall i, f (xs !! i) (ys !! i) = zipWith f xs ys !! i.

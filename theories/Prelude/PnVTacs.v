@@ -2,7 +2,7 @@ Require Export Stdlib.micromega.Lia.
 Require Import PnV.Prelude.Notations.
 Require Export PnV.Prelude.SfLib.
 
-Tactic Notation "rewrite*" uconstr( t ) "by" ident ( H_EQ ) :=
+Tactic Notation "rewrite*" uconstr( t ) "by" uconstr ( H_EQ ) :=
   let lhs := fresh "lhs" in
   set (lhs := t) in |- *;
   match type of H_EQ with
@@ -82,17 +82,8 @@ Ltac xapply idx prf :=
         tryif is_evar A then fail else unify_arg_type A A';
         xapply constr:(S idx) (prf arg)
       end
-    | isSort A;
-      let _RET_ := fresh "_RET_" in
-      epose proof (prf _) as _RET_;
-      xapply idx _RET_;
-      clear _RET_
-    | let _RET_ := fresh "_RET_" in
-      unshelve epose proof (prf _) as _RET_;
-      [ idtac
-      | xapply idx _RET_;
-        clear _RET_
-      ]
+    | let prf' := open_constr:(prf _) in
+      xapply idx prf'
     | lazymatch goal with
       | [ Shelf := @_mkTaggedLock _ ?A' ?arg : _TaggedLock idx _ |- _ ] =>
         unify_arg_type A A';
@@ -100,11 +91,9 @@ Ltac xapply idx prf :=
       end
     ]
   | let _ := _ in _ =>
-    let _RET_ := fresh "_RET_" in
-    epose proof prf as _RET_;
-    cbv zeta in _RET_;
-    xapply idx _RET_;
-    clear _RET_
+    let T := type of prf in
+    let T' := eval cbv zeta in T in
+    xapply idx constr:(prf : T')
   | ?T =>
     tryif all_consumed idx then (
       let _RET_ := fresh "_RET_" in
@@ -134,20 +123,23 @@ with xapply_hidden idx prf T :=
       ]
     end
   | let T' := eval red in T in
-    tryif constr_eq T T' then fail else xapply idx constr:(prf : T')
+    tryif constr_eq T T' then
+      fail
+    else
+      xapply idx constr:(prf : T')
   | let T' := eval hnf in T in
-    tryif constr_eq T T' then fail else xapply idx constr:(prf : T')
+    tryif constr_eq T T' then
+      fail
+    else
+      xapply idx constr:(prf : T')
   | fail 1 "obtain: not all supplied arguments were consumed"
   ].
 
 Ltac prepare func :=
   unshelve (
-    let _RET_ := fresh "_RET_" in
     let func := open_constr:(func) in
-    epose proof func as _RET_;
-    xapply constr:(0) _RET_;
-    (try clear _RET_);
-    shelve
+    tryif xapply constr:(0) func then shelve
+    else fail "obtain: cannot feed the supplied arguments, in the given order, to" func
   );
   free_all.
 
@@ -162,19 +154,19 @@ Ltac last :=
 
 Ltac infer_premise :=
   lazymatch goal with
-  | |- ?T =>
+  | [ |- ?T ] =>
     let S := type of T in
     lazymatch S with
     | Prop => last
-    | _ => shelve
+    | _ => idtac
     end
   end.
 
 Ltac fire func :=
-  unshelve (
-    prepare func;
-    [ infer_premise.. | shelve ]
-  ).
+  prepare func;
+  [ infer_premise..
+  | idtac
+  ].
 
 End Tac_obtain_private.
 
@@ -237,3 +229,306 @@ Tactic Notation "obtain" simple_intropattern( ret ) "with" uconstr( arg1 ) ucons
 
 Tactic Notation "obtain" simple_intropattern( ret ) "with" uconstr( arg1 ) uconstr( arg2 ) uconstr( arg3 ) uconstr( arg4 ) uconstr( arg5 ) uconstr( arg6 ) uconstr( arg7 ) uconstr( arg8 ) uconstr( arg9 ) uconstr( arg10 ) uconstr( arg11 ) uconstr( arg12 ) uconstr( arg13 ) uconstr( arg14 ) uconstr( arg15 ) uconstr( arg16 ) uconstr( arg17 ) uconstr( arg18 ) uconstr( arg19 ) "by" uconstr( func ) :=
   Tac_obtain_private.new_tag_cnt; Tac_obtain_private.load arg1; Tac_obtain_private.load arg2; Tac_obtain_private.load arg3; Tac_obtain_private.load arg4; Tac_obtain_private.load arg5; Tac_obtain_private.load arg6; Tac_obtain_private.load arg7; Tac_obtain_private.load arg8; Tac_obtain_private.load arg9; Tac_obtain_private.load arg10; Tac_obtain_private.load arg11; Tac_obtain_private.load arg12; Tac_obtain_private.load arg13; Tac_obtain_private.load arg14; Tac_obtain_private.load arg15; Tac_obtain_private.load arg16; Tac_obtain_private.load arg17; Tac_obtain_private.load arg18; Tac_obtain_private.load arg19; Tac_obtain_private.fire func; [Tac_obtain_private.last.. | intros ret].
+
+Module Tac_rewrite_prj_private.
+
+Ltac last n prf :=
+  lazymatch n with
+  | O => prf
+  | S _ => fail "rewrite_prj: conjunction index out of bounds"
+  end.
+
+Ltac select n prf :=
+  lazymatch n with
+  | O => fail "rewrite_prj: indices start at 1"
+  | S ?k =>
+    let T := type of prf in
+    lazymatch T with
+    | _ <-> _ => last k prf
+    | ?P /\ ?Q =>
+      lazymatch k with
+      | O => constr:(@proj1 P Q prf)
+      | S _ => select k constr:(@proj2 P Q prf)
+      end
+    | forall x : ?A, _ =>
+      let x := fresh "x" in
+      constr:(fun x : A => ltac:(let p := select n constr:(prf x) in exact p))
+    | _ =>
+      match T with
+      | _ => let T' := eval red in T in select n constr:(prf : T')
+      | _ => last k prf
+      end
+    end
+  | _ => fail "rewrite_prj: expected a positive natural number"
+  end.
+End Tac_rewrite_prj_private.
+
+Tactic Notation "rewrite_prj" constr( n ) constr( prf ) :=
+  let p := Tac_rewrite_prj_private.select n prf in rewrite p.
+
+Tactic Notation "rewrite_prj" constr( n ) constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  let p := Tac_rewrite_prj_private.select n prf in rewrite p in hs.
+
+Tactic Notation "rewrite_prj" constr( n ) constr( prf ) "in" "*" :=
+  let p := Tac_rewrite_prj_private.select n prf in rewrite p in *.
+
+Tactic Notation "rewrite_prj" constr( n ) "->" constr( prf ) :=
+  let p := Tac_rewrite_prj_private.select n prf in rewrite -> p.
+
+Tactic Notation "rewrite_prj" constr( n ) "->" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  let p := Tac_rewrite_prj_private.select n prf in rewrite -> p in hs.
+
+Tactic Notation "rewrite_prj" constr( n ) "->" constr( prf ) "in" "*" :=
+  let p := Tac_rewrite_prj_private.select n prf in rewrite -> p in *.
+
+Tactic Notation "rewrite_prj" constr( n ) "<-" constr( prf ) :=
+  let p := Tac_rewrite_prj_private.select n prf in rewrite <- p.
+
+Tactic Notation "rewrite_prj" constr( n ) "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  let p := Tac_rewrite_prj_private.select n prf in rewrite <- p in hs.
+
+Tactic Notation "rewrite_prj" constr( n ) "<-" constr( prf ) "in" "*" :=
+  let p := Tac_rewrite_prj_private.select n prf in rewrite <- p in *.
+
+Tactic Notation "rewrite_prj1" constr( prf ) :=
+  rewrite_prj 1 prf.
+
+Tactic Notation "rewrite_prj1" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 1 prf in hs.
+
+Tactic Notation "rewrite_prj1" constr( prf ) "in" "*" :=
+  rewrite_prj 1 prf in *.
+
+Tactic Notation "rewrite_prj1" "->" constr( prf ) :=
+  rewrite_prj 1 -> prf.
+
+Tactic Notation "rewrite_prj1" "->" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 1 -> prf in hs.
+
+Tactic Notation "rewrite_prj1" "->" constr( prf ) "in" "*" :=
+  rewrite_prj 1 -> prf in *.
+
+Tactic Notation "rewrite_prj1" "<-" constr( prf ) :=
+  rewrite_prj 1 <- prf.
+
+Tactic Notation "rewrite_prj1" "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 1 <- prf in hs.
+
+Tactic Notation "rewrite_prj1" "<-" constr( prf ) "in" "*" :=
+  rewrite_prj 1 <- prf in *.
+
+Tactic Notation "rewrite_prj2" constr( prf ) :=
+  rewrite_prj 2 prf.
+
+Tactic Notation "rewrite_prj2" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 2 prf in hs.
+
+Tactic Notation "rewrite_prj2" constr( prf ) "in" "*" :=
+  rewrite_prj 2 prf in *.
+
+Tactic Notation "rewrite_prj2" "->" constr( prf ) :=
+  rewrite_prj 2 -> prf.
+
+Tactic Notation "rewrite_prj2" "->" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 2 -> prf in hs.
+
+Tactic Notation "rewrite_prj2" "->" constr( prf ) "in" "*" :=
+  rewrite_prj 2 -> prf in *.
+
+Tactic Notation "rewrite_prj2" "<-" constr( prf ) :=
+  rewrite_prj 2 <- prf.
+
+Tactic Notation "rewrite_prj2" "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 2 <- prf in hs.
+
+Tactic Notation "rewrite_prj2" "<-" constr( prf ) "in" "*" :=
+  rewrite_prj 2 <- prf in *.
+
+Tactic Notation "rewrite_prj3" constr( prf ) :=
+  rewrite_prj 3 prf.
+
+Tactic Notation "rewrite_prj3" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 3 prf in hs.
+
+Tactic Notation "rewrite_prj3" constr( prf ) "in" "*" :=
+  rewrite_prj 3 prf in *.
+
+Tactic Notation "rewrite_prj3" "->" constr( prf ) :=
+  rewrite_prj 3 -> prf.
+
+Tactic Notation "rewrite_prj3" "->" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 3 -> prf in hs.
+
+Tactic Notation "rewrite_prj3" "->" constr( prf ) "in" "*" :=
+  rewrite_prj 3 -> prf in *.
+
+Tactic Notation "rewrite_prj3" "<-" constr( prf ) :=
+  rewrite_prj 3 <- prf.
+
+Tactic Notation "rewrite_prj3" "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 3 <- prf in hs.
+
+Tactic Notation "rewrite_prj3" "<-" constr( prf ) "in" "*" :=
+  rewrite_prj 3 <- prf in *.
+
+Tactic Notation "rewrite_prj4" constr( prf ) :=
+  rewrite_prj 4 prf.
+
+Tactic Notation "rewrite_prj4" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 4 prf in hs.
+
+Tactic Notation "rewrite_prj4" constr( prf ) "in" "*" :=
+  rewrite_prj 4 prf in *.
+
+Tactic Notation "rewrite_prj4" "->" constr( prf ) :=
+  rewrite_prj 4 -> prf.
+
+Tactic Notation "rewrite_prj4" "->" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 4 -> prf in hs.
+
+Tactic Notation "rewrite_prj4" "->" constr( prf ) "in" "*" :=
+  rewrite_prj 4 -> prf in *.
+
+Tactic Notation "rewrite_prj4" "<-" constr( prf ) :=
+  rewrite_prj 4 <- prf.
+
+Tactic Notation "rewrite_prj4" "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 4 <- prf in hs.
+
+Tactic Notation "rewrite_prj4" "<-" constr( prf ) "in" "*" :=
+  rewrite_prj 4 <- prf in *.
+
+Tactic Notation "rewrite_prj5" constr( prf ) :=
+  rewrite_prj 5 prf.
+
+Tactic Notation "rewrite_prj5" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 5 prf in hs.
+
+Tactic Notation "rewrite_prj5" constr( prf ) "in" "*" :=
+  rewrite_prj 5 prf in *.
+
+Tactic Notation "rewrite_prj5" "->" constr( prf ) :=
+  rewrite_prj 5 -> prf.
+
+Tactic Notation "rewrite_prj5" "->" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 5 -> prf in hs.
+
+Tactic Notation "rewrite_prj5" "->" constr( prf ) "in" "*" :=
+  rewrite_prj 5 -> prf in *.
+
+Tactic Notation "rewrite_prj5" "<-" constr( prf ) :=
+  rewrite_prj 5 <- prf.
+
+Tactic Notation "rewrite_prj5" "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 5 <- prf in hs.
+
+Tactic Notation "rewrite_prj5" "<-" constr( prf ) "in" "*" :=
+  rewrite_prj 5 <- prf in *.
+
+Tactic Notation "rewrite_prj6" constr( prf ) :=
+  rewrite_prj 6 prf.
+
+Tactic Notation "rewrite_prj6" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 6 prf in hs.
+
+Tactic Notation "rewrite_prj6" constr( prf ) "in" "*" :=
+  rewrite_prj 6 prf in *.
+
+Tactic Notation "rewrite_prj6" "->" constr( prf ) :=
+  rewrite_prj 6 -> prf.
+
+Tactic Notation "rewrite_prj6" "->" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 6 -> prf in hs.
+
+Tactic Notation "rewrite_prj6" "->" constr( prf ) "in" "*" :=
+  rewrite_prj 6 -> prf in *.
+
+Tactic Notation "rewrite_prj6" "<-" constr( prf ) :=
+  rewrite_prj 6 <- prf.
+
+Tactic Notation "rewrite_prj6" "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 6 <- prf in hs.
+
+Tactic Notation "rewrite_prj6" "<-" constr( prf ) "in" "*" :=
+  rewrite_prj 6 <- prf in *.
+
+Tactic Notation "rewrite_prj7" constr( prf ) :=
+  rewrite_prj 7 prf.
+
+Tactic Notation "rewrite_prj7" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 7 prf in hs.
+
+Tactic Notation "rewrite_prj7" constr( prf ) "in" "*" :=
+  rewrite_prj 7 prf in *.
+
+Tactic Notation "rewrite_prj7" "->" constr( prf ) :=
+  rewrite_prj 7 -> prf.
+
+Tactic Notation "rewrite_prj7" "->" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 7 -> prf in hs.
+
+Tactic Notation "rewrite_prj7" "->" constr( prf ) "in" "*" :=
+  rewrite_prj 7 -> prf in *.
+
+Tactic Notation "rewrite_prj7" "<-" constr( prf ) :=
+  rewrite_prj 7 <- prf.
+
+Tactic Notation "rewrite_prj7" "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 7 <- prf in hs.
+
+Tactic Notation "rewrite_prj7" "<-" constr( prf ) "in" "*" :=
+  rewrite_prj 7 <- prf in *.
+
+Tactic Notation "rewrite_prj8" constr( prf ) :=
+  rewrite_prj 8 prf.
+
+Tactic Notation "rewrite_prj8" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 8 prf in hs.
+
+Tactic Notation "rewrite_prj8" constr( prf ) "in" "*" :=
+  rewrite_prj 8 prf in *.
+
+Tactic Notation "rewrite_prj8" "->" constr( prf ) :=
+  rewrite_prj 8 -> prf.
+
+Tactic Notation "rewrite_prj8" "->" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 8 -> prf in hs.
+
+Tactic Notation "rewrite_prj8" "->" constr( prf ) "in" "*" :=
+  rewrite_prj 8 -> prf in *.
+
+Tactic Notation "rewrite_prj8" "<-" constr( prf ) :=
+  rewrite_prj 8 <- prf.
+
+Tactic Notation "rewrite_prj8" "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 8 <- prf in hs.
+
+Tactic Notation "rewrite_prj8" "<-" constr( prf ) "in" "*" :=
+  rewrite_prj 8 <- prf in *.
+
+Tactic Notation "rewrite_prj9" constr( prf ) :=
+  rewrite_prj 9 prf.
+
+Tactic Notation "rewrite_prj9" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 9 prf in hs.
+
+Tactic Notation "rewrite_prj9" constr( prf ) "in" "*" :=
+  rewrite_prj 9 prf in *.
+
+Tactic Notation "rewrite_prj9" "->" constr( prf ) :=
+  rewrite_prj 9 -> prf.
+
+Tactic Notation "rewrite_prj9" "->" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 9 -> prf in hs.
+
+Tactic Notation "rewrite_prj9" "->" constr( prf ) "in" "*" :=
+  rewrite_prj 9 -> prf in *.
+
+Tactic Notation "rewrite_prj9" "<-" constr( prf ) :=
+  rewrite_prj 9 <- prf.
+
+Tactic Notation "rewrite_prj9" "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," ) :=
+  rewrite_prj 9 <- prf in hs.
+
+Tactic Notation "rewrite_prj9" "<-" constr( prf ) "in" "*" :=
+  rewrite_prj 9 <- prf in *.

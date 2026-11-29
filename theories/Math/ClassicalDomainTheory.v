@@ -133,7 +133,7 @@ Corollary ScottContinuousMap_preserves_supremum {D : Type} {D' : Type} {PROSET :
   (SUPREMUM : is_supremum_of sup_X X)
   : is_supremum_of (f sup_X) (E.image f X).
 Proof.
-  eapply sup_Y_is_supremum_of_image_f_X_iff_f_sup_X_eq_sup_Y; eauto with *.
+  rewrite sup_Y_is_supremum_of_image_f_X_iff_f_sup_X_eq_sup_Y; eauto with *.
 Qed.
 
 Definition preserves_supremum {D : Type} {D' : Type} {PROSET : isProset D} {PROSET' : isProset D'} {CPO : isCpo D} {CPO' : isCpo D'} (f : D -> D') : Prop :=
@@ -250,10 +250,9 @@ Lemma supOfScottContinuousMaps_F_sup_X_is_supremum_of_unions_i_image_f_i_X_F {D 
   : is_supremum_of (supOfScottContinuousMaps F F_isDirected sup_X) (E.unions (E.image (fun f_i => E.image (fun x => proj1_sig f_i x) X) F)).
 Proof.
   assert (claim1 : forall f_i, f_i \in F -> is_supremum_of (proj1_sig f_i sup_X) (E.image (fun x => proj1_sig f_i x) X)).
-  { intros f_i f_i_in. eapply sup_Y_is_supremum_of_image_f_X_iff_f_sup_X_eq_sup_Y; eauto with *. exact (proj2_sig f_i). }
+  { intros f_i f_i_in. rewrite sup_Y_is_supremum_of_image_f_X_iff_f_sup_X_eq_sup_Y; eauto with *. exact (proj2_sig f_i). }
   pose proof (claim2 := supOfScottContinuousMaps_isSupremum F F_isDirected sup_X).
-  eapply supremum_of_map_suprema_is_supremum_of_unions.
-  - intros Y ?; s!. destruct H as [f0 [? f0_in_F]]; subst Y; eauto with *.
+  rewrite <- supremum_of_map_suprema_is_supremum_of_unions.
   - intros y. split.
     + intros f_sup_X_le_y sup_Y. unfold map_suprema. i. simpl in IN. red in IN. destruct IN as [Y [IN SUPREMUM]]. red in SUPREMUM. s!. destruct IN as [f_i [-> f_i_in]].
       pose proof (f_i_sup_X_isSupremum := claim1 f_i f_i_in).
@@ -264,6 +263,7 @@ Proof.
       rewrite sup_Y_eq. rewrite <- f_sup_X_le_y. eapply claim2; eauto with *.
     + intros ?. eapply claim2. intros y' ?. s!. destruct IN as [f_i [-> f_i_in]].
       eapply H. exists (E.image (fun x => proj1_sig f_i x) X); done!.
+  - intros Y ?; s!. destruct H as [f0 [? f0_in_F]]; subst Y; eauto with *.
 Qed.
 
 Theorem supOfScottContinuousMaps_preserves_supremum {D : Type} {D' : Type} {PROSET : isProset D} {PROSET' : isProset D'} {CPO : isCpo D} {CPO' : isCpo D'} (F : ensemble `[D -> D']) (X : ensemble D) (sup_X : D)
@@ -286,7 +286,7 @@ Proof.
   }
   pose proof (lemma3 := supOfScottContinuousMaps_isMonotonic F F_isDirected).
   assert (claim1 : forall f_i, f_i \in F -> is_supremum_of (proj1_sig f_i sup_X) (E.image (fun x => proj1_sig f_i x) X)).
-  { intros f_i f_i_in. eapply sup_Y_is_supremum_of_image_f_X_iff_f_sup_X_eq_sup_Y; eauto with *. exact (proj2_sig f_i). }
+  { intros f_i f_i_in. rewrite sup_Y_is_supremum_of_image_f_X_iff_f_sup_X_eq_sup_Y; eauto with *. exact (proj2_sig f_i). }
   assert (claim2 : is_supremum_of (supOfScottContinuousMaps F F_isDirected sup_X) (E.image (fun f_i => proj1_sig f_i sup_X) F)).
   { eapply supOfScottContinuousMaps_isSupremum. }
   assert (claim3 : is_supremum_of (supOfScottContinuousMaps F F_isDirected sup_X) (E.unions (E.image (fun f_i => E.image (fun x => proj1_sig f_i x) X) F))).
@@ -311,12 +311,12 @@ Corollary supOfScottContinuousMaps_isContinuous {D : Type} {D' : Type} {PROSET :
   (F_isDirected : isDirected F)
   : isContinuous (supOfScottContinuousMaps F F_isDirected).
 Proof.
-  eapply the_main_reason_for_introducing_ScottTopology.
-  - ii. eapply leProp_antisymmetry; eapply supOfScottContinuousMaps_isMonotonic; eauto with *.
+  rewrite the_main_reason_for_introducing_ScottTopology.
   - intros X X_isDirected.
     pose proof (supremum_cpo_spec X X_isDirected) as sup_X_is_supremum_of_X.
     exists (supremum_cpo X X_isDirected), (supOfScottContinuousMaps F F_isDirected (supremum_cpo X X_isDirected)).
     pose proof (supOfScottContinuousMaps_preserves_supremum F X (supremum_cpo X X_isDirected) F_isDirected X_isDirected sup_X_is_supremum_of_X) as claim1; eauto with *.
+  - ii. eapply leProp_antisymmetry; eapply supOfScottContinuousMaps_isMonotonic; eauto with *.
 Qed.
 
 Definition supremum_of_ScottContinuousMaps {D : Type} {D' : Type} {PROSET : isProset D} {PROSET' : isProset D'} {CPO : isCpo D} {CPO' : isCpo D'} (F : ensemble `[D -> D']) (F_isDirected : isDirected F) : `[D -> D'] :=
@@ -400,7 +400,7 @@ Proof.
     + rewrite <- SUPREMUM_LE_UPPER_BOUND2. eapply supremum_cpo_spec; eauto with *. done!.
   - inversion X_isDirected. s!. des. destruct x0 as [x1_0 x2_0]. split; simpl.
     + eapply supremum_cpo_spec. intros x1 ?. s!. destruct IN as [[x1_1 x2_1] [-> H_IN]]. exploit (H (x1_1, x2_1)); eauto with *. simpl; i. done!.
-    + eapply supremum_cpo_spec. intros x1 ?. s!. destruct IN as [[x1_1 x2_1] [-> H_IN]]. exploit (H (x1_1, x2_1)); eauto with *. simpl; i. done!.
+    + rewrite_prj1 supremum_cpo_spec. intros x1 ?. s!. destruct IN as [[x1_1 x2_1] [-> H_IN]]. exploit (H (x1_1, x2_1)); eauto with *. simpl; i. done!.
 Qed.
 
 #[global]
@@ -456,7 +456,7 @@ Proof.
   assert (claim1 : (x1, sup_X2) == sup_X).
   { eapply supremum_unique with (X2 := X); [intros [x_1 x_2] | trivial | reflexivity]. split.
     - intros [x1_le_x_1 sup_X2_le_x2] [x_1' x_2'] H_IN'. unfold X in *. s!. destruct H_IN' as [x [H_EQ H_IN']].
-      apply pair_equal_spec in H_EQ. destruct H_EQ; subst x_1' x_2'. split; simpl in *.
+      rewrite pair_equal_spec in H_EQ. destruct H_EQ; subst x_1' x_2'. split; simpl in *.
       + trivial.
       + eapply sup_X2_is_supremum_of_X2; eauto with *.
     - intros ?. s!. split; simpl.
@@ -492,12 +492,12 @@ Proof.
   { ii. eapply ScottContinuousMap_isMonotonic; trivial. split; eauto with *. }
   assert (f_preserves_eqProp : eqPropCompatible1 f).
   { intros [x1 x2] [x1' x2'] [? ?]; simpl in *. eapply leProp_antisymmetry; eapply f_monotonic; split; eauto with *. }
-  intros x1. eapply the_main_reason_for_introducing_ScottTopology.
-  - ii. eapply f_preserves_eqProp. split; eauto with *.
+  intros x1. rewrite the_main_reason_for_introducing_ScottTopology.
   - intros X2 X2_isDirected. set (sup_X2 := supremum_cpo X2 X2_isDirected). exists (sup_X2), (f (x1, sup_X2)).
     pose proof (supremum_cpo_spec X2 X2_isDirected) as claim1. split; trivial. split.
     + eapply f_x1_sup_X2_eq_sup_f_x1_X2; eauto with *.
     + reflexivity.
+  - ii. eapply f_preserves_eqProp. split; eauto with *.
 Qed.
 
 Lemma f_sup_X1_x2_eq_sup_f_X1_x2 {D : Type} {D' : Type} {D'' : Type} {PROSET : isProset D} {PROSET' : isProset D'} {PROSET'' : isProset D''} {CPO : isCpo D} {CPO' : isCpo D'} {CPO'' : isCpo D''} (f : D * D' -> D'') (x2 : D') (X1 : ensemble D) (sup_X1 : D)
@@ -533,7 +533,7 @@ Proof.
   assert (claim1 : (sup_X1, x2) == sup_X).
   { eapply supremum_unique with (X2 := X); [intros [x_1 x_2] | trivial | reflexivity]. split.
     - intros [sup_X1_le_x1 x2_le_x_2] [x_1' x_2'] H_IN'. simpl in *. unfold X, Y in *. s!. destruct H_IN' as [x1 [H_EQ x1_in]].
-      apply pair_equal_spec in H_EQ. destruct H_EQ; subst x_1' x_2'. split; simpl in *; trivial. eapply sup_X1_is_supremum_of_X1; eauto with *.
+      rewrite pair_equal_spec in H_EQ. destruct H_EQ; subst x_1' x_2'. split; simpl in *; trivial. eapply sup_X1_is_supremum_of_X1; eauto with *.
     - intros ?. split; simpl.
       + eapply sup_X1_is_supremum_of_X1. unfold X, Y in *. intros x1 ?. eapply H with (x := (x1, x2)); done!.
       + inversion X1_isDirected. des. enough (to_show : (x0, x2) =< (x_1, x_2)) by exact (proj2 to_show). eapply H. unfold X, Y in *. done!.
@@ -567,12 +567,12 @@ Proof.
   { ii. eapply ScottContinuousMap_isMonotonic; trivial. split; eauto with *. }
   assert (f_preserves_eqProp : eqPropCompatible1 f).
   { intros [x1 x2] [x1' x2'] [? ?]; simpl in *. eapply leProp_antisymmetry; eapply f_monotonic; split; eauto with *. }
-  intros x2. eapply the_main_reason_for_introducing_ScottTopology.
-  - ii. eapply f_preserves_eqProp. split; eauto with *.
+  intros x2. rewrite the_main_reason_for_introducing_ScottTopology.
   - intros X1 X1_isDirected. set (sup_X1 := supremum_cpo X1 X1_isDirected). exists (sup_X1), (f (sup_X1, x2)).
     pose proof (supremum_cpo_spec X1 X1_isDirected) as claim1. split; trivial. split.
     + eapply f_sup_X1_x2_eq_sup_f_X1_x2; eauto with *.
     + reflexivity.
+  - ii. eapply f_preserves_eqProp. split; eauto with *.
 Qed.
 
 Lemma f_sup_X1_sup_X2_eq_sup_f_X1_X2 {D : Type} {D' : Type} {D'' : Type} {PROSET : isProset D} {PROSET' : isProset D'} {PROSET'' : isProset D''} {CPO : isCpo D} {CPO' : isCpo D'} {CPO'' : isCpo D''} (f : D * D' -> D'') (X : ensemble (D * D')) (sup_X1 : D) (sup_X2 : D')
@@ -635,7 +635,7 @@ Proof.
       eapply H. exists (E.image (fun x1 => f (x1, x2)) X1). split. econs; eauto with *. red. done!.
   }
   assert (claim6 : is_supremum_of (f (sup_X1, sup_X2)) (E.unions (E.image (fun x2 => E.image (fun x1 => f (x1, x2)) X1) X2))).
-  { eapply supremum_of_map_suprema_is_supremum_of_unions; eauto with *.
+  { rewrite <- supremum_of_map_suprema_is_supremum_of_unions; eauto with *.
     intros Y ?. s!. destruct H as [x2 [? x2_in]]; subst Y. exists (f (sup_X1, x2)); eauto with *.
   }
   assert (claim7 : is_supremum_of (f (sup_X1, sup_X2)) (E.image f X)).
@@ -671,7 +671,7 @@ Proof.
   { ii. eapply leProp_antisymmetry; eapply @compatibleWith_leProp_1 with (f := fun x2 => f (x1, x2)); eauto with *. }
   assert (f_preserves_eqProp : eqPropCompatible1 f).
   { intros [x1 x2] [x1' x2'] [? ?]; simpl in *. transitivity (f (x1', x2)); [eapply f1_preserves_eqProp | eapply f2_preserves_eqProp]; eauto with *. }
-  eapply the_main_reason_for_introducing_ScottTopology; eauto with *.
+  rewrite the_main_reason_for_introducing_ScottTopology; eauto with *.
   intros X X_isDirected; unnw. set (X1 := E.image fst X). set (X2 := E.image snd X).
   set (image_fst_preservesDirectedness X X_isDirected) as X1_isDirected. fold X1 in X1_isDirected.
   set (image_snd_preservesDirectedness X X_isDirected) as X2_isDirected. fold X2 in X2_isDirected.
@@ -720,12 +720,12 @@ Lemma scottApp1_isContinuous
   : isContinuous scottApp1.
 Proof.
   eapply f_cont_if_f1_and_f2_cont.
-  - intros x. eapply the_main_reason_for_introducing_ScottTopology.
-    + ii; eapply scottApp1_preserves_eqProp; eauto with *.
+  - intros x. rewrite the_main_reason_for_introducing_ScottTopology.
     + intros F F_isDirected. set (Y := E.image (fun f_i => scottApp1 (f_i, x)) F). simpl in Y. set (sup_F := supremum_cpo F F_isDirected).
       assert (sup_F_is_supremum_of_F : is_supremum_of sup_F F) by exact (supremum_cpo_spec F F_isDirected).
       exists (sup_F), (scottApp1 (sup_F, x)). split; trivial. split; [simpl | reflexivity].
       eapply supOfScottContinuousMaps_isSupremum.
+    + ii; eapply scottApp1_preserves_eqProp; eauto with *.
   - exact (fun f => proj2_sig f).
 Qed.
 
@@ -754,7 +754,7 @@ Proof.
   { intros x1 x1' x1_le_x1' x2. simpl. unfold scottLam1. eapply H; eauto with *. }
   assert (scottLam2_f_preserves_eqProp : eqPropCompatible1 (scottLam2 f)).
   { ii. eapply leProp_antisymmetry; eapply scottLam2_f_isMonotonic; eauto with *. }
-  eapply the_main_reason_for_introducing_ScottTopology; trivial.
+  rewrite the_main_reason_for_introducing_ScottTopology; trivial.
   intros X1 X1_isDirected; unnw. set (sup_X1 := supremum_cpo X1 X1_isDirected).
   assert (Y_isDirected : isDirected (E.image (scottLam2 f) X1)).
   { eapply preservesDirectedness_if_isMonotonic; eauto with *. }
@@ -782,7 +782,7 @@ Proof.
   { ii. eapply x_LE. }
   assert (scottLam3_preserves_eqProp : eqPropCompatible1 scottLam3).
   { intros f f' f_eq d d'. simpl. cbn in f_eq. eapply f_eq with (x := (d, d')). }
-  eapply the_main_reason_for_introducing_ScottTopology; trivial.
+  rewrite the_main_reason_for_introducing_ScottTopology; trivial.
   intros F F_isDirected. set (Y := E.image scottLam3 F). set (sup_F := supremum_cpo F F_isDirected).
   assert (sup_F_is_supremum_of_F : is_supremum_of sup_F F) by exact (supremum_cpo_spec F F_isDirected).
   assert (Y_isDirected : isDirected Y).
@@ -910,8 +910,7 @@ Lemma f_mapsto_iterS_n_f_bottom_isContinuous_for_any_n
 Proof.
   induction n as [ | n IH].
   - eapply botOfScottContinuousMaps_isContinuous.
-  - eapply the_main_reason_for_introducing_ScottTopology.
-    + ii. eapply leProp_antisymmetry; eapply f_mapsto_iterS_n_f_bottom_isMonotonic_for_any_n; eauto with *.
+  - rewrite the_main_reason_for_introducing_ScottTopology.
     + intros F F_isDirected.
       set (sup_F := supremum_cpo F F_isDirected).
       assert (sup_F_is_supremum_of_F : is_supremum_of sup_F F) by exact (supremum_cpo_spec F F_isDirected).
@@ -928,11 +927,11 @@ Proof.
       assert (claim1 : proj1_sig sup_F sup_X == sup_Y).
       { eapply leProp_antisymmetry; eauto with *. }
       assert (claim2 : iterS n (proj1_sig sup_F) bottom_cpo == sup_X).
-      { eapply sup_Y_is_supremum_of_image_f_X_iff_f_sup_X_eq_sup_Y with (f := fun f : `[D -> D] => iterS n (proj1_sig f) bottom_cpo).
+      { rewrite <- sup_Y_is_supremum_of_image_f_X_iff_f_sup_X_eq_sup_Y with (f := fun f : `[D -> D] => iterS n (proj1_sig f) bottom_cpo).
+        - exact (sup_X_is_supremum_of_X).
         - exact (IH).
         - exact (F_isDirected).
         - exact (sup_F_is_supremum_of_F).
-        - exact (sup_X_is_supremum_of_X).
       }
       assert (claim3 : is_supremum_of (proj1_sig sup_F sup_X) (E.unions (E.image (fun f_i : `[D -> D] => E.image (fun x : D => proj1_sig f_i x) X) F))).
       { eapply supOfScottContinuousMaps_F_sup_X_is_supremum_of_unions_i_image_f_i_X_F; eauto with *. }
@@ -950,6 +949,7 @@ Proof.
           + eapply f_mapsto_iterS_n_f_bottom_isMonotonic_for_any_n; eauto with *.
         - eapply H; eauto with *. econs; eauto with *.
       }
+    + ii. eapply leProp_antisymmetry; eapply f_mapsto_iterS_n_f_bottom_isMonotonic_for_any_n; eauto with *.
 Qed.
 
 Lemma lfp_cpo_isContinuous
@@ -960,7 +960,7 @@ Proof.
   { ii. eapply f_mapsto_iterS_n_f_bottom_isContinuous_for_any_n; eauto with *. }
   assert (claim2 : isOpen (E.unions (fun F : ensemble `[D -> D] => exists n : nat, F == E.preimage (fun f : `[D -> D] => iterS n (proj1_sig f) bottom_cpo) O))).
   { eapply unions_in_T. intros F [n H_EQ]. rewrite H_EQ; eauto with *. }
-  eapply isOpen_compatWith_eqProp. 2: exact (claim2).
+  rewrite isOpen_compatWith_eqProp. exact (claim2).
   inversion O_isOpen. intros f. split.
   - intros f_in. rewrite E.in_preimage_iff in f_in. destruct f_in as [y [? H_IN]]; subst y.
     pose proof (LIMIT (IterS (proj1_sig f) bottom_cpo) (lfp_cpo f) (IterS_f_bottom_isDirected_if_f_isMonotonic (proj1_sig f) (ScottContinuousMap_isMonotonic (proj1_sig f) (proj2_sig f))) (supremum_cpo_spec _ _) H_IN) as [x [x_in x_in']].
@@ -1540,7 +1540,7 @@ Lemma chain_sup_from_lfp_exists (I : Type@{U_small}) (ds : I -> D)
   (CHAIN : forall i1 : I, forall i2 : I, ds i1 =< ds i2 \/ ds i2 =< ds i1)
   : exists s : D, is_supremum_of s { d : D | exists i : I, d = ds i }.
 Proof.
-  obtain (R & R_wf & R_total & _ & _) with (@mkSetoid_from_eq I) by well_ordering_thm.
+  pose proof (well_ordering_thm I (@mkSetoid_from_eq I)) as (R & R_wf & R_total & _ & _).
   assert (MIN : forall P : I -> Prop, (exists i : I, P i) -> (exists i : I, P i /\ (forall j : I, R j i -> ~ P j))).
   { intros P [i P_i]. induction (R_wf i) as [i H_Acc_inv IH].
     pose proof (classic (exists j : I, R j i /\ P j)) as [YES | NO].

@@ -4,12 +4,13 @@ Require Import PnV.Math.ThN.
 Require Import PnV.Data.Vector.
 Require Import Stdlib.Arith.Wf_nat.
 Require Import PnV.Logic.BasicFol.
+Require Import PnV.System.P.
 
 #[local] Infix "\in" := E.In.
 #[local] Infix "\subseteq" := E.isSubsetOf.
 #[local] Abbreviation In := L.In.
 
-#[local] Hint Rewrite @L.forallb_forall @Prelude.eqb_spec@{Set} : simplication_hints.
+#[local] Hint Rewrite @L.forallb_forall @Prelude.eqb_spec@{Set} @Prelude.eqb_spec@{Set_u} : simplication_hints.
 
 Import FolNotations.
 
@@ -19,7 +20,7 @@ Import ListNotations.
 
 #[local] Infix "=~=" := is_similar_to : type_scope.
 
-Definition augmented_language (L : language) (Henkin_constants : Set) : language :=
+Definition augmented_language (L : language) (Henkin_constants : Type@{Set_u}) : language :=
   {|
     function_symbols := L.(function_symbols);
     constant_symbols := L.(constant_symbols) + Henkin_constants;
@@ -34,7 +35,7 @@ Context {L : language}.
 
 Section __.
 
-Context {Henkin_constants : Set} {Henkin_constants_hasEqDec : hasEqDec Henkin_constants}.
+Context {Henkin_constants : Type@{Set_u}} {Henkin_constants_hasEqDec : hasEqDec Henkin_constants}.
 
 Abbreviation L' := (augmented_language L Henkin_constants).
 
@@ -280,7 +281,7 @@ Lemma in_accum_hatom_in_frm_iff_is_free_in_frm x (p : frm L')
   : L.In (inl x) (accum_hatom_in_frm p) <-> is_free_in_frm x p = true.
 Proof.
   revert x. frm_ind p; i.
-  - simpl. eapply in_accum_hatom_in_trms_iff_is_free_in_trms.
+  - simpl. now rewrite <- in_accum_hatom_in_trms_iff_is_free_in_trms.
   - simpl. rewrite orb_true_iff. do 2 rewrite <- in_accum_hatom_in_trm_iff_is_free_in_trm. rewrite L.in_app_iff. reflexivity.
   - ss!.
   - ss!.
@@ -298,7 +299,7 @@ Qed.
 #[local] Hint Rewrite in_accum_hatom_in_frm_iff_HC_occurs_in_frm : simplication_hints.
 
 Definition hchi_frm (sigma : hsubst) (p : frm L') : ivar :=
-  1 + 36 * maxs (L.map (last_ivar_trm ∘ sigma)%prg (accum_hatom_in_frm p)).
+  un_name (Name.succ_name (mk_name (maxs (L.map (last_ivar_trm ∘ sigma)%prg (accum_hatom_in_frm p))))).
 
 Definition nil_hsubst : hsubst :=
   fun z : hatom =>
@@ -320,8 +321,14 @@ Lemma to_hsubst_cons_subst (x : ivar) (t : trm L') (s : subst L')
   : forall z, to_hsubst (cons_subst x t s) z = cons_hsubst (inl x) t (to_hsubst s) z.
 Proof.
   intros [z | z]; unfold to_hsubst, cons_hsubst, nil_hsubst, cons_subst, nil_subst.
-  - destruct (B.decide (_ = _)) as [EQ | NE], (eqb _ _) as [ | ] eqn: H_OBS; done!.
-  - destruct (eqb (inr z) (inl x)) as [ | ] eqn: H_OBS; done!.
+  - destruct (B.decide (_ = _)) as [EQ | NE], (eqb _ _) as [ | ] eqn: H_OBS.
+    + reflexivity.
+    + rewrite eqb_neq in H_OBS. congruence.
+    + rewrite eqb_eq in H_OBS. congruence.
+    + reflexivity.
+  - destruct (eqb (inr z) (inl x)) as [ | ] eqn: H_OBS.
+    + rewrite eqb_eq in H_OBS. discriminate.
+    + reflexivity.
 Qed.
 
 Definition one_hsubst (x : hatom) (t : trm L') : hsubst :=
@@ -331,8 +338,14 @@ Lemma to_hsubst_one_subst (x : ivar) (t : trm L')
   : forall z, to_hsubst (one_subst x t) z = one_hsubst (inl x) t z.
 Proof.
   intros [z | z]; unfold to_hsubst, one_hsubst, cons_hsubst, nil_hsubst, one_subst, cons_subst, nil_subst.
-  - destruct (B.decide (z = x)) as [EQ | NE], (eqb (inl z) (inl x)) as [ | ] eqn: H_OBS; done!.
-  - destruct (eqb (inr z) (inl x)) as [ | ] eqn: H_OBS; done!.
+  - destruct (B.decide (z = x)) as [EQ | NE], (eqb (inl z) (inl x)) as [ | ] eqn: H_OBS.
+    + reflexivity.
+    + rewrite eqb_neq in H_OBS. congruence.
+    + rewrite eqb_eq in H_OBS. congruence.
+    + reflexivity.
+  - destruct (eqb (inr z) (inl x)) as [ | ] eqn: H_OBS.
+    + rewrite eqb_eq in H_OBS. discriminate.
+    + reflexivity.
 Qed.
 
 Fixpoint hsubst_trm (sigma : hsubst) (t : trm L') : trm L' :=
@@ -496,8 +509,8 @@ Lemma hchi_frm_not_free (sigma : hsubst) (p : frm L') (z : hatom)
   : is_free_in_trm (hchi_frm sigma p) (sigma z) = false.
 Proof.
   eapply last_ivar_trm_gt. unfold hchi_frm.
-  enough (WTS : last_ivar_trm (sigma z) <= maxs (L.map (last_ivar_trm ∘ sigma)%prg (accum_hatom_in_frm p))) by lia.
-  eapply in_maxs_ge. unfold "∘"%prg. eapply in_map_iff.
+  eapply Nat.le_lt_trans; [ | apply Name.succ_name_gt].
+  eapply in_maxs_ge. unfold "∘"%prg. rewrite in_map_iff.
   rewrite occurs_free_in_frm_iff in OCCURS. done!.
 Qed.
 
@@ -532,7 +545,7 @@ Lemma frm_is_fresh_in_hsubst_iff (p : frm L') (z : ivar) (sigma : hsubst)
   : frm_is_fresh_in_hsubst z sigma p = true <-> is_free_in_frm z (hsubst_frm sigma p) = false.
 Proof.
   revert z sigma. unfold frm_is_fresh_in_hsubst. frm_ind p; simpl; ii.
-  - eapply trms_is_fresh_in_hsubst_iff.
+  - now rewrite <- trms_is_fresh_in_hsubst_iff.
   - rewrite orb_false_iff. do 2 rewrite <- trm_is_fresh_in_hsubst_iff.
     unfold "∘"%prg. rewrite forallb_app. rewrite andb_true_iff. done.
   - done.
@@ -549,7 +562,7 @@ Proof.
             simpl in EQ. done!.
           + done!.
         - rewrite forallb_forall in H_forallb. unfold "∘"%prg in H_forallb.
-          rewrite <- negb_true_iff. eapply H_forallb. eapply L.in_remove_iff. done.
+          rewrite <- negb_true_iff. eapply H_forallb. rewrite L.in_remove_iff. done.
       }
     + rewrite andb_false_iff. rewrite negb_false_iff. rewrite Nat.eqb_eq. unfold "∘"%prg in *. intros [NOT_FREE | ->].
       { eapply IH1 in NOT_FREE. rewrite forallb_forall in NOT_FREE. rewrite forallb_forall.
@@ -557,7 +570,7 @@ Proof.
         apply NOT_FREE in x_in. rewrite negb_true_iff in x_in. unfold cons_hsubst in x_in.
         unfold Prelude.eqb in *. destruct (B.decide (x = (inl y))) as [H_eq | H_ne]; try done.
       }
-      { rewrite forallb_forall. intros x x_in. apply L.in_remove_iff in x_in. destruct x_in as [x_in x_ne_y].
+      { rewrite forallb_forall. intros x x_in. rewrite L.in_remove_iff in x_in. destruct x_in as [x_in x_ne_y].
         rewrite negb_true_iff. eapply hchi_frm_not_free. simpl. rewrite andb_true_iff.
         split; [rewrite <- occurs_free_in_frm_iff in x_in | rewrite negb_true_iff; unfold Prelude.eqb; destruct (B.decide (x = (inl y)))]; try done.
       }
@@ -591,8 +604,8 @@ Theorem hchi_frm_compat_equiv_hsubst (sigma1 : hsubst) (sigma2 : hsubst) (p : fr
   (EQUIV : equiv_hsubst_in_frm sigma1 sigma2 p)
   : hchi_frm sigma1 p = hchi_frm sigma2 p.
 Proof.
-  unfold hchi_frm. f_equal. f_equal. eapply maxs_ext. intros n. unfold "∘"%prg.
-  split; intros H_in; eapply in_map_iff; apply in_map_iff in H_in; destruct H_in as [x [<- H_in]].
+  unfold hchi_frm. f_equal. f_equal. f_equal. eapply maxs_ext. intros n. unfold "∘"%prg.
+  split; intros H_in; rewrite in_map_iff; rewrite in_map_iff in H_in; destruct H_in as [x [<- H_in]].
   - exists x. rewrite -> EQUIV. try done!.
     rewrite occurs_free_in_frm_iff. done!.
   - exists x. rewrite -> EQUIV. try done!.
@@ -639,7 +652,7 @@ Proof.
     + eapply hchi_frm_compat_equiv_hsubst. unfold equiv_hsubst_in_frm. simpl. done.
     + eapply IH1. ii. unfold cons_hsubst. unfold eqb in *. destruct (B.decide (z = (inl y))) as [H_yes | H_no].
       { f_equal. subst z. eapply hchi_frm_compat_equiv_hsubst. unfold equiv_hsubst_in_frm. simpl. done. }
-      { eapply EQUIV. rewrite andb_true_iff. split. done. eapply negb_true_iff. unfold Prelude.eqb. destruct (B.decide (z = (inl y))); done. }
+      { eapply EQUIV. rewrite andb_true_iff. split. done. rewrite negb_true_iff. unfold Prelude.eqb. destruct (B.decide (z = (inl y))); done. }
 Qed.
 
 Lemma distr_hcompose_one (sigma1 : hsubst) (sigma2 : hsubst) (x : hatom) (y : ivar) (z : hatom) (t : trm L') (p : frm L')
@@ -699,46 +712,47 @@ Lemma occurs_free_in_frm_wrt_iff (p : frm L') (z : hatom) (sigma : hsubst)
 Proof.
   revert z sigma. unfold occurs_free_in_frm_wrt. frm_ind p; simpl; i.
   - split.
-    + intros [y [FREE FREE']]. eapply occurs_free_in_trms_wrt_iff. done.
-    + intros FREE. apply occurs_free_in_trms_wrt_iff in FREE. done.
+    + intros [y [FREE FREE']]. rewrite <- occurs_free_in_trms_wrt_iff. done.
+    + intros FREE. rewrite <- occurs_free_in_trms_wrt_iff in FREE. done.
   - split.
     + intros [y [FREE FREE']]. rewrite orb_true_iff in FREE. rewrite orb_true_iff. destruct FREE as [FREE | FREE].
-      * left. eapply occurs_free_in_trm_wrt_iff. done.
-      * right. eapply occurs_free_in_trm_wrt_iff. done.
+      * left. rewrite <- occurs_free_in_trm_wrt_iff. done.
+      * right. rewrite <- occurs_free_in_trm_wrt_iff. done.
     + intros FREE. rewrite orb_true_iff in FREE. destruct FREE as [FREE | FREE].
-      * apply occurs_free_in_trm_wrt_iff in FREE. destruct FREE as [y [FREE FREE']].
+      * rewrite <- occurs_free_in_trm_wrt_iff in FREE. destruct FREE as [y [FREE FREE']].
         exists y. rewrite orb_true_iff. done.
-      * apply occurs_free_in_trm_wrt_iff in FREE. destruct FREE as [y [FREE FREE']].
+      * rewrite <- occurs_free_in_trm_wrt_iff in FREE. destruct FREE as [y [FREE FREE']].
         exists y. rewrite orb_true_iff. done.
-  - done.
+  - apply IH1.
   - split.
     + intros [y [FREE FREE']]. rewrite orb_true_iff in FREE. rewrite orb_true_iff. destruct FREE as [FREE | FREE].
-      * left. eapply IH1. done.
-      * right. eapply IH2. done.
+      * left. apply IH1. exists y. now split.
+      * right. apply IH2. exists y. now split.
     + intros FREE. rewrite orb_true_iff in FREE. destruct FREE as [FREE | FREE].
       * apply IH1 in FREE. destruct FREE as [y [FREE FREE']].
-        exists y. rewrite orb_true_iff. done.
+        exists y. rewrite orb_true_iff. split; [now left | exact FREE'].
       * apply IH2 in FREE. destruct FREE as [y [FREE FREE']].
-        exists y. rewrite orb_true_iff. done.
+        exists y. rewrite orb_true_iff. split; [now right | exact FREE'].
   - split.
     + intros [w [FREE FREE']]. rewrite andb_true_iff in FREE. rewrite negb_true_iff in FREE. rewrite eqb_neq in FREE.
       destruct FREE as [FREE w_ne_y]. rewrite andb_true_iff. rewrite negb_true_iff. split.
       * eapply IH1. exists w. split; trivial. unfold cons_hsubst.
-        unfold Prelude.eqb. destruct (B.decide (w = (inl y))) as [EQ | NE]; done.
+        unfold Prelude.eqb. destruct (B.decide (w = (inl y))) as [EQ | NE]; [congruence | exact FREE'].
       * rewrite eqb_neq. intros CONTRA.
         assert (claim1 : frm_is_fresh_in_hsubst (hchi_frm sigma (All_frm y p1)) sigma (All_frm y p1) = true).
         { exact (hchi_frm_is_fresh_in_hsubst (All_frm y p1) sigma). }
         unfold frm_is_fresh_in_hsubst in claim1. rewrite forallb_forall in claim1.
         assert (claim2 : In w (accum_hatom_in_frm (All_frm y p1))).
-        { rewrite <- occurs_free_in_frm_iff. simpl. rewrite andb_true_iff. rewrite negb_true_iff. rewrite eqb_neq. done. }
+        { rewrite <- occurs_free_in_frm_iff. simpl. rewrite andb_true_iff. rewrite negb_true_iff. rewrite eqb_neq. now split. }
         apply claim1 in claim2. unfold "∘"%prg in claim2. rewrite negb_true_iff in claim2.
-        subst z. rewrite occurs_free_in_trm_iff in FREE'. rewrite in_accum_hatom_in_trm_iff_is_free_in_trm in FREE'. done.
+        subst z. rewrite occurs_free_in_trm_iff in FREE'. rewrite in_accum_hatom_in_trm_iff_is_free_in_trm in FREE'. congruence.
     + rewrite andb_true_iff. rewrite negb_true_iff. rewrite eqb_neq.
       set (w := hchi_frm sigma (All_frm y p1)). intros [FREE NE].
       apply IH1 in FREE. destruct FREE as [x [FREE FREE']].
       unfold cons_hsubst in FREE'. unfold eqb in FREE'. destruct (B.decide (x = (inl y))) as [x_eq_y | x_ne_y].
-      * subst x. contradiction NE. apply occurs_free_in_trm_iff in FREE'. simpl in FREE'. done.
-      * exists x. rewrite andb_true_iff. rewrite negb_true_iff. rewrite eqb_neq. done.
+      * subst x. exfalso. apply NE. rewrite occurs_free_in_trm_iff in FREE'.
+        simpl in FREE'. destruct FREE' as [EQ | []]. now symmetry.
+      * exists x. rewrite andb_true_iff. rewrite negb_true_iff. rewrite eqb_neq. repeat split; assumption.
 Qed.
 
 Lemma hchi_frm_ext (sigma1 : hsubst) (sigma2 : hsubst) (p1 : frm L') (p2 : frm L')
@@ -747,7 +761,7 @@ Lemma hchi_frm_ext (sigma1 : hsubst) (sigma2 : hsubst) (p1 : frm L') (p2 : frm L
 Proof.
   assert (ENOUGH : forall xs : list hatom, forall f : hatom -> list ivar, maxs (L.map (maxs ∘ f)%prg xs) = maxs (L.flat_map f xs)).
   { induction xs; simpl; i; eauto. unfold "∘"%prg. rewrite maxs_app. f_equal. eauto. }
-  unfold hchi_frm. f_equal. unfold last_ivar_trm. f_equal.
+  unfold hchi_frm. f_equal. f_equal. f_equal. unfold last_ivar_trm.
   change (maxs (L.map (maxs ∘ (fvs_trm ∘ sigma1))%prg (accum_hatom_in_frm p1)) = maxs (L.map (maxs ∘ (fvs_trm ∘ sigma2))%prg (accum_hatom_in_frm p2))).
   do 2 rewrite ENOUGH. eapply maxs_ext. intros z. do 2 rewrite in_flat_map.
   unfold "∘"%prg. split; intros (y&IN&IN').
@@ -791,40 +805,40 @@ Proof.
   revert sigma sigma'. frm_ind p; simpl; i.
   - f_equal; eapply hsubst_compose_trms_spec.
   - f_equal; eapply hsubst_compose_trm_spec.
-  - done.
-  - done.
+  - now rewrite IH1.
+  - now rewrite IH1, IH2.
   - enough (ENOUGH : hchi_frm sigma' (hsubst_frm sigma (All_frm y p1)) = hchi_frm (hsubst_compose sigma sigma') (All_frm y p1)).
     { revert ENOUGH.
       set (x := hchi_frm sigma (All_frm y p1)).
       set (z := hchi_frm (hsubst_compose sigma sigma') (All_frm y p1)).
       set (w := hchi_frm sigma' (All_frm x (hsubst_frm (cons_hsubst (inl y) (Var_trm x) sigma) p1))).
-      i. rewrite <- IH1. assert (EQ : z = w) by done. subst z. f_equal; trivial.
+      intros ENOUGH. rewrite <- IH1. assert (EQ : z = w) by now symmetry. subst z. f_equal; trivial.
       eapply equiv_hsubst_in_frm_implies_hsubst_frm_same.
       unfold equiv_hsubst_in_frm. ii.
       rewrite <- distr_hcompose_one with (p := p1).
-      - ss!.
+      - now rewrite EQ.
       - pose proof (claim1 := hchi_frm_is_fresh_in_hsubst). unfold frm_is_fresh_in_hsubst in claim1.
-        eapply forallb_forall. intros u u_in. rewrite L.in_remove_iff in u_in. destruct u_in as [u_in NE].
+        rewrite forallb_forall. intros u u_in. rewrite L.in_remove_iff in u_in. destruct u_in as [u_in NE].
         unfold "∘"%prg. rewrite negb_true_iff.
         enough (WTS : occurs_free_in_trm (inl x) (sigma u) <> true) by now destruct (occurs_free_in_trm (inl x) (sigma u)).
         intros CONTRA. rewrite occurs_free_in_trm_iff in CONTRA. rewrite in_accum_hatom_in_trm_iff_is_free_in_trm in CONTRA.
-        specialize claim1 with (p := All_frm y p1) (sigma := sigma). unfold "∘"%prg in claim1. rewrite forallb_forall in claim1.
+        pose proof (claim1 (All_frm y p1) sigma) as claim3. unfold "∘"%prg in claim3. rewrite forallb_forall in claim3.
         assert (claim2: In u (accum_hatom_in_frm (All_frm y p1))) by ss!.
-        apply claim1 in claim2. ss!.
+        apply claim3 in claim2. ss!.
       - ss!.
     }
     eapply hchi_frm_ext. intros z. split.
     + simpl. unfold occurs_free_in_frm_wrt. intros [x [FREE FREE']]. simpl in FREE.
       rewrite andb_true_iff in FREE. rewrite negb_true_iff in FREE. rewrite eqb_neq in FREE.
-      destruct FREE as [FREE NE]. apply occurs_free_in_frm_wrt_iff in FREE. unfold free_in_frm_wrt in FREE.
+      destruct FREE as [FREE NE]. rewrite <- occurs_free_in_frm_wrt_iff in FREE. unfold free_in_frm_wrt in FREE.
       destruct FREE as [w [FREE1 FREE2]]. unfold cons_hsubst in FREE2. unfold eqb in FREE2. destruct (B.decide (w = (inl y))) as [w_eq_y | w_ne_y].
-      * unfold occurs_free_in_trm in FREE2. rewrite eqb_eq in FREE2. subst. done.
+      * unfold occurs_free_in_trm in FREE2. rewrite eqb_eq in FREE2. congruence.
       * exists w. simpl. rewrite andb_true_iff. rewrite negb_true_iff. rewrite eqb_neq. split; try tauto.
-        eapply occurs_free_in_trm_wrt_iff. done.
+        setoid_rewrite <- occurs_free_in_trm_wrt_iff. exists x. now split.
     + intros [x [FREE FREE']]. simpl in FREE. rewrite andb_true_iff in FREE. rewrite negb_true_iff in FREE. rewrite eqb_neq in FREE. destruct FREE as [FREE NE].
-      apply occurs_free_in_trm_wrt_iff in FREE'. destruct FREE' as [u [FREE' FREE'']]. exists u. split.
-      * eapply occurs_free_in_frm_wrt_iff. exists x. simpl. rewrite andb_true_iff. rewrite negb_true_iff. rewrite eqb_neq. done.
-      * done.
+      setoid_rewrite <- occurs_free_in_trm_wrt_iff in FREE'. destruct FREE' as [u [FREE' FREE'']]. exists u. split.
+      * rewrite <- occurs_free_in_frm_wrt_iff. exists x. simpl. rewrite andb_true_iff. rewrite negb_true_iff. rewrite eqb_neq. repeat split; assumption.
+      * exact FREE''.
 Qed.
 
 Lemma hcompose_one_hsubst_frm (x1 : hatom) (t1 : trm L') (sigma : hsubst) (p : frm L')
@@ -893,46 +907,47 @@ Theorem subst_hsubst_compat_in_frm (s : subst L') (sigma : hsubst) (p : frm L')
   : subst_frm s p = hsubst_frm sigma p.
 Proof.
   revert s sigma SIM. revert p.
-  assert (LEMMA : forall A : Set, forall xs : list A, forall f: A -> list ivar, maxs (L.map (maxs ∘ f)%prg xs) = maxs (L.flat_map f xs)).
+  assert (LEMMA : forall A : Type@{Set_u}, forall xs : list A, forall f: A -> list ivar, maxs (L.map (maxs ∘ f)%prg xs) = maxs (L.flat_map f xs)).
   { intros A. induction xs; simpl; i; eauto. unfold "∘"%prg. rewrite maxs_app. f_equal. eauto. }
   frm_ind p; simpl; i.
   - f_equal. eapply subst_hsubst_compat_in_trms. done.
   - f_equal; eapply subst_hsubst_compat_in_trm; done.
-  - f_equal. done.
-  - f_equal; done.
+  - f_equal. apply IH1. exact SIM.
+  - f_equal; [apply IH1 | apply IH2]; exact SIM.
   - assert (claim : chi_frm s (All_frm y p1) = hchi_frm sigma (All_frm y p1)).
-    { unfold hchi_frm, chi_frm. f_equal. f_equal.
+    { unfold hchi_frm, chi_frm. f_equal. f_equal. f_equal.
       change (maxs (L.map (maxs ∘ (fvs_trm ∘ s))%prg (fvs_frm (All_frm y p1))) = maxs (L.map (maxs ∘ (fvs_trm ∘ sigma))%prg (accum_hatom_in_frm (All_frm y p1)))).
       do 2 rewrite LEMMA. eapply maxs_ext. intros z. do 2 rewrite in_flat_map. unfold "∘"%prg.
       split; intros (x&IN&IN').
       - rewrite fv_is_free_in_frm in IN. simpl in IN. rewrite andb_true_iff, negb_true_iff, Nat.eqb_neq in IN. destruct IN as [IN NE].
-        specialize SIM with (z := inl x). simpl in SIM.
-        exists (inl x). rewrite <- SIM. split; trivial.
-        rewrite in_accum_hatom_in_frm_iff_is_free_in_frm. done.
+        pose proof (SIM (inl x)) as SIM_x. simpl in SIM_x.
+        exists (inl x). rewrite <- SIM_x. split; trivial.
+        rewrite in_accum_hatom_in_frm_iff_is_free_in_frm. simpl.
+        rewrite andb_true_iff, negb_true_iff, Nat.eqb_neq. now split.
       - destruct x as [x | c].
-        + rewrite in_accum_hatom_in_frm_iff_is_free_in_frm in IN. specialize SIM with (z := inl x). simpl in SIM.
-          exists x. rewrite SIM. split; done.
-        + specialize SIM with (z := inr c). simpl in SIM.
-          rewrite <- SIM in IN'. simpl in IN'. done. 
+        + rewrite in_accum_hatom_in_frm_iff_is_free_in_frm in IN. pose proof (SIM (inl x)) as SIM_x. simpl in SIM_x.
+          exists x. rewrite SIM_x. split; [now rewrite fv_is_free_in_frm | exact IN'].
+        + pose proof (SIM (inr c)) as SIM_c. simpl in SIM_c.
+          rewrite <- SIM_c in IN'. simpl in IN'. contradiction.
     }
     f_equal; trivial. rewrite claim. eapply IH1. intros [x | c]; simpl.
     + unfold cons_hsubst, cons_subst. destruct (eqb (inl x) (inl y)) as [ | ] eqn : H_OBS.
-      { rewrite eqb_eq in H_OBS. inv H_OBS. destruct (B.decide (y = y)); try done. }
-      { rewrite eqb_neq in H_OBS. destruct (B.decide (x = y)); try done. eapply SIM with (z := inl x). }
+      { rewrite eqb_eq in H_OBS. inv H_OBS. destruct (B.decide (y = y)); [reflexivity | contradiction]. }
+      { rewrite eqb_neq in H_OBS. destruct (B.decide (x = y)); [congruence | ]. eapply SIM with (z := inl x). }
     + unfold cons_hsubst, cons_subst. unfold eqb.
       destruct (B.decide ((inr c) = (inl y))) as [EQ | NE].
       { inv EQ. }
       { eapply SIM with (z := inr c). }
 Qed.
 
-Definition replace_constant_in_trm (c : Henkin_constants) (ct : trm L') (t : trm L') : trm L' :=
-  hsubst_trm (one_hsubst (inr c) ct) t.
+Definition replace_constant_in_trm (c : Henkin_constants) (ct : trm L') : trm L' -> trm L' :=
+  hsubst_trm (one_hsubst (inr c) ct).
 
-Definition replace_constant_in_trms {n : nat} (c : Henkin_constants) (ct : trm L') (ts : trms L' n) : trms L' n :=
-  hsubst_trms (one_hsubst (inr c) ct) ts.
+Definition replace_constant_in_trms {n : nat} (c : Henkin_constants) (ct : trm L') : trms L' n -> trms L' n :=
+  hsubst_trms (one_hsubst (inr c) ct).
 
-Definition replace_constant_in_frm (c : Henkin_constants) (ct : trm L') (p : frm L') : frm L' :=
-  hsubst_frm (one_hsubst (inr c) ct) p.
+Definition replace_constant_in_frm (c : Henkin_constants) (ct : trm L') : frm L' -> frm L' :=
+  hsubst_frm (one_hsubst (inr c) ct).
 
 Theorem replace_constant_in_frm_compat_subst (c : Henkin_constants) (ct : trm L') (s : subst L') (p : frm L')
   (FRESH : forall x : ivar, is_free_in_trm x ct = true -> hsubst_trm (one_hsubst (inr c) ct) (s x) = Var_trm x)
@@ -949,7 +964,7 @@ Proof.
     + rewrite eqb_eq in H_OBS. inv H_OBS. unfold replace_constant_in_trm.
       rewrite <- nil_hsubst_trm. eapply equiv_hsubst_in_trm_implies_hsubst_trm_same.
       intros [x | c'] OCCURS.
-      * apply occurs_free_in_trm_iff, in_accum_hatom_in_trm_iff_is_free_in_trm, fv_is_free_in_trm in OCCURS. simpl. eapply FRESH. done.
+      * rewrite occurs_free_in_trm_iff, in_accum_hatom_in_trm_iff_is_free_in_trm, <- fv_is_free_in_trm in OCCURS. simpl. eapply FRESH. done.
       * done.
     + simpl. reflexivity.
 Qed.
@@ -970,10 +985,10 @@ Proof.
   rewrite replace_constant_in_frm_compat_subst.
   - eapply equiv_subst_in_frm_implies_subst_frm_same. unfold "∘"%prg. ii.
     unfold replace_constant_in_trm, one_hsubst, one_subst, cons_hsubst, cons_subst.
-    destruct (B.decide (z = x)); try done.
-  - intros z FREE. apply fv_is_free_in_trm in FREE. simpl in FREE. destruct FREE as [-> | []].
+    destruct (B.decide (z = x)); reflexivity.
+  - intros z FREE. rewrite <- fv_is_free_in_trm in FREE. simpl in FREE. destruct FREE as [-> | []].
     unfold one_subst, nil_subst, cons_subst. unfold one_hsubst, cons_hsubst, nil_hsubst.
-    destruct (B.decide (z = x)); try done.
+    destruct (B.decide (z = x)); [congruence | reflexivity].
 Qed.
 
 End HSUBST.
@@ -1113,7 +1128,7 @@ Qed.
 Lemma twilight_chi_frm sigma (p : frm L')
   : hchi_frm sigma p = chi_frm (twilight sigma) (twilight_frm p).
 Proof.
-  unfold hchi_frm, chi_frm, twilight. f_equal. f_equal. eapply maxs_ext. intros n. split.
+  unfold hchi_frm, chi_frm, twilight. f_equal. f_equal. f_equal. eapply maxs_ext. intros n. split.
   - s!. intros [[x | hc] [EQ IN]].
     + exists (x * 2). exploit (@div_mod_uniqueness (x * 2) 2 x 0). rewrite Nat.mul_comm. lia. lia.
       intros [-> ->]. simpl. unfold id. rewrite EQ. split; trivial. s!. rewrite <- twilight_frm_fvs. now rewrite in_accum_hatom_in_frm_iff_is_free_in_frm in IN.
@@ -1158,8 +1173,8 @@ Proof.
   - trms_ind ts; simpl; ii.
     + rewrite subst_trms_unfold. reflexivity.
     + rewrite subst_trms_unfold. f_equal.
-      * eapply untwilight_trm. intros c. specialize HENKIN_FREE with (c := c). s!. exact (proj1 HENKIN_FREE).
-      * eapply IH. intros c. specialize HENKIN_FREE with (c := c). s!. exact (proj2 HENKIN_FREE).
+      * eapply untwilight_trm. intros c. pose proof (HENKIN_FREE c) as HENKIN_FREE_c. s!. exact (proj1 HENKIN_FREE_c).
+      * eapply IH. intros c. pose proof (HENKIN_FREE c) as HENKIN_FREE_c. s!. exact (proj2 HENKIN_FREE_c).
 Qed.
 
 Lemma untwilight_frm (p : frm L')
@@ -1168,9 +1183,11 @@ Lemma untwilight_frm (p : frm L')
 Proof.
   frm_ind p.
   - simpl. econs. eapply untwilight_trms. intros c. exact (HENKIN_FREE c).
-  - simpl. econs; eapply untwilight_trm; intros c; specialize HENKIN_FREE with (c := c); ss!.
+  - simpl. econs; eapply untwilight_trm; intros c; pose proof (HENKIN_FREE c) as HENKIN_FREE_c; ss!.
   - simpl. econs. eapply IH1; intros c; exact (HENKIN_FREE c).
-  - simpl. econs; [eapply IH1 | eapply IH2]; intros c; specialize HENKIN_FREE with (c := c); ss!.
+  - simpl. econs.
+    + eapply IH1. intros c. pose proof (HENKIN_FREE c) as HENKIN_FREE_c. s!. exact (proj1 HENKIN_FREE_c).
+    + eapply IH2. intros c. pose proof (HENKIN_FREE c) as HENKIN_FREE_c. s!. exact (proj2 HENKIN_FREE_c).
   - simpl. rewrite IH1. 2:{ intros c. exact (HENKIN_FREE c). } eapply alpha_All_frm with (z := 2 * y).
     + rewrite Nat.mul_comm. eapply alpha_equiv_eq_intro. do 2 rewrite <- subst_compose_frm_spec. eapply equiv_subst_in_frm_implies_subst_frm_same.
       intros u u_free. unfold subst_compose, one_subst, cons_subst, nil_subst. rewrite subst_trm_unfold with (t := Var_trm _). destruct (B.decide (u = y)) as [EQ1 | NE1].
@@ -1179,9 +1196,9 @@ Proof.
         exploit (@chi_frm_not_free L' (fun z : ivar => Var_trm (z * 2)) (All_frm y p1) u).
         { s!. split; trivial. }
         intros claim. rewrite <- EQ3 in claim. rewrite is_free_in_trm_unfold in claim. rewrite Nat.eqb_neq in claim. contradiction.
-    + ss!.
+    + rewrite is_free_in_frm_unfold, Nat.eqb_refl. apply andb_false_r.
     + set (s := fun z : ivar => Var_trm (z * 2)). set (chi := (chi_frm s (All_frm y p1))). s!. destruct (B.decide ((2 * y) = chi)) as [EQ1 | NE1]; [right | left]; trivial.
-      eapply frm_is_fresh_in_subst_iff. unfold frm_is_fresh_in_subst. s!. intros u u_free. destruct (B.decide (u = y)) as [EQ2 | NE2]; s!; lia.
+      rewrite <- frm_is_fresh_in_subst_iff. unfold frm_is_fresh_in_subst. s!. intros u u_free. destruct (B.decide (u = y)) as [EQ2 | NE2]; s!; lia.
 Qed.
 
 Lemma twilight_trm_spec (t : trm L')
@@ -1226,7 +1243,7 @@ Proof.
         intros claim. rewrite claim in x_free. discriminate.
     + ss!.
     + s!. set (hchi := hchi_frm s (All_frm y p1)). destruct (B.decide ((2 * y) = hchi)) as [EQ1 | NE1]; [right | left]; trivial.
-      eapply frm_is_fresh_in_hsubst_iff. unfold frm_is_fresh_in_hsubst. s!. intros u u_free. rewrite negb_true_iff.
+      rewrite <- frm_is_fresh_in_hsubst_iff. unfold frm_is_fresh_in_hsubst. s!. intros u u_free. rewrite negb_true_iff.
       unfold cons_hsubst. destruct (eqb _ _) as [ | ] eqn: H_OBS.
       * ss!.
       * rewrite eqb_neq in H_OBS. unfold s. destruct u as [x | hc]; ss!.

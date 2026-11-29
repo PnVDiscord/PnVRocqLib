@@ -176,7 +176,7 @@ Proof.
   induction tr; simpl; auto. rewrite length_app. simpl. lia.
 Qed.
 
-Ltac split_balance :=
+#[local] Tactic Notation "split_balance" :=
   repeat first
   [ progress cbn [height]
   | match goal with
@@ -244,7 +244,7 @@ Proof.
   econs; eauto.
 Qed.
 
-Ltac unpack_balanced :=
+#[local] Tactic Notation "unpack_balanced" :=
   repeat (
     match goal with
     | [ H : balanced (Node _ _ _ _) |- _ ] => rewrite balanced_node_iff in H; destruct H as (? & ? & ? & ?)
@@ -262,15 +262,18 @@ Ltac unpack_balanced :=
     end
   ); i.
 
-Ltac create_balances :=
-  first
-  [ assumption
-  | eapply create_balanced;
-    [ create_balances
-    | create_balances
-    | cbn [create height]; des_ifs; lia
+#[local] Tactic Notation "create_balances" :=
+  let rec go :=
+    first
+    [ assumption
+    | eapply create_balanced;
+      [ go
+      | go
+      | cbn [create height]; des_ifs; lia
+      ]
     ]
-  ].
+  in
+  go.
 
 Lemma bal_balanced_height (l : tree A) (x : A) (r : tree A)
   (LEFT : balanced l)
@@ -309,7 +312,7 @@ Lemma grow_height (l : Z) (r : Z) (l' : Z) (r' : Z) (b : Z)
   (EXACT : (-2 <= l' - r' <= 2)%Z -> b = (Z.max l' r' + 1)%Z)
   : (0 <= b - (Z.max l r + 1) <= 1)%Z.
 Proof.
-  obtain [HH1 | HH1] with (-2)%Z (l' - r')%Z by Z_le_dec; obtain [HH2 | HH2] with (l' - r')%Z 2%Z by Z_le_dec; lia.
+  pose proof (Z_le_dec (-2) (l' - r')) as [HH1 | HH1]; pose proof (Z_le_dec (l' - r') 2) as [HH2 | HH2]; lia.
 Qed.
 
 Lemma shrink_height (l : Z) (r : Z) (l' : Z) (r' : Z) (b : Z)
@@ -320,7 +323,7 @@ Lemma shrink_height (l : Z) (r : Z) (l' : Z) (r' : Z) (b : Z)
   (EXACT : (-2 <= l' - r' <= 2)%Z -> b = (Z.max l' r' + 1)%Z)
   : (0 <= (Z.max l r + 1) - b <= 1)%Z.
 Proof.
-  obtain [HH1 | HH1] with (-2)%Z (l' - r')%Z by Z_le_dec; obtain [HH2 | HH2] with (l' - r')%Z 2%Z by Z_le_dec; lia.
+  pose proof (Z_le_dec (-2) (l' - r')) as [HH1 | HH1]; pose proof (Z_le_dec (l' - r') 2) as [HH2 | HH2]; lia.
 Qed.
 
 Lemma remove_min_balanced_height (l : tree A) (x : A) (r : tree A) (h : Z) (tr : tree A) (m : A)
@@ -331,7 +334,7 @@ Proof.
   revert_until l; induction l as [ | ll IH_ll lx lr IH_lr lh]; simpl; i.
   - rewrite balanced_node_iff in BALANCED. des; simpl in *; clarify. split; auto.
     find* NONNEG by balanced_height_nonnegative. lia.
-  - rewrite balanced_node_iff in BALANCED. find* (LEFT & RIGHT & RANGE & CACHE) by BALANCED.
+  - rewrite balanced_node_iff in BALANCED. pose proof BALANCED as (LEFT & RIGHT & RANGE & CACHE).
     des_ifs. obtain [LEFT' DELTA] with LEFT by IH_ll. simpl height in *.
     obtain (AVL & BOUND & EXACT) with x LEFT' RIGHT by bal_balanced_height. split; auto.
     eapply shrink_height with (l := lh) (r := height r); eauto; lia.
@@ -366,7 +369,7 @@ Lemma add_raw_balanced_height (cmp : A -> A -> comparison) (x : A) (tr : tree A)
 Proof.
   revert BALANCED; induction tr as [ | l IH_l y r IH_r h]; simpl; i.
   - split; [eapply create_balanced; eauto using balanced_leaf | ]; simpl; lia.
-  - rewrite balanced_node_iff in BALANCED. find* (LEFT & RIGHT & RANGE & CACHE) by BALANCED.
+  - rewrite balanced_node_iff in BALANCED. pose proof BALANCED as (LEFT & RIGHT & RANGE & CACHE).
     destruct (cmp x y).
     + split; [rewrite balanced_node_iff; auto | simpl; lia].
     + obtain [LEFT' DELTA] with LEFT by IH_l.
@@ -385,7 +388,7 @@ Lemma remove_raw_balanced_height (cmp : A -> comparison) (tr : tree A)
 Proof.
   revert BALANCED; induction tr as [ | l IH_l x r IH_r h]; simpl; i.
   - split; auto; lia.
-  - rewrite balanced_node_iff in BALANCED. find* (LEFT & RIGHT & RANGE & CACHE) by BALANCED.
+  - rewrite balanced_node_iff in BALANCED. pose proof BALANCED as (LEFT & RIGHT & RANGE & CACHE).
     destruct (cmp x).
     + obtain [AVL BOUND] with LEFT RIGHT RANGE by merge_balanced_height. split; auto; lia.
     + obtain [LEFT' DELTA] with LEFT by IH_l.
@@ -408,8 +411,8 @@ Record t (A : Type) : Type :=
   } as X.
 
 #[global] Arguments mk {A} root root_balanced.
-#[global] Arguments root {A} X.
-#[global] Arguments root_balanced {A} X.
+#[global] Arguments root {A}.
+#[global] Arguments root_balanced {A}.
 
 Section METHODS.
 
@@ -467,8 +470,8 @@ Lemma size_balanced_depth_lower (tr : tree A)
   : forall h, depth tr = S h -> 2 ^ h <= size tr.
 Proof.
   induction tr as [ | l IH_l x r IH_r cache]; simpl; i; try congruence.
-  find* (LEFT & RIGHT & SIZES) by BALANCE. inv H.
-  obtain [LE | GE] with (depth l) (depth r) by Nat.le_ge_cases.
+  pose proof BALANCE as (LEFT & RIGHT & SIZES). inv H.
+  pose proof (Nat.le_ge_cases (depth l) (depth r)) as [LE | GE].
   - rewrite Nat.max_r by exact LE.
     destruct (depth r) as [ | h] eqn: HEIGHT.
     + simpl; lia.
@@ -486,7 +489,7 @@ Lemma size_balanced_depth_log (tr : tree A)
   (POS : 0 < size tr)
   : depth tr = S (Nat.log2 (size tr)).
 Proof.
-  obtain UPPER with tr by size_below_depth_power.
+  pose proof (size_below_depth_power tr) as UPPER.
   destruct (depth tr) as [ | h] eqn: HEIGHT.
   - simpl in *; lia.
   - obtain LOWER with BALANCE HEIGHT by size_balanced_depth_lower.
@@ -501,13 +504,13 @@ Lemma size_balanced_depth_step (tr1 : tree A) (tr2 : tree A)
   (SIZES : size tr1 <= size tr2 <= S (size tr1))
   : depth tr1 <= depth tr2 <= S (depth tr1).
 Proof.
-  obtain [ZERO | NONZERO] with (size tr1) O by Nat.eq_dec.
+  pose proof (Nat.eq_dec (size tr1) O) as [ZERO | NONZERO].
   - destruct tr1; [ | simpl in ZERO; lia].
     destruct tr2 as [ | l x r h]; [simpl; lia | simpl size in SIZES].
     assert (EMPTY_l : l = Leaf).
-    { destruct l; ss!. }
+    { destruct l; [reflexivity | simpl in SIZES; lia]. }
     assert (EMPTY_r : r = Leaf).
-    { destruct r; ss!. }
+    { destruct r; [reflexivity | simpl in SIZES; lia]. }
     subst l r. simpl. lia.
   - assert (POS1 : 0 < size tr1) by lia.
     assert (POS2 : 0 < size tr2) by lia.
@@ -515,7 +518,7 @@ Proof.
     rewrite size_balanced_depth_log with (tr := tr2) by eauto.
     obtain LOWER with (proj1 SIZES) by Nat.log2_le_mono.
     obtain UPPER with (proj2 SIZES) by Nat.log2_le_mono.
-    obtain STEP with (size tr1) by Nat.log2_succ_le. lia.
+    pose proof (Nat.log2_succ_le (size tr1)) as STEP. lia.
 Qed.
 
 Lemma div2_split (n : nat)
@@ -532,7 +535,7 @@ Lemma binary_split (n : N)
 Proof.
   rewrite !N2Nat.inj_div2, N2Nat.inj_pred.
   destruct (N.to_nat n) as [ | k]; [lia | simpl Nat.pred].
-  obtain [SUM BALANCE] with k by div2_split. split; [lia | exact BALANCE].
+  pose proof (div2_split k) as [SUM BALANCE]. split; [lia | exact BALANCE].
 Qed.
 
 Fixpoint build (fuel : nat) (n : N) (xs : list A) {struct fuel} : tree A * list A :=
@@ -565,7 +568,7 @@ Proof.
       obtain [SUM BALANCE] with POS by binary_split.
       obtain SPEC_l with (N.div2 (Npos p)) xs by IH.
       destruct (build fuel (N.div2 (Npos p)) xs) as [l middle].
-      find* (AVL_l & BALANCE_l & SIZE_l & EQ_l) by SPEC_l.
+      pose proof SPEC_l as (AVL_l & BALANCE_l & SIZE_l & EQ_l).
       destruct middle as [ | x rest].
       { rewrite app_nil_r in EQ_l.
         obtain LENGTH with EQ_l by (f_equal (@length A)).
@@ -577,7 +580,7 @@ Proof.
         }
         obtain SPEC_r with (N.div2 (N.pred (Npos p))) rest by IH.
         destruct (build fuel (N.div2 (N.pred (Npos p))) rest) as [r suffix].
-        find* (AVL_r & BALANCE_r & SIZE_r & EQ_r) by SPEC_r. splits.
+        pose proof SPEC_r as (AVL_r & BALANCE_r & SIZE_r & EQ_r). splits.
         - eapply create_balanced; auto.
           rewrite balanced_height_depth by exact AVL_l. rewrite balanced_height_depth by exact AVL_r.
           assert (SIZES : size r <= size l <= S (size r)) by now rewrite SIZE_l, SIZE_r; des; lia.
@@ -618,7 +621,7 @@ Proof.
   { unfold n. rewrite binary_length_spec. cbn. lia. }
   obtain SPEC with (length xs) n xs by build_spec.
   destruct (build (length xs) n xs) as [tr suffix]. simpl in *.
-  find* (AVL & BALANCE & SIZE' & EQ) by SPEC.
+  pose proof SPEC as (AVL & BALANCE & SIZE' & EQ).
   assert (NIL : suffix = []).
   { obtain LENGTH with EQ by (f_equal (@length A)).
     rewrite length_app, length_elements in LENGTH.
@@ -632,7 +635,7 @@ Lemma balanced_height_min_depth (tr : tree A)
   : (height tr <= 3 * Z.of_nat (min_depth tr))%Z.
 Proof.
   induction BALANCED; cbn [height min_depth]; [lia | ].
-  obtain [LE | GE] with (min_depth l) (min_depth r) by Nat.le_ge_cases.
+  pose proof (Nat.le_ge_cases (min_depth l) (min_depth r)) as [LE | GE].
   - rewrite Nat.min_l by exact LE. rewrite Nat2Z.inj_succ. des_ifs; lia.
   - rewrite Nat.min_r by exact GE. rewrite Nat2Z.inj_succ. des_ifs; lia.
 Qed.
@@ -653,7 +656,7 @@ Theorem balanced_depth_bound (tr : tree A)
 Proof.
   obtain HEIGHT with BALANCED by balanced_height_min_depth.
   obtain DEPTH with BALANCED by balanced_height_depth. rewrite DEPTH in HEIGHT.
-  obtain SIZE with tr by min_depth_size.
+  pose proof (min_depth_size tr) as SIZE.
   rewrite Nat.log2_le_pow2 in SIZE by lia. lia.
 Qed.
 
@@ -682,7 +685,7 @@ Theorem lookup_steps_logarithmic (X : t A)
   : lookup_steps X.(root) <= 3 * Nat.log2 (S (length (data X))).
 Proof.
   rewrite data_elements, length_elements.
-  obtain STEPS with X.(root) by lookup_steps_depth.
+  pose proof (lookup_steps_depth X.(root)) as STEPS.
   obtain DEPTH with X.(root_balanced) by balanced_depth_bound.
   lia.
 Qed.
@@ -849,7 +852,7 @@ Proof.
   revert SORTED. induction tr as [ | l IH_l y r IH_r h]; i; [reflexivity | ].
   cbn [elements] in SORTED.
   obtain (SORTED_l & SORTED_yr & CROSS) with SORTED by sorted_app_inv.
-  rewrite OrderedList.sorted_cons_iff in SORTED_yr. find* (SORTED_y & SORTED_r) by SORTED_yr.
+  rewrite OrderedList.sorted_cons_iff in SORTED_yr. pose proof SORTED_yr as (SORTED_y & SORTED_r).
   assert (LEFT : forall x, L.In x (elements l) -> compare (key x) (key y) = Lt).
   { ii. eapply CROSS; eauto. now left. }
   cbn [lookup_raw elements]. destruct (compare k (key y)) eqn: OBS.
@@ -869,7 +872,7 @@ Proof.
   revert SORTED. induction tr as [ | l IH_l y r IH_r h]; i; [reflexivity | ].
   cbn [elements] in SORTED.
   obtain (SORTED_l & SORTED_yr & CROSS) with SORTED by sorted_app_inv.
-  rewrite OrderedList.sorted_cons_iff in SORTED_yr. find* (SORTED_y & SORTED_r) by SORTED_yr.
+  rewrite OrderedList.sorted_cons_iff in SORTED_yr. pose proof SORTED_yr as (SORTED_y & SORTED_r).
   assert (LEFT : forall z, L.In z (elements l) -> compare (key z) (key y) = Lt).
   { ii. eapply CROSS; eauto. now left. }
   cbn [add_raw]. destruct (compare (key x) (key y)) eqn: OBS.
@@ -891,7 +894,7 @@ Proof.
   revert SORTED. induction tr as [ | l IH_l y r IH_r h]; i; [reflexivity | ].
   cbn [elements] in SORTED.
   obtain (SORTED_l & SORTED_yr & CROSS) with SORTED by sorted_app_inv.
-  rewrite OrderedList.sorted_cons_iff in SORTED_yr. find* (SORTED_y & SORTED_r) by SORTED_yr.
+  rewrite OrderedList.sorted_cons_iff in SORTED_yr. pose proof SORTED_yr as (SORTED_y & SORTED_r).
   assert (LEFT : forall x, L.In x (elements l) -> compare (key x) (key y) = Lt).
   { ii. eapply CROSS; eauto. now left. }
   cbn [remove_raw]. destruct (compare k (key y)) eqn: OBS.
@@ -906,7 +909,7 @@ Proof.
     + ii. eapply compare_ge_gt_left; eauto; congruence.
 Qed.
 
-Theorem lookup_data (k : K) (X : t A)
+Theorem lookup_data (k : K) (X : BalancedTree.t A)
   (SORTED : isSorted compare (L.map key (data X)) = true)
   : lookup (fun x => compare k (key x)) X = OrderedList.lookup key k (data X).
 Proof.
@@ -914,7 +917,7 @@ Proof.
   eapply lookup_raw_elements; eauto.
 Qed.
 
-Theorem data_add (x : A) (X : t A)
+Theorem data_add (x : A) (X : BalancedTree.t A)
   (SORTED : isSorted compare (L.map key (data X)) = true)
   : data (add (fun a => fun b => compare (key a) (key b)) x X) = OrderedList.insert key x (data X).
 Proof.
@@ -923,7 +926,7 @@ Proof.
   eapply add_raw_elements; eauto.
 Qed.
 
-Theorem data_remove (k : K) (X : t A)
+Theorem data_remove (k : K) (X : BalancedTree.t A)
   (SORTED : isSorted compare (L.map key (data X)) = true)
   : data (remove (fun x => compare k (key x)) X) = OrderedList.remove key k (data X).
 Proof.

@@ -114,7 +114,7 @@ Qed.
 Lemma eqITree_reflexivity
   : B.Rel_id \subseteq eqITreeF' bot_lattice.
 Proof.
-  eapply paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice B.Rel_id).
+  setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice B.Rel_id).
   rewrite <- paco_fold. intros [lhs rhs] lhs_eq_rhs. repeat red. do 2 red in lhs_eq_rhs.
   destruct lhs.(observe) as [r1 | t1 | X1 e1 k1] eqn: H_lhs_obs; destruct rhs.(observe) as [r2 | t2 | X2 e2 k2] eqn: H_rhs_obs; try congruence.
   - econstructor 1. replace r2 with r1 by congruence. reflexivity.
@@ -126,19 +126,19 @@ Qed.
 Lemma eqITree_symmetry
   : B.Rel_flip (eqITreeF' bot_lattice) \subseteq eqITreeF' bot_lattice.
 Proof.
-  eapply paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (B.Rel_flip (eqITreeF' bot_lattice))).
+  setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (B.Rel_flip (eqITreeF' bot_lattice))).
   rewrite <- paco_fold. intros [lhs rhs] lhs_eq_rhs. apply paco_unfold in lhs_eq_rhs; eauto with *. repeat red in lhs_eq_rhs. repeat red.
   destruct lhs_eq_rhs as [r1 r2 REL | t1 t2 REL | X e k1 k2 REL].
   - econstructor 1. symmetry; eauto with *.
-  - econstructor 2. apply E.in_union_iff in REL. destruct REL as [REL | REL]; [inversion REL | left; right]; eauto with *.
-  - econstructor 3. intros x. specialize REL with (x := x).
-    apply E.in_union_iff in REL. destruct REL as [REL | REL]; [inversion REL | left; right]; eauto with *.
+  - econstructor 2. setoid_rewrite E.in_union_iff in REL. destruct REL as [REL | REL]; [inversion REL | left; right]; eauto with *.
+  - econstructor 3. intros x. pose proof (REL x) as REL_x.
+    setoid_rewrite E.in_union_iff in REL_x. destruct REL_x as [REL_x | REL_x]; [inversion REL_x | left; right]; eauto with *.
 Qed.
 
 Lemma eqITree_transitivity
   : B.Rel_compose (eqITreeF' bot_lattice) (eqITreeF' bot_lattice) \subseteq eqITreeF' bot_lattice.
 Proof.
-  eapply paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (B.Rel_compose (eqITreeF' bot_lattice) (eqITreeF' bot_lattice))).
+  setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (B.Rel_compose (eqITreeF' bot_lattice) (eqITreeF' bot_lattice))).
   assert (INIT : eqITreeF (join_lattice bot_lattice (eqITreeF' bot_lattice)) =< eqITreeF (join_lattice Rel_focus (eqITreeF' Rel_focus))).
   { eapply eqITreeF_isMonotonic1. intros [lhs rhs] [lhs_eq_rhs | lhs_eq_rhs]; [inversion lhs_eq_rhs | right]. eapply paco_preserves_monotonicity with (x1 := bot_lattice); eauto with *. eapply bot_lattice_spec. now ii. }
   rewrite <- paco_fold. intros [lhs rhs] [t [lhs_eq_t t_eq_rhs]]. apply paco_unfold in lhs_eq_t; eauto with *. apply paco_unfold in t_eq_rhs; eauto with *. repeat red in lhs_eq_t, t_eq_rhs |- *.
@@ -153,8 +153,8 @@ Proof.
   - rewrite <- H_t_obs in lhs_eq_t, t_eq_rhs. revert H_t_obs. destruct t_eq_rhs as [r2' r2 REL2 | t2' t2 REL | X2 e2 k2' k2 REL2]; try congruence.
     ii. rewrite H_t_obs in lhs_eq_t. destruct lhs_eq_t as [r1 r1' REL1 | t1 t1' REL1 | X1 e1 k1 k1' REL1]; try congruence. 
     apply VisF_eq_VisF_elim in H_t_obs. destruct H_t_obs as [<- H_EQ]. simpl in H_EQ. inv H_EQ. rename e1 into e, k1' into k.
-    econstructor 3. intros x. specialize REL1 with (x := x). specialize REL2 with (x := x).
-    apply E.in_union_iff in REL1, REL2. destruct REL1 as [REL1 | REL1]; [inversion REL1 | ]. destruct REL2 as [REL2 | REL2]; [inversion REL2 | ].
+    econstructor 3. intros x. pose proof (REL1 x) as REL1_x. pose proof (REL2 x) as REL2_x.
+    apply E.in_union_iff in REL1_x, REL2_x. destruct REL1_x as [REL1_x | REL1_x]; [inversion REL1_x | ]. destruct REL2_x as [REL2_x | REL2_x]; [inversion REL2_x | ].
     left. right. exists (k x); eauto with *.
 Qed.
 
@@ -225,7 +225,7 @@ Theorem obs_eq_obs_implies_eqITree {R : Type} (lhs : itree E R) (rhs : itree E R
   (obs_eq_obs : lhs.(observe) = rhs.(observe))
   : lhs == rhs.
 Proof.
-  eapply eqITree_iff_itreeBisim; constructor.
+  setoid_rewrite eqITree_iff_itreeBisim; constructor.
   replace rhs.(observe) with lhs.(observe) by exact (obs_eq_obs).
   eapply eqITree_iff_itreeBisim; reflexivity.
 Qed.
@@ -291,10 +291,10 @@ Proof.
   symmetry. revert t_0. set (Rel_image := E.image (fun '(lhs, rhs) => ((lhs >>= k_1) >>= k_2, rhs >>= fun x_1 => (k_1 x_1 >>= k_2)))).
   enough (to_show : Rel_image (eqITreeF1 bot_lattice) \subseteq eqITreeF1 bot_lattice).
   { intros t0. eapply to_show. exists (t0, t0); eauto with *. change (t0 == t0); eauto with *. }
-  eapply paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
+  setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
   assert (INIT : join_lattice bot_lattice (eqITreeF1 bot_lattice) =< join_lattice Rel_focus (eqITreeF1 Rel_focus)).
   { intros z [z_in | z_in]; [inversion z_in | right]. revert z z_in. change (eqITreeF1 bot_lattice =< eqITreeF1 Rel_focus). eapply paco_preserves_monotonicity; eauto with *. eapply bot_lattice_spec. now ii. }
-  rewrite <- paco_fold. intros [k0_lhs k0_rhs] k0_lhs_eq_k0_rhs. apply E.in_image_iff in k0_lhs_eq_k0_rhs.
+  rewrite <- paco_fold. intros [k0_lhs k0_rhs] k0_lhs_eq_k0_rhs. unfold Rel_image in k0_lhs_eq_k0_rhs. rewrite E.in_image_iff in k0_lhs_eq_k0_rhs.
   destruct k0_lhs_eq_k0_rhs as [[lhs rhs] [H_EQ H_IN]].
   pose proof (@f_equal _ _ fst _ _ H_EQ) as k0_lhs_is.
   pose proof (@f_equal _ _ snd _ _ H_EQ) as k0_rhs_is.
@@ -305,8 +305,8 @@ Proof.
     apply paco_unfold in claim1; eauto with *. pose proof (eqITreeF_isMonotonic1 _ _ INIT _ claim1) as claim2. simpl in claim2. exact claim2.
   - destruct REL as [REL | REL]; [inversion REL | ].
     econstructor 2. left. right. exists (t1, t2); eauto with *.
-  - econstructor 3. intros x. specialize REL with (x := x).
-    apply E.in_union_iff in REL. destruct REL as [REL | REL]; [inversion REL | ].
+  - econstructor 3. intros x. pose proof (REL x) as REL_x.
+    setoid_rewrite E.in_union_iff in REL_x. destruct REL_x as [REL_x | REL_x]; [inversion REL_x | ].
     left. right. exists (k1 x, k2 x); eauto with *.
 Qed.
 
@@ -322,10 +322,10 @@ Proof.
   revert t. set (Rel_image := E.image (B := itree E R1 * itree E R1) (fun '(lhs, rhs) => (lhs >>= pure, rhs))).
   enough (to_show : Rel_image (eqITreeF1 bot_lattice) \subseteq eqITreeF1 bot_lattice).
   { intros t0. eapply to_show. exists (t0, t0); eauto with *. change (t0 == t0); eauto with *. }
-  eapply paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
+  setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
   assert (INIT : join_lattice bot_lattice (eqITreeF1 bot_lattice) =< join_lattice Rel_focus (eqITreeF1 Rel_focus)).
   { intros z [z_in | z_in]; [inversion z_in | right]. revert z z_in. change (eqITreeF1 bot_lattice =< eqITreeF1 Rel_focus). eapply paco_preserves_monotonicity; eauto with *. eapply bot_lattice_spec. now ii. }
-  rewrite <- paco_fold. intros [k0_lhs k0_rhs] k0_lhs_eq_k0_rhs. apply E.in_image_iff in k0_lhs_eq_k0_rhs.
+  rewrite <- paco_fold. intros [k0_lhs k0_rhs] k0_lhs_eq_k0_rhs. unfold Rel_image in k0_lhs_eq_k0_rhs. rewrite E.in_image_iff in k0_lhs_eq_k0_rhs.
   destruct k0_lhs_eq_k0_rhs as [[lhs rhs] [H_EQ H_IN]].
   pose proof (@f_equal _ _ fst _ _ H_EQ) as k0_lhs_is.
   pose proof (@f_equal _ _ snd _ _ H_EQ) as k0_rhs_is.
@@ -335,8 +335,8 @@ Proof.
   - econstructor 1; eauto with *.
   - destruct REL as [REL | REL]; [inversion REL | ].
     econstructor 2. left. right. exists (t1, t2); eauto with *.
-  - econstructor 3. intros x. specialize REL with (x := x).
-    apply E.in_union_iff in REL. destruct REL as [REL | REL]; [inversion REL | ].
+  - econstructor 3. intros x. pose proof (REL x) as REL_x.
+    setoid_rewrite E.in_union_iff in REL_x. destruct REL_x as [REL_x | REL_x]; [inversion REL_x | ].
     left. right. exists (k1 x, k2 x); eauto with *.
 Qed.
 
@@ -347,10 +347,10 @@ Proof.
   revert t_1 t_2 HYP_FST_ARG_EQ. rename k_0 into k0. set (Rel_image := E.image (fun '(lhs, rhs) => (lhs >>= k0, rhs >>= k0))).
   enough (to_show : Rel_image (eqITreeF1 bot_lattice) \subseteq eqITreeF1 bot_lattice).
   { ii. eapply to_show. exists (t_1, t_2); eauto with *. }
-  eapply paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
+  setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
   assert (INIT : join_lattice bot_lattice (eqITreeF1 bot_lattice) =< join_lattice Rel_focus (eqITreeF1 Rel_focus)).
   { intros z [z_in | z_in]; [inversion z_in | right]. revert z z_in. change (eqITreeF1 bot_lattice =< eqITreeF1 Rel_focus). eapply paco_preserves_monotonicity; eauto with *. eapply bot_lattice_spec. now ii. }
-  rewrite <- paco_fold. intros [k0_lhs k0_rhs] k0_lhs_eq_k0_rhs. apply E.in_image_iff in k0_lhs_eq_k0_rhs.
+  rewrite <- paco_fold. intros [k0_lhs k0_rhs] k0_lhs_eq_k0_rhs. unfold Rel_image in k0_lhs_eq_k0_rhs. rewrite E.in_image_iff in k0_lhs_eq_k0_rhs.
   destruct k0_lhs_eq_k0_rhs as [[lhs rhs] [H_EQ H_IN]].
   assert (k0_lhs_is : k0_lhs = (lhs >>= k0)) by exact (@f_equal _ _ fst _ _ H_EQ).
   assert (k0_rhs_is : k0_rhs = (rhs >>= k0)) by exact (@f_equal _ _ snd _ _ H_EQ).
@@ -363,8 +363,8 @@ Proof.
     exact (eqITreeF_isMonotonic1 _ _ INIT (k0 r1, k0 r2) claim2).
   - destruct REL as [REL | REL]; [inversion REL | ].
     econstructor 2. left. right; eauto with *. unfold Rel_image. econstructor; eauto with *. reflexivity.
-  - econstructor 3. intros x. specialize REL with (x := x).
-    destruct REL as [REL | REL]; [inversion REL | ]. left. right. unfold Rel_image. econstructor; eauto with *. reflexivity.
+  - econstructor 3. intros x. pose proof (REL x) as REL_x.
+    destruct REL_x as [REL_x | REL_x]; [inversion REL_x | ]. left. right. unfold Rel_image. econstructor; eauto with *. reflexivity.
 Qed.
 
 Lemma itree_bind_compatWith_eqProp_on_2nd_arg {R1 : Type} {R2 : Type} (t_0 : itree E R1) (k_1 : R1 -> itree E R2) (k_2 : R1 -> itree E R2)
@@ -374,22 +374,22 @@ Proof.
   set (Rel_image := E.image (B := itree E R2 * itree E R2) (fun '(lhs, rhs) => (lhs >>= k_1, rhs >>= k_2))).
   enough (to_show : Rel_image (eqITreeF1 bot_lattice) \subseteq eqITreeF1 bot_lattice).
   { rename t_0 into t0. eapply to_show. exists (t0, t0); eauto with *. change (t0 == t0); eauto with *. }
-  eapply paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
+  setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
   assert (INIT : join_lattice bot_lattice (eqITreeF1 bot_lattice) =< join_lattice Rel_focus (eqITreeF1 Rel_focus)).
   { intros z [z_in | z_in]; [inversion z_in | right]. revert z z_in. change (eqITreeF1 bot_lattice =< eqITreeF1 Rel_focus). eapply paco_preserves_monotonicity; eauto with *. eapply bot_lattice_spec. now ii. }
-  rewrite <- paco_fold. intros [k0_lhs k0_rhs] k0_lhs_eq_k0_rhs. apply E.in_image_iff in k0_lhs_eq_k0_rhs.
+  rewrite <- paco_fold. intros [k0_lhs k0_rhs] k0_lhs_eq_k0_rhs. unfold Rel_image in k0_lhs_eq_k0_rhs. rewrite E.in_image_iff in k0_lhs_eq_k0_rhs.
   destruct k0_lhs_eq_k0_rhs as [[lhs rhs] [H_EQ H_IN]].
   pose proof (@f_equal _ _ fst _ _ H_EQ) as k0_lhs_is.
   pose proof (@f_equal _ _ snd _ _ H_EQ) as k0_rhs_is.
   simpl in k0_lhs_is, k0_rhs_is. subst k0_lhs k0_rhs. clear H_EQ.
   apply paco_unfold in H_IN; eauto with *. do 2 red in H_IN |- *.
   repeat rewrite itree_bind_unfold_observed. destruct H_IN as [r1 r2 REL | t1 t2 REL | X e k1 k2 REL]; simpl in REL; simpl.
-  - subst r2. rename r1 into x. specialize HYP_SND_ARG_EQ with (x := x).
-    apply paco_unfold in HYP_SND_ARG_EQ; eauto with *. exact (eqITreeF_isMonotonic1 _ _ INIT _ HYP_SND_ARG_EQ).
-  - apply E.in_union_iff in REL. destruct REL as [REL | REL]; [inversion REL | ].
+  - subst r2. rename r1 into x. pose proof (HYP_SND_ARG_EQ x) as HYP_x.
+    apply paco_unfold in HYP_x; eauto with *. exact (eqITreeF_isMonotonic1 _ _ INIT _ HYP_x).
+  - setoid_rewrite E.in_union_iff in REL. destruct REL as [REL | REL]; [inversion REL | ].
     econstructor 2. left. right. exists (t1, t2); eauto with *.
-  - econstructor 3. intros x. specialize REL with (x := x).
-    destruct REL as [REL | REL]; [inversion REL | ].
+  - econstructor 3. intros x. pose proof (REL x) as REL_x.
+    destruct REL_x as [REL_x | REL_x]; [inversion REL_x | ].
     left. right. exists (k1 x, k2 x); eauto with *.
 Qed.
 
@@ -745,7 +745,7 @@ Proof.
   set (Y := fun p : itree E R * itree E R' => is_similar_to (Similarity := @eqit E R R' R_sim b1 b2) (fst p) (snd p)).
   enough (CLAIM : Y \subseteq paco (eqit_op b1' b2') bot_lattice).
   { intros u1 u2 H. exact (CLAIM (u1, u2) H). }
-  eapply paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice Y).
+  setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice Y).
   rewrite <- paco_fold. intros [u1 u2] H_IN.
   apply eqit_unfold in H_IN. red.
   eapply eqitF_skip_mon with (b1 := b1) (b2 := b2) (sim := is_similar_to (Similarity := @eqit E R R' R_sim b1 b2)); eauto with *.
@@ -812,7 +812,7 @@ Proof.
   revert t.
   enough (CLAIM : @B.Rel_id (itree E R) \subseteq paco (eqit_op (R' := R) (R_sim := R_sim) b b') bot_lattice).
   { intros t. exact (CLAIM (t, t) eq_refl). }
-  eapply paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (@B.Rel_id (itree E R))).
+  setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (@B.Rel_id (itree E R))).
   rewrite <- paco_fold. intros [t1 t2] H_EQ. repeat red. do 2 red in H_EQ.
   destruct t1.(observe) as [r1 | u1 | X1 e1 k1] eqn: H_obs1; destruct t2.(observe) as [r2 | u2 | X2 e2 k2] eqn: H_obs2; try congruence.
   - econstructor. assert (r1 = r2) by congruence. subst r2; eauto with *.
@@ -846,7 +846,7 @@ Proof.
   set (Y := fun p : itree E R2 * itree E R1 => is_similar_to (Similarity := @eqit E R1 R2 R12 b b') (snd p) (fst p)).
   enough (CLAIM : Y \subseteq paco (eqit_op (R := R2) (R' := R1) (R_sim := R21) b' b) bot_lattice).
   { intros t1 t2 H. exact (CLAIM (t2, t1) H). }
-  eapply paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice Y).
+  setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice Y).
   rewrite <- paco_fold. intros [u2 u1] H_IN.
   apply eqit_unfold in H_IN. red. eapply eqitF_symmetry; eauto with *.
   - unfold id; eauto with *.

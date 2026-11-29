@@ -259,7 +259,12 @@ Proof.
   inv H12. rename s_suffix into s2.
   inv H21. rename s_suffix into s3.
   pose proof (f_equal (@length alphabet) H) as HH.
-  destruct s2, s3; ss!.
+  rewrite !length_app in HH.
+  destruct s2 as [ | c2 s2].
+  - destruct s3 as [ | c3 s3].
+    + rewrite !app_nil_r. reflexivity.
+    + simpl in HH. lia.
+  - simpl in HH. lia.
 Qed.
 
 Lemma app_isPrefixOf s s1 s2

@@ -35,10 +35,10 @@ Proof.
   split; ii; split; ii; des.
   - exists a; eauto with *.
   - exists a; eauto with *.
-  - find* (a' & Ha' & H_in) by SUPSET. exists a'; eauto with *.
-  - find* (a' & Ha' & H_in) by SUBSET. exists a'; eauto with *.
-  - find* (a' & Ha' & H_in) by SUBSET0. find* (a'' & Ha'' & IN) by SUBSET. exists a''; split; auto. etransitivity; eauto.
-  - find* (a' & Ha' & H_in) by SUPSET. find* (a'' & Ha'' & IN) by SUPSET0. exists a''; split; auto. etransitivity; eauto.
+  - obtain (a' & Ha' & H_in) with a by SUPSET. exists a'; eauto with *.
+  - obtain (a' & Ha' & H_in) with a by SUBSET. exists a'; eauto with *.
+  - obtain (a' & Ha' & H_in) with a by SUBSET0. obtain (a'' & Ha'' & IN) with H_in by SUBSET. exists a''; split; auto. etransitivity; eauto.
+  - obtain (a' & Ha' & H_in) with a by SUPSET. obtain (a'' & Ha'' & IN) with H_in by SUPSET0. exists a''; split; auto. etransitivity; eauto.
 Defined.
 
 #[global]
@@ -115,7 +115,7 @@ Instance fset_isSetoid : isSetoid (fset A) :=
 Theorem fset_eq_spec (X : fset A) (X' : fset A)
   : X == X' <-> (forall x : A, InA eqProp x (FSet.data X) <-> InA eqProp x (FSet.data X')).
 Proof.
-  eapply sorted_eqProp_iff; eapply FSet.data_isSorted.
+  eapply sorted_eqProp_iff; now setoid_rewrite <- FSet.data_isSorted.
 Qed.
 
 #[global, refine]
@@ -185,7 +185,7 @@ Definition In (x : A) (X : fset A) : Prop :=
 Theorem eq_spec (X : fset A) (Y : fset A)
   : X == Y <-> (forall x, In x X <-> In x Y).
 Proof.
-  eapply fset_eq_spec.
+  now rewrite fset_eq_spec.
 Qed.
 
 Definition isSubsetOf (X : fset A) (Y : fset A) : Prop :=
@@ -197,7 +197,7 @@ Definition empty : fset A :=
 Theorem in_empty_iff (x : A)
   : In x empty <-> False.
 Proof.
-  unfold In, empty. rewrite FSet.data_mk. eapply InA_nil.
+  unfold In, empty. rewrite FSet.data_mk. now rewrite InA_nil.
 Qed.
 
 Lemma sorted_data (X : fset A)
@@ -251,14 +251,17 @@ Proof.
     + rewrite !InA_cons, IH. tauto.
 Qed.
 
-#[refine]
-Definition add (x : A) (X : fset A) : fset A :=
-  {| FSet.tree := BalancedTree.add compare x X.(FSet.tree); FSet.data_isSorted := _ |}.
+Lemma add_sorted (x : A) (X : fset A)
+  : isSorted compare (BalancedTree.data (BalancedTree.add compare x X.(FSet.tree))) = true.
 Proof.
   rewrite BalancedTree.data_add with (key := fun y : A => y) by eapply sorted_data.
-  obtain SORTED with x (sorted_data X) by OrderedList.insert_sorted.
+  assert (SORTED : isSorted compare (map (fun y : A => y) (OrderedList.insert (fun y : A => y) x (FSet.data X))) = true).
+  { eapply OrderedList.insert_sorted. eapply sorted_data. }
   now rewrite map_id in SORTED.
-Defined.
+Qed.
+
+Definition add (x : A) (X : fset A) : fset A :=
+  {| FSet.tree := BalancedTree.add compare x X.(FSet.tree); FSet.data_isSorted := add_sorted x X |}.
 
 Lemma data_add (x : A) (X : fset A)
   : FSet.data (add x X) = OrderedList.insert (fun y : A => y) x (FSet.data X).
@@ -270,7 +273,7 @@ Qed.
 Theorem in_add_iff (x : A) (X : fset A) (y : A)
   : In y (add x X) <-> (y == x \/ In y X).
 Proof.
-  unfold In. rewrite data_add. eapply in_insert_iff.
+  unfold In. rewrite data_add. now rewrite <- in_insert_iff.
 Qed.
 
 Theorem length_add (x : A) (X : fset A)
@@ -437,8 +440,9 @@ Instance isSubsetOf_eqPropCompatible2
   : eqPropCompatible2 isSubsetOf.
 Proof.
   intros X X' Y Y' EQ_X EQ_Y. unfold isSubsetOf.
-  rewrite eq_spec in EQ_X, EQ_Y.
-  setoid_rewrite EQ_X. setoid_rewrite EQ_Y. reflexivity.
+  rewrite eq_spec in EQ_X, EQ_Y. split; intros SUBSET x IN.
+  - rewrite <- EQ_Y. eapply SUBSET. now rewrite EQ_X.
+  - rewrite EQ_Y. eapply SUBSET. now rewrite <- EQ_X.
 Qed.
 
 Lemma isSorted_filter (p : A -> bool) (xs : list A)
@@ -459,11 +463,10 @@ Theorem in_filter_iff (p : A -> bool) (X : fset A)
   (z : A)
   : In z (filter p X) <-> (In z X /\ p z = true).
 Proof.
-  unfold In, filter. rewrite FSet.data_mk, !InA_alt.
-  setoid_rewrite L.filter_In. split.
-  - intros (y & EQ & IN & P). split; eauto.
+  unfold In, filter. rewrite FSet.data_mk, !InA_alt. split.
+  - intros (y & EQ & IN). rewrite L.filter_In in IN. destruct IN as [IN P]. split; eauto.
   - intros [(y & EQ & IN) P]. exists y. split; auto.
-    split; auto. rewrite <- COMPAT with (x := z) by exact EQ. exact P.
+    rewrite L.filter_In. split; auto. rewrite <- COMPAT with (x := z) by exact EQ. exact P.
 Qed.
 
 #[global]
@@ -513,7 +516,7 @@ Proof.
   - intros (x & IN & EQ). exists x. split; auto.
     eapply In_InA; [eapply eqProp_Equivalence | exact IN].
   - intros (x & IN & EQ). unfold In in IN. rewrite InA_alt in IN.
-    find* (y & EQ' & IN') by IN. exists y. split; auto.
+    pose proof IN as (y & EQ' & IN'). exists y. split; auto.
     transitivity (f x); auto.
 Qed.
 
@@ -547,7 +550,7 @@ Proof.
   rewrite in_bind_raw_iff. split.
   - intros (x & IN & IN'). exists x. split; auto. eapply In_InA; [eapply eqProp_Equivalence | exact IN].
   - intros (x & IN & IN'). unfold In in IN. rewrite InA_alt in IN.
-    find* (y & EQ & IN_y) by IN. exists y. split; auto.
+    pose proof IN as (y & EQ & IN_y). exists y. split; auto.
     obtain EXT with EQ by COMPAT. rewrite eq_spec in EXT. rewrite <- EXT. exact IN'.
 Qed.
 
@@ -557,7 +560,7 @@ Instance map_eqPropCompatible1 (f : A -> B)
   : eqPropCompatible1 (map f).
 Proof.
   intros X Y EQ. rewrite eq_spec. intros z. rewrite !in_map_iff by exact COMPAT.
-  rewrite eq_spec in EQ. setoid_rewrite EQ. reflexivity.
+  rewrite eq_spec in EQ. split; intros (x & IN & H_z); exists x; (split; [now eapply EQ | exact H_z]).
 Qed.
 
 #[global]
@@ -566,7 +569,7 @@ Instance bind_eqPropCompatible1 (k : A -> fset B)
   : eqPropCompatible1 (fun X => bind X k).
 Proof.
   intros X Y EQ. rewrite eq_spec. intros z. rewrite !in_bind_iff by exact COMPAT.
-  rewrite eq_spec in EQ. setoid_rewrite EQ. reflexivity.
+  rewrite eq_spec in EQ. split; intros (x & IN & H_z); exists x; (split; [now eapply EQ | exact H_z]).
 Qed.
 
 #[global]
@@ -596,12 +599,12 @@ Proof.
   - intros (x & IN & IN_z).
     assert (IN_Y : In x Y).
     { rewrite <- EQ_X. eapply In_InA; [eapply eqProp_Equivalence | exact IN]. }
-    unfold In in IN_Y. rewrite InA_alt in IN_Y. find* (y & EQ & IN_y) by IN_Y.
+    unfold In in IN_Y. rewrite InA_alt in IN_Y. pose proof IN_Y as (y & EQ & IN_y).
     exists y. split; auto. obtain EXT with EQ by EQ_k. rewrite eq_spec in EXT. rewrite <- EXT. exact IN_z.
   - intros (y & IN & IN_z).
     assert (IN_X : In y X).
     { rewrite EQ_X. eapply In_InA; [eapply eqProp_Equivalence | exact IN]. }
-    unfold In in IN_X. rewrite InA_alt in IN_X. find* (x & EQ & IN_x) by IN_X.
+    unfold In in IN_X. rewrite InA_alt in IN_X. pose proof IN_X as (x & EQ & IN_x).
     exists x. split; auto. obtain EXT with (symmetry EQ) by EQ_k. rewrite eq_spec in EXT. rewrite EXT. exact IN_z.
 Qed.
 
@@ -611,7 +614,8 @@ Section PRODUCT.
 
 Context {A : Type} {PROSET_A : isProset A} {ORD_A : hsOrd A}.
 Context {B : Type} {PROSET_B : isProset B} {ORD_B : hsOrd B}.
-#[local] Existing Instances pair_isProset pair_hsOrd.
+#[local] Existing Instance pair_isProset.
+#[local] Existing Instance pair_hsOrd.
 
 Definition product (X : fset A) (Y : fset B) : fset (A * B) :=
   fromList (L.list_prod (FSet.data X) (FSet.data Y)).
@@ -680,13 +684,13 @@ Context {A : Type} {POSET : isPoset A} {ORD : HsOrd A}.
 Lemma In_eq_iff (x : A) (X : fset A)
   : In x X <-> L.In x (FSet.data X).
 Proof.
-  eapply InA_eqProp_iff.
+  now rewrite <- InA_eqProp_iff.
 Qed.
 
 Lemma in_empty_eq_iff (x : A)
   : L.In x (FSet.data empty) <-> False.
 Proof.
-  rewrite <- In_eq_iff. eapply in_empty_iff.
+  rewrite <- In_eq_iff. now rewrite in_empty_iff.
 Qed.
 
 Lemma in_add_eq_iff (x : A) (X : fset A) (y : A)
@@ -704,13 +708,29 @@ Qed.
 Lemma in_fromList_eq_iff (xs : list A) (x : A)
   : L.In x (FSet.data (fromList xs)) <-> L.In x xs.
 Proof.
-  rewrite <- In_eq_iff, in_fromList_iff. eapply InA_eqProp_iff.
+  rewrite <- In_eq_iff, in_fromList_iff. now rewrite <- InA_eqProp_iff.
 Qed.
 
 Lemma in_union_eq_iff (X : fset A) (Y : fset A) (x : A)
   : L.In x (FSet.data (union X Y)) <-> (L.In x (FSet.data X) \/ L.In x (FSet.data Y)).
 Proof.
-  rewrite <- !In_eq_iff. eapply in_union_iff.
+  rewrite <- !In_eq_iff. now rewrite <- in_union_iff.
+Qed.
+
+Lemma in_filter_eq_iff (p : A -> bool) (X : fset A) (x : A)
+  : L.In x (FSet.data (filter p X)) <-> (L.In x (FSet.data X) /\ p x = true).
+Proof.
+  unfold filter. rewrite FSet.data_mk. now rewrite <- L.filter_In.
+Qed.
+
+Theorem data_eq_iff (X : fset A) (Y : fset A)
+  : X == Y <-> FSet.data X = FSet.data Y.
+Proof.
+  change (@eqProp (list A) (L.list_isSetoid POSET.(Poset_isProset).(Proset_isSetoid)) (FSet.data X) (FSet.data Y) <-> FSet.data X = FSet.data Y).
+  rewrite list_eqProp_eqlistA. split.
+  - intros EQ. induction EQ as [ | x y xs ys EQ_xy EQ_xs IH]; [reflexivity | ].
+    rewrite Poset_eqProp_spec in EQ_xy. congruence.
+  - intros EQ. rewrite EQ. reflexivity.
 Qed.
 
 End DISCRETE.
@@ -723,7 +743,9 @@ Context {B : Type} {POSET_B : isPoset B} {ORD_B : HsOrd B}.
 Lemma in_map_eq_iff (f : A -> B) (X : fset A) (y : B)
   : L.In y (FSet.data (map f X)) <-> (exists x, f x = y /\ L.In x (FSet.data X)).
 Proof.
-  rewrite <- In_eq_iff, in_map_raw_iff. setoid_rewrite Poset_eqProp_spec. firstorder congruence.
+  rewrite <- In_eq_iff, in_map_raw_iff. split.
+  - intros (x & IN & EQ). rewrite Poset_eqProp_spec in EQ. exists x. split; [now symmetry | exact IN].
+  - intros (x & EQ & IN). exists x. split; [exact IN | rewrite Poset_eqProp_spec; now symmetry].
 Qed.
 
 Lemma product_eq_iff (X : fset A) (Y : fset B) (x : A) (y : B)
@@ -776,13 +798,12 @@ Section POWERSET.
 
 Context {A : Type} {PROSET : isProset A} {ORD : hsOrd A}.
 
-#[local]
-Lemma InA_map_fset {B : Type} (f : B -> fset A) (Y : fset A) (xs : list B)
+Lemma _InA_map_fset {B : Type} (f : B -> fset A) (Y : fset A) (xs : list B)
   : InA eqProp Y (L.map f xs) <-> (exists x, L.In x xs /\ Y == f x).
 Proof.
   rewrite InA_alt. split.
   - intros (Z & EQ & IN). rewrite L.in_map_iff in IN.
-    find* (x & <- & IN') by IN. eauto.
+    pose proof IN as (x & <- & IN'). eauto.
   - intros (x & IN & EQ). exists (f x). split; eauto using L.in_map.
 Qed.
 
@@ -804,13 +825,13 @@ Proof.
       rewrite EQ in IN. rewrite in_empty_iff in IN. contradiction.
     + intros SUBSET. left. rewrite eq_spec. intros z.
       rewrite in_empty_iff. split; [intros IN | tauto].
-      specialize (SUBSET z IN). now rewrite InA_nil in SUBSET.
-  - cbn [powerset']. rewrite InA_app_iff, InA_map_fset. split.
+      obtain IN_nil with IN by SUBSET. now rewrite InA_nil in IN_nil.
+  - cbn [powerset']. rewrite InA_app_iff, _InA_map_fset. split.
     + intros [IN | (Z & IN & EQ)] z IN_z.
       * rewrite IH in IN. eapply InA_cons_tl. eauto.
       * rewrite eq_spec in EQ. rewrite EQ in IN_z.
         rewrite in_add_iff in IN_z. rewrite InA_cons.
-        find* [EQ_z | IN_z'] by IN_z; auto. right.
+        pose proof IN_z as [EQ_z | IN_z']; auto. right.
         assert (IN_Z : InA eqProp Z (powerset' xs)) by (eapply In_InA; [eapply eqProp_Equivalence | exact IN]).
         rewrite IH in IN_Z. eauto.
     + intros SUBSET. destruct (mem x Y) eqn: OBS.
@@ -818,10 +839,10 @@ Proof.
         set (Z := remove x Y).
         assert (SUBSET_Z : forall z, In z Z -> InA eqProp z xs).
         { intros z IN. unfold Z in IN. rewrite in_remove_iff in IN.
-          find* [IN' NE] by IN. specialize (SUBSET z IN'). rewrite InA_cons in SUBSET. tauto.
+          pose proof IN as [IN' NE]. obtain IN_cons with IN' by SUBSET. rewrite InA_cons in IN_cons. tauto.
         }
         assert (IN_Z : InA eqProp Z (powerset' xs)) by (rewrite IH; exact SUBSET_Z).
-        rewrite InA_alt in IN_Z. find* (Z' & EQ_Z & IN_Z') by IN_Z. right.
+        rewrite InA_alt in IN_Z. pose proof IN_Z as (Z' & EQ_Z & IN_Z'). right.
         exists Z'. split; auto. rewrite eq_spec. intros z.
         rewrite eq_spec in EQ_Z. rewrite in_add_iff, <- EQ_Z.
         unfold Z. rewrite in_remove_iff. split.
@@ -834,8 +855,8 @@ Proof.
           rewrite In_compat with (y := x) (Y := Y) by (try exact EQ; reflexivity). exact OBS.
         }
       * rewrite mem_spec in OBS. left. rewrite IH.
-        intros z IN. specialize (SUBSET z IN). rewrite InA_cons in SUBSET.
-        find* [EQ | IN_xs] by SUBSET; auto. exfalso. eapply OBS.
+        intros z IN. obtain IN_cons with IN by SUBSET. rewrite InA_cons in IN_cons.
+        pose proof IN_cons as [EQ | IN_xs]; auto. exfalso. eapply OBS.
         rewrite <- In_compat with (x := z) (X := Y) by (try exact EQ; reflexivity). exact IN.
 Qed.
 
@@ -854,15 +875,14 @@ Proof.
   rewrite in_filter_iff in IN by exact COMPAT. tauto.
 Qed.
 
-#[local]
-Lemma add_fresh_injective (x : A) (Y : fset A) (Z : fset A)
+Lemma _add_fresh_injective (x : A) (Y : fset A) (Z : fset A)
   (FRESH_Y : ~ In x Y)
   (FRESH_Z : ~ In x Z)
   (EQ : add x Y == add x Z)
   : Y == Z.
 Proof.
   rewrite eq_spec. intros z. rewrite eq_spec in EQ.
-  specialize (EQ z). rewrite !in_add_iff in EQ.
+  pose proof (EQ z) as EQ_z. rewrite !in_add_iff in EQ_z.
   destruct (compare z x) eqn: OBS.
   - rewrite compare_Eq_iff in OBS.
     rewrite In_compat with (y := x) (Y := Y) by (try exact OBS; reflexivity).
@@ -871,16 +891,15 @@ Proof.
   - assert (NE : ~ z == x) by (intros E; rewrite <- compare_Eq_iff in E; congruence). tauto.
 Qed.
 
-#[local]
-Lemma NoDupA_add_map (x : A) (ps : list (fset A))
+Lemma _NoDupA_add_map (x : A) (ps : list (fset A))
   (NO_DUP : NoDupA eqProp ps)
   (FRESH : forall Y, L.In Y ps -> ~ In x Y)
   : NoDupA eqProp (L.map (add x) ps).
 Proof.
   revert FRESH. induction NO_DUP as [ | Y ps NOT_IN NO_DUP IH]; intros FRESH; cbn [L.map]; econs.
-  - rewrite InA_map_fset. intros (Z & IN & EQ). eapply NOT_IN.
+  - rewrite _InA_map_fset. intros (Z & IN & EQ). eapply NOT_IN.
     rewrite InA_alt. exists Z. split; auto.
-    eapply add_fresh_injective; [eapply FRESH; now left | eapply FRESH; now right | exact EQ].
+    eapply _add_fresh_injective; [eapply FRESH; now left | eapply FRESH; now right | exact EQ].
   - eapply IH. i. eapply FRESH. now right.
 Qed.
 
@@ -893,9 +912,9 @@ Proof.
   - assert (FRESH : forall Y, InA eqProp Y (powerset' xs) -> ~ In x Y).
     { intros Y IN H_x. eapply NOT_IN. rewrite in_powerset'_iff in IN. eauto. }
     cbn [powerset']. eapply NoDupA_app; [eapply eqProp_Equivalence | exact IH | | ].
-    + eapply NoDupA_add_map; auto. intros Y IN. eapply FRESH. eapply In_InA; [eapply eqProp_Equivalence | eauto].
-    + intros Y IN IN'. rewrite InA_map_fset in IN'.
-      find* (Z & IN_Z & EQ) by IN'. eapply FRESH; [exact IN | ].
+    + eapply _NoDupA_add_map; auto. intros Y IN. eapply FRESH. eapply In_InA; [eapply eqProp_Equivalence | eauto].
+    + intros Y IN IN'. rewrite _InA_map_fset in IN'.
+      pose proof IN' as (Z & IN_Z & EQ). eapply FRESH; [exact IN | ].
       rewrite eq_spec in EQ. rewrite EQ. rewrite in_add_iff. left. reflexivity.
 Qed.
 
@@ -931,9 +950,83 @@ End FS.
 Lemma fset_NoDup {A : Type} {PROSET : isProset A} {ORD : hsOrd A} (X : fset A)
   : NoDup (FSet.data X).
 Proof.
-  assert (SORTED : isSorted compare (FSet.data X) = true) by eapply FSet.data_isSorted.
+  assert (SORTED : isSorted compare (FSet.data X) = true) by now setoid_rewrite <- FSet.data_isSorted.
   remember (FSet.data X) as xs eqn: DEF.
   clear DEF X. induction xs as [ | x xs IH]; [econs | ].
   rewrite isSorted_cons_iff in SORTED. des. econs; eauto.
   ii. find ? by SORTED. rewrite compare_refl in *. congruence.
 Qed.
+
+Theorem fset_length_le_pow2 {A : Type} {POSET : isPoset A} {ORD : HsOrd A} (U : fset A) (Xs : fset (list A))
+  (SUBSETS : forall xs : list A, L.In xs (FSet.data Xs) -> exists X : fset A, FSet.data X = xs /\ (forall x : A, L.In x (FSet.data X) -> L.In x (FSet.data U)))
+  : length (FSet.data Xs) <= pow2 (length (FSet.data U)).
+Proof.
+  rewrite <- FS.powerset_length. rewrite <- length_map with (f := fun X : fset A => FSet.data X).
+  eapply NoDup_incl_length; [eapply fset_NoDup | intros xs IN].
+  apply SUBSETS in IN. destruct IN as (X & EQ & SUBSET). subst xs.
+  assert (H_in : FS.In X (FS.powerset U)).
+  { rewrite FS.in_powerset_iff. intros x H_x. rewrite FS.In_eq_iff in *. eapply SUBSET; exact H_x. }
+  unfold FS.In in H_in. rewrite InA_alt in H_in. destruct H_in as (X' & EQ & IN').
+  rewrite L.in_map_iff. exists X'. split; [symmetry; now rewrite <- FS.data_eq_iff | exact IN'].
+Qed.
+
+Section FS_theory.
+
+Context {A : Type} {POSET : isPoset A} {ORD : HsOrd A}.
+
+Variable D : fin_ensemble A.
+
+Definition isMonotonicOn (F : fset A -> fset A) : Prop :=
+  forall X : fset A, forall Y : fset A, (forall x : A, x ∈ FSet.data X -> x ∈ D) -> (forall y : A, y ∈ FSet.data Y -> y ∈ D) -> (forall x : A, x ∈ FSet.data X -> x ∈ FSet.data Y) -> forall x : A, x ∈ FSet.data (F X) -> x ∈ FSet.data (F Y).
+
+Definition isProgressiveOn (F : fset A -> fset A) : Prop :=
+  forall X : fset A, (forall x : A, x ∈ FSet.data X -> x ∈ D) -> forall x : A, x ∈ FSet.data X -> x ∈ FSet.data (F X).
+
+Definition isLfpOn (F : fset A -> fset A) (X : fset A) : Prop :=
+  (forall x : A, x ∈ FSet.data (F X) <-> x ∈ FSet.data X) /\ (forall Y : fset A, (forall y : A, y ∈ FSet.data Y -> y ∈ D) -> (forall y : A, y ∈ FSet.data (F Y) -> y ∈ FSet.data Y) -> forall x : A, x ∈ FSet.data X -> x ∈ FSet.data Y).
+
+Lemma iter_below_prefixedpoint (F : fset A -> fset A) (Y : fset A)
+  (MON : isMonotonicOn F)
+  (H_Y : forall y : A, y ∈ FSet.data Y -> y ∈ D)
+  (PREFIXED : forall y : A, y ∈ FSet.data (F Y) -> y ∈ FSet.data Y)
+  : forall n : nat, forall x : A, x ∈ FSet.data (iter n F FS.empty) -> x ∈ FSet.data Y.
+Proof.
+  induction n as [ | n IH]; intros x IN.
+  - cbn [iter] in IN. rewrite FS.in_empty_eq_iff in IN. contradiction.
+  - rewrite iter_succ in IN. eapply PREFIXED. eapply MON with (X := iter n F FS.empty); [ | exact H_Y | exact IH | exact IN].
+    intros x' IN'. eapply H_Y. eapply IH. exact IN'.
+Qed.
+
+Theorem bounded_iteration (F : fset A -> fset A)
+  (RANGE : forall X : fset A, (forall x : A, x ∈ FSet.data X -> x ∈ D) -> forall x : A, x ∈ FSet.data (F X) -> x ∈ D)
+  (MON : isMonotonicOn F)
+  (PROG : isProgressiveOn F)
+  : isLfpOn F (iter (length D) F FS.empty).
+Proof.
+  assert (BOUNDED : forall n : nat, forall x : A, x ∈ FSet.data (iter n F FS.empty) -> x ∈ D).
+  { intros n. eapply iter_invariant with (P := fun X : fset A => forall x : A, x ∈ FSet.data X -> x ∈ D).
+    - exact RANGE.
+    - intros x IN. rewrite FS.in_empty_eq_iff in IN. contradiction.
+  }
+  assert (STABLE : forall n : nat, (forall x : A, x ∈ FSet.data (F (iter n F FS.empty)) -> x ∈ FSet.data (iter n F FS.empty)) -> forall x : A, x ∈ FSet.data (F (iter (S n) F FS.empty)) -> x ∈ FSet.data (iter (S n) F FS.empty)).
+  { intros n PREFIXED x IN. rewrite iter_succ in IN |- *.
+    eapply MON with (X := F (iter n F FS.empty)); [eapply RANGE; eapply BOUNDED | eapply BOUNDED | exact PREFIXED | exact IN].
+  }
+  assert (INVARIANT : forall n : nat, n <= length (FSet.data (iter n F FS.empty)) \/ (forall x : A, x ∈ FSet.data (F (iter n F FS.empty)) -> x ∈ FSet.data (iter n F FS.empty))).
+  { induction n as [ | n [GROW | PREFIXED]].
+    - left. lia.
+    - destruct (le_gt_dec (length (FSet.data (F (iter n F FS.empty)))) (length (FSet.data (iter n F FS.empty)))) as [LE | GT].
+      + right. eapply STABLE. eapply NoDup_length_incl; [eapply fset_NoDup | exact LE | exact (PROG (iter n F FS.empty) (BOUNDED n))].
+      + left. rewrite iter_succ. lia.
+    - right. eapply STABLE. exact PREFIXED.
+  }
+  split.
+  - intros x. split; [ | exact (PROG (iter (length D) F FS.empty) (BOUNDED (length D)) x)].
+    destruct (INVARIANT (length D)) as [GROW | PREFIXED]; [ | exact (PREFIXED x)].
+    eapply NoDup_length_incl; [eapply fset_NoDup | | exact (PROG (iter (length D) F FS.empty) (BOUNDED (length D)))].
+    transitivity (length D); [ | exact GROW].
+    eapply NoDup_incl_length; [eapply fset_NoDup | exact (RANGE (iter (length D) F FS.empty) (BOUNDED (length D)))].
+  - intros Y H_Y PREFIXED. eapply iter_below_prefixedpoint; [exact MON | exact H_Y | exact PREFIXED].
+Qed.
+
+End FS_theory.

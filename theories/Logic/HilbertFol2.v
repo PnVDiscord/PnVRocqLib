@@ -15,6 +15,8 @@ Import FolNotations.
 
 Module FolHilbert.
 
+#[local] Opaque P.Name.succ_seed.
+
 Infix "⊢" := HilbertFol.proves : type_scope.
 Notation "Gamma ⊬ C" := (~ Gamma ⊢ C) : type_scope.
 
@@ -38,6 +40,36 @@ Proof.
       * done!.
       * rewrite <- ALPHA. rewrite Deduction_theorem. eapply extend_proves with (Gamma := E.fromList (p :: ps)); trivial. done!.
     + eapply for_ByHyp; trivial.
+Qed.
+
+Lemma proves_cut_all {L : language} (Gamma : ensemble (frm L)) (Delta : ensemble (frm L)) (C : frm L)
+  (PROVABLE : forall p : frm L, p \in Gamma -> Delta ⊢ p)
+  (PROVE : Gamma ⊢ C)
+  : Delta ⊢ C.
+Proof.
+  destruct PROVE as (ps & SUB & [pf]).
+  assert (PROVE : E.union (E.fromList ps) Delta ⊢ C).
+  { exists ps. split.
+    - intros p IN. rewrite E.in_union_iff. now left.
+    - now econs.
+  }
+  assert (AXIOMS : forall p : frm L, In p ps -> Delta ⊢ p).
+  { intros p IN. eapply PROVABLE. eapply SUB. rewrite E.in_fromList_iff. exact IN. }
+  clear SUB pf. revert PROVE AXIOMS. induction ps as [ | p ps IH]; intros PROVE AXIOMS.
+  - eapply extend_proves; [ | exact PROVE]. intros q IN. rewrite E.in_union_iff in IN. rewrite E.in_fromList_iff in IN.
+    destruct IN as [IN | IN]; [contradiction IN | exact IN].
+  - eapply IH.
+    + eapply cut with (A := p).
+      * eapply extend_proves; [ | exact PROVE]. intros q IN. rewrite E.in_union_iff in IN. rewrite E.in_fromList_iff in IN.
+        rewrite E.in_insert_iff. rewrite E.in_union_iff. rewrite E.in_fromList_iff. simpl in IN.
+        destruct IN as [[EQ | IN] | IN].
+        { left. congruence. }
+        { right. now left. }
+        { right. now right. }
+      * assert (PROVE_P : Delta ⊢ p).
+        { apply AXIOMS. now left. }
+        eapply extend_proves; [ | exact PROVE_P]. intros q IN. rewrite E.in_union_iff. now right.
+    + intros q IN. eapply AXIOMS. now right.
 Qed.
 
 Definition inconsistent {L : language} (Gamma : ensemble (frm L)) : Prop :=
@@ -644,7 +676,7 @@ Proof.
     eapply ImplicationI, ByAssumption; done!.
   - intros x1 x2 [INFERS1] [INFERS2].
     econstructor. eapply ConjunctionI; done!.
-  - intros x [INFERS] x' x_le_x'. apply leB_iff in x_le_x'.
+  - intros x [INFERS] x' x_le_x'. rewrite leB_iff in x_le_x'.
     econstructor. eapply Cut_property. exact INFERS.
     eapply extend_infers with (Gamma := E.singleton x); done!.
 Qed.
@@ -652,7 +684,7 @@ Qed.
 Lemma cl_isSubsetOf_Th (X : ensemble formula)
   : cl X \subseteq Th X.
 Proof.
-  intros b [xs ?]; des. apply andsB_le_iff in andsB_LE.
+  intros b [xs ?]; des. rewrite andsB_le_iff in andsB_LE.
   destruct andsB_LE as [X' [xs_repr_X' INFERS]].
   econstructor. eapply extend_infers; eauto.
   intros z z_in. eapply FINITE_SUBSET, xs_repr_X'; eauto.
@@ -842,7 +874,7 @@ Proof.
     assert (claim2 : x \in full_axiom_set X) by now firstorder.
     destruct claim2 as [n IN].
     assert (claim3 : x \in improveFilter (Th X) n).
-    { eapply lemma1_of_1_3_9. econstructor. eapply ByAssumption; eauto with *. }
+    { rewrite lemma1_of_1_3_9. econstructor. eapply ByAssumption; eauto with *. }
     pose proof (IH X claim1) as [m claim4].
     assert (m <= n \/ n <= m) as [m_le_n | n_lt_m] by lia.
     + exists n. intros z [x_eq_z | z_in_xs].
@@ -863,7 +895,7 @@ Proof.
   inversion claim2. exists m.
   eapply CLOSED_UPWARD with (x := andsB ps).
   - eapply fact5_of_1_2_8; eauto with *. exists ps; eauto with *.
-  - eapply andsB_le_iff. exists (E.intersection (E.fromList ps) (improveFilter (Th X) m)). split; done!.
+  - rewrite andsB_le_iff. exists (E.intersection (E.fromList ps) (improveFilter (Th X) m)). split; done!.
 Qed.
 
 Variant MaximallyConsistentSet_spec (X : ensemble formula) (F : ensemble formula) : Prop :=
@@ -918,7 +950,7 @@ Lemma Fun_eqAxm_HC_free (f : L'.(function_symbols))
 Proof.
   enough (HACK : forall phi : trms L' _ -> trms L' _ -> frm L', forall c,
     forall phi_a_b : forall a, forall b, forall claim : HC_occurs_in_trms c a = false /\ HC_occurs_in_trms c b = false, HC_occurs_in_frm c (phi a b) = false,
-    HC_occurs_in_frm c ((nat_rec (fun _ => frm L') (prod_rec (fun _ => frm L') phi (varcouples (function_arity_table L' f))) (fun n => fun q => Imp_frm (Eqn_frm (Var_trm (n + n)) (Var_trm (S (n + n)))) q) (function_arity_table L' f))) = false
+    HC_occurs_in_frm c ((nat_rect (fun _ => frm L') (prod_rect (fun _ => frm L') phi (varcouples (function_arity_table L' f))) (fun n => fun q => Imp_frm (Eqn_frm (Var_trm (n + n)) (Var_trm (S (n + n)))) q) (function_arity_table L' f))) = false
   ).
   { ii. unfold Fun_eqAxm. eapply HACK. ii. now s!. }
   induction (function_arity_table L' f) as [ | n IH]; simpl; ii.
@@ -933,7 +965,7 @@ Lemma Rel_eqAxm_HC_free (R : L'.(relation_symbols))
 Proof.
   enough (HACK : forall phi : trms L' _ -> trms L' _ -> frm L', forall c,
     forall phi_a_b : forall a, forall b, forall claim : HC_occurs_in_trms c a = false /\ HC_occurs_in_trms c b = false, HC_occurs_in_frm c (phi a b) = false,
-    HC_occurs_in_frm c ((nat_rec (fun _ => frm L') (prod_rec (fun _ => frm L') phi (varcouples (relation_arity_table L' R))) (fun n => fun q => Imp_frm (Eqn_frm (Var_trm (n + n)) (Var_trm (S (n + n)))) q) (relation_arity_table L' R))) = false
+    HC_occurs_in_frm c ((nat_rect (fun _ => frm L') (prod_rect (fun _ => frm L') phi (varcouples (relation_arity_table L' R))) (fun n => fun q => Imp_frm (Eqn_frm (Var_trm (n + n)) (Var_trm (S (n + n)))) q) (relation_arity_table L' R))) = false
   ).
   { ii. unfold Rel_eqAxm. eapply HACK. ii. now s!. }
   induction (relation_arity_table L' R) as [ | n IH]; simpl; ii.
@@ -989,7 +1021,7 @@ Proof.
     clear INCL. eapply extend_proves with (Gamma := E.empty). done.
     clear Gamma. induction PF; i.
     + contradiction (ps_spec p (or_introl eq_refl)).
-    + eapply for_Imp_E; [eapply IHPF1 | eapply IHPF2]; intros q'; specialize ps_spec with (q := q'); ss!.
+    + eapply for_Imp_E; [eapply IHPF1 | eapply IHPF2]; intros q'; pose proof (ps_spec q') as ps_spec_q; ss!.
     + simpl. eapply for_All_I. done. eapply IHPF. done.
     + simpl. eapply empty_proof_intro. eapply IMP1.
     + simpl. eapply empty_proof_intro. eapply IMP2.
@@ -1103,7 +1135,7 @@ Proof.
     }
     eapply for_All_I' with (y := y).
     + ii. rewrite E.in_image_iff in H. destruct H as [q [-> IN]].
-      unfold replace_constant_in_frm. eapply frm_is_fresh_in_hsubst_iff. unfold frm_is_fresh_in_hsubst.
+      unfold replace_constant_in_frm. rewrite <- frm_is_fresh_in_hsubst_iff. unfold frm_is_fresh_in_hsubst.
       rewrite L.forallb_forall. unfold compose. intros u u_free. rewrite negb_true_iff. unfold one_hsubst, cons_hsubst, nil_hsubst. destruct (eqb _ _) as [ | ] eqn: H_OBS; rewrite eqb_spec in H_OBS.
       * subst u. rewrite in_accum_hatom_in_frm_iff_HC_occurs_in_frm in u_free. exploit (addHenkin_nth_Henkin_not_occur X n n q (@le_n n)); trivial.
         { now eapply INCL. }
@@ -1181,7 +1213,7 @@ Proof.
     rewrite <- inconsistent_iff. rewrite equiconsistent_union_f with (f := addHenkin X).
     + rewrite equiconsistent_union_f with (f := axiom_set (AddHenkin X)); eauto with *.
       * intros n1 n2 LE. induction LE as [ | n2 LE IH]; done!.
-      * eapply axiom_set_equiconsistent.
+      * now setoid_rewrite <- axiom_set_equiconsistent.
     + eapply addHenkin_incl.
     + i. eapply addHenkin_equiconsistent; eauto with *.
 Qed.
@@ -1298,7 +1330,7 @@ Variable X : ensemble (frm L).
 Let Delta : ensemble (frm L') :=
   MaximallyConsistentSet (AddHenkin (E.image embed_frm X)).
 
-Let D : Type@{U_discourse} :=
+Let D : Type@{Set_u} :=
   trm L'.
 
 Definition interpret_equation (lhs : D) (rhs : D) : Prop :=
@@ -1420,8 +1452,8 @@ Proof.
       unfold s. eapply for_All_E; trivial.
     + intros INTERPRET. rewrite <- CLOSED_infers. eapply FORALL_FAITHFUL.
       intros t. eapply CLOSED_infers. rewrite -> IH with (p' := subst_frm (one_subst y t) p1). 2: rewrite subst_preserves_rank; lia.
-      rewrite <- substitution_lemma_frm. eapply interpret_frm_ext with (env' := upd_env y (interpret_trm trmModel ivar_interpret t) ivar_interpret). ii. unfold compose, upd_env, one_subst, cons_subst, nil_subst.
-      destruct (B.decide (z = y)) as [EQ1 | NE1]; trivial. eapply INTERPRET.
+      rewrite <- substitution_lemma_frm. rewrite interpret_frm_ext with (env' := upd_env y (interpret_trm trmModel ivar_interpret t) ivar_interpret). eapply INTERPRET.
+      ii. unfold compose, upd_env, one_subst, cons_subst, nil_subst. destruct (B.decide (z = y)) as [EQ1 | NE1]; trivial.
 Qed.
 
 End MODEL_EXISTENCE.

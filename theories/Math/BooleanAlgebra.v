@@ -1,4 +1,5 @@
 Require Import PnV.Prelude.Prelude.
+Require Import PnV.Prelude.PnVTacs.
 Require Import PnV.Math.OrderTheory.
 
 #[local] Infix "\in" := E.In.
@@ -360,6 +361,7 @@ Variant isUltraFilter F : Prop :=
 
 End BOOLEAN_ALGEBRA.
 
+#[projections(primitive)]
 Class isCBA (B : Type) {SETOID : isSetoid B} : Type :=
   { CBA_isBA :: isBA B
   ; CBA_satisfiesBooleanAlgebraLaws :: BooleanAlgebraLaws CBA_isBA
@@ -500,7 +502,7 @@ Proof.
     + exists (0). trivial.
     + trivial.
   - destruct botB_in as [n H_IN].
-    eapply lemma1_of_1_2_13; trivial.
+    rewrite_prj1 lemma1_of_1_2_13; trivial.
     exists (botB); eauto.
 Qed.
 

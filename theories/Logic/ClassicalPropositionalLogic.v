@@ -196,7 +196,7 @@ Proof. (* Infinitely grateful for Paul Sohn(a.k.a. Taeseung Sohn)'s advice! *)
   ) as caseNegationF.
   { ii. simpl. rewrite <- IH1, CLOSED_infers. split.
     - intros INFERS H_in. contradiction claim5.
-      eapply inconsistent_cl_iff. eapply ContradictionI with (A := p1); first [eassumption | trivial].
+      rewrite inconsistent_cl_iff. eapply ContradictionI with (A := p1); first [eassumption | trivial].
       eapply CLOSED_infers; first [eassumption | trivial].
     - intros H_not_in.
       eapply CLOSED_infers, META_DN. unnw. intros H_in.

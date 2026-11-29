@@ -33,11 +33,11 @@ Proof.
   - done!.
   - done!.
   - simpl in H. pose proof (classic (satisfies_frm STRUCTURE env q)). done!.
-  - simpl in H. rewrite <- substitution_lemma_frm. specialize (H (interpret_trm STRUCTURE env t)).
-    eapply interpret_frm_ext_upto with (env := upd_env x (interpret_trm STRUCTURE env t) env); trivial.
+  - simpl in H. rewrite <- substitution_lemma_frm. pose proof (H (interpret_trm STRUCTURE env t)) as H_t.
+    rewrite <- interpret_frm_ext_upto with (env := upd_env x (interpret_trm STRUCTURE env t) env); trivial.
     ii. unfold "∘". unfold upd_env, one_subst, cons_subst, nil_subst. destruct (B.decide (z = x)) as [EQ | NE]; eauto with *. reflexivity.
   - rewrite <- not_free_no_effect_on_interpret_frm; eauto with *.
-  - red in H, H0. simpl in H, H0. red. specialize (H y_value); specialize (H0 y_value); eauto with *.
+  - red in H, H0. simpl in H, H0. red. pose proof (H y_value) as H_y. pose proof (H0 y_value) as H0_y. eauto with *.
   - cbn; done!.
   - cbn in *; done!.
   - now cbn in *; transitivity (env 1).
@@ -72,7 +72,7 @@ Proof.
   { intros SAT. contradiction (SAT (restrict_structure (trmModel Gamma)) (ivar_interpret Gamma)).
     - red. set (STRUCTURE := trmModel Gamma). set (env := ivar_interpret Gamma).
       assert (MODEL : forall p : frm L, interpret_frm STRUCTURE env (embed_frm p) <-> interpret_frm (restrict_structure STRUCTURE) env p).
-      { intros p. eapply restrict_structure_frm. }
+      { intros p. now rewrite <- restrict_structure_frm. }
       ii. red. rewrite <- MODEL. unfold STRUCTURE, env. rewrite <- trmModel_isModel; trivial.
       eapply SUBSET. rewrite in_Th_iff. eapply ByAssumption. done!.
     - simpl. intros t. unfold interpret_equation, ivar_interpret. simpl. eapply proves_reflexivity.
