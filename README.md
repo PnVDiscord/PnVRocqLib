@@ -451,3 +451,7 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 - [Hanul Jeon](https://hanuljeon95.github.io)
 - [Clare Jang](https://ailrun.github.io)
 - [Jaehyung Lee](https://sf.snu.ac.kr/jaehyung.lee)
+
+## 6. License
+
+PnVRocqLib is distributed under the BSD 2-Clause License; see [`LICENSE`](LICENSE). [`SfLib.v`](theories/Prelude/SfLib.v) is derived from [sflib](https://github.com/snu-sf/sflib) and carries sflib's own BSD 2-Clause notice in its header.
