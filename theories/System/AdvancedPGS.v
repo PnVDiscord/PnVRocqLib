@@ -628,6 +628,462 @@ End PREPARED_SELECTION.
 
 #[local] Open Scope type_scope.
 
+Section SHIFT_REDUCE_PRIORITIES.
+Context {N : Type} {T : Type} (G : CFG.t N T).
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+#[local] Open Scope nat_scope.
+
+Lemma grammar_outranks_rank (t : T_aug T) (a : grammar_action N T) (a' : grammar_action N T)
+  : grammar_outranks G t a a' <-> match grammar_rank G t a, grammar_rank G t a' with Some p, Some p' => p' < p | _, _ => False end.
+Proof.
+  split.
+  - intros [p p' RANK RANK' GREATER]. now rewrite RANK, RANK'.
+  - destruct (grammar_rank G t a) as [p | ] eqn: RANK, (grammar_rank G t a') as [p' | ] eqn: RANK'; try contradiction.
+    intros GREATER. eapply grammar_outranks_intro; [exact RANK | exact RANK' | exact GREATER].
+Qed.
+
+Lemma grammar_shift_outranks_reduce (t : T_aug T) (A : N_aug N) (omega : list Sigma) (p : nat) (p' : nat) (assoc : CFG.assoc)
+  (TOKEN : (G_aug G).(CFG.terminal_priority) t = Some (p, assoc))
+  (RULE : (G_aug G).(CFG.production_priority) (A, omega) = Some p')
+  : grammar_outranks G t GrammarShift (GrammarReduce A omega) <-> p' < p \/ p' = p /\ assoc = CFG.RightAssoc.
+Proof.
+  rewrite grammar_outranks_rank. unfold grammar_rank. rewrite TOKEN, RULE.
+  destruct assoc; simpl; split.
+  - intros ORDER. left. lia.
+  - intros [ORDER | [_ SAME]]; [lia | discriminate].
+  - intros ORDER. destruct (lt_dec p' p) as [GREATER | BOUND]; [now left | ].
+    right. split; [lia | reflexivity].
+  - intros [ORDER | [SAME _]]; lia.
+  - intros ORDER. left. lia.
+  - intros [ORDER | [_ SAME]]; [lia | discriminate].
+Qed.
+
+Lemma grammar_reduce_outranks_shift (t : T_aug T) (A : N_aug N) (omega : list Sigma) (p : nat) (p' : nat) (assoc : CFG.assoc)
+  (TOKEN : (G_aug G).(CFG.terminal_priority) t = Some (p, assoc))
+  (RULE : (G_aug G).(CFG.production_priority) (A, omega) = Some p')
+  : grammar_outranks G t (GrammarReduce A omega) GrammarShift <-> p < p' \/ p = p' /\ assoc = CFG.LeftAssoc.
+Proof.
+  rewrite grammar_outranks_rank. unfold grammar_rank. rewrite TOKEN, RULE.
+  destruct assoc; simpl; split.
+  - intros ORDER. destruct (lt_dec p p') as [GREATER | BOUND]; [now left | ].
+    right. split; [lia | reflexivity].
+  - intros [ORDER | [SAME _]]; lia.
+  - intros ORDER. left. lia.
+  - intros [ORDER | [_ SAME]]; [lia | discriminate].
+  - intros ORDER. left. lia.
+  - intros [ORDER | [_ SAME]]; [lia | discriminate].
+Qed.
+
+End SHIFT_REDUCE_PRIORITIES.
+
+Section TREE_PRIORITY.
+Context {N : Type} {T : Type}.
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+
+(** A child sees the roots of its completed left siblings and the first
+    terminal of its right siblings, or the enclosing lookahead if they yield nothing. *)
+Context (W : list Sigma -> T_aug T -> grammar_action N T -> Prop).
+
+Inductive tree_priority : list Sigma -> T_aug T -> raw_parse_tree N T -> Prop :=
+  | tree_priority_leaf (alpha : list Sigma) (t : T_aug T) (t' : T_aug T)
+    (SHIFT : W alpha t' GrammarShift)
+    : tree_priority alpha t (PtLeaf t')
+  | tree_priority_node (alpha : list Sigma) (t : T_aug T) (A : N_aug N) (taus : raw_parse_forest N T)
+    (CHILDREN : forest_priority alpha t taus)
+    (REDUCE : W (alpha ++ forest_roots taus) t (GrammarReduce A (forest_roots taus)))
+    : tree_priority alpha t (PtNode A taus)
+with forest_priority : list Sigma -> T_aug T -> raw_parse_forest N T -> Prop :=
+  | forest_priority_nil (alpha : list Sigma) (t : T_aug T)
+    : forest_priority alpha t []
+  | forest_priority_cons (alpha : list Sigma) (t : T_aug T) (tau : raw_parse_tree N T) (taus : raw_parse_forest N T)
+    (TREE : tree_priority alpha (List.hd t (yield taus)) tau)
+    (REST : forest_priority (alpha ++ [tree_root tau]) t taus)
+    : forest_priority alpha t (tau :: taus).
+
+Scheme tree_priority_ind' := Induction for tree_priority Sort Prop
+with forest_priority_ind' := Induction for forest_priority Sort Prop.
+
+Combined Scheme tree_forest_priority_ind from tree_priority_ind', forest_priority_ind'.
+
+Lemma forest_priority_cons_iff (alpha : list Sigma) (t : T_aug T) (tau : raw_parse_tree N T) (taus : raw_parse_forest N T)
+  : forest_priority alpha t (tau :: taus) <-> tree_priority alpha (List.hd t (yield taus)) tau /\ forest_priority (alpha ++ [tree_root tau]) t taus.
+Proof.
+  split.
+  - intros FOREST. inv FOREST. now split.
+  - intros [TREE REST]. now econs.
+Qed.
+
+Lemma forest_priority_app (alpha : list Sigma) (t : T_aug T) (taus : raw_parse_forest N T) (taus' : raw_parse_forest N T)
+  : forest_priority alpha t (taus ++ taus') <-> forest_priority alpha (List.hd t (yield taus')) taus /\ forest_priority (alpha ++ forest_roots taus) t taus'.
+Proof.
+  revert alpha. induction taus as [ | tau taus IH]; intros alpha.
+  - simpl. rewrite L.app_nil_r. split.
+    + intros REST. split; [econs | exact REST].
+    + intros [_ REST]. exact REST.
+  - change ((tau :: taus) ++ taus') with (tau :: (taus ++ taus')).
+    rewrite !forest_priority_cons_iff. unfold raw_parse_forest in *. rewrite yield_forest_app, IH, forest_roots_cons.
+    replace ((alpha ++ [tree_root tau]) ++ forest_roots taus) with (alpha ++ tree_root tau :: forest_roots taus) by now rewrite <- L.app_assoc.
+    assert (HEAD : forall x : list (T_aug T), forall y : list (T_aug T), List.hd t (x ++ y) = List.hd (List.hd t y) x) by now intros [ | t' x] y.
+    rewrite HEAD. tauto.
+Qed.
+
+Lemma forest_priority_singleton (alpha : list Sigma) (t : T_aug T) (tau : raw_parse_tree N T)
+  : forest_priority alpha t [tau] <-> tree_priority alpha t tau.
+Proof.
+  rewrite forest_priority_cons_iff. simpl. split.
+  - intros [TREE _]. exact TREE.
+  - intros TREE. split; [exact TREE | econs].
+Qed.
+
+End TREE_PRIORITY.
+
+Section TREE_CANDIDATES.
+Context {N : Type} {T : Type} (G : CFG.t N T).
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+
+(** A distinct candidate witnesses a violation whenever the tree's action
+    fails to outrank it, including a tie or an unranked conflict. *)
+Variant priority_violation (alpha : list Sigma) (t : T_aug T) (a : grammar_action N T) : Prop :=
+  | priority_violation_intro (a' : grammar_action N T)
+    (CANDIDATE : grammar_candidate G alpha t a')
+    (DISTINCT : a' ≠ a)
+    (ORDER : ~ grammar_outranks G t a a')
+    : priority_violation alpha t a.
+
+Lemma grammar_outranks_dec (t : T_aug T) (a : grammar_action N T) (a' : grammar_action N T)
+  : {grammar_outranks G t a a'} + {~ grammar_outranks G t a a'}.
+Proof.
+  pose proof (grammar_outranks_rank G t a a') as ORDER.
+  destruct (grammar_rank G t a) as [p | ], (grammar_rank G t a') as [p' | ]; try (right; exact (proj1 ORDER)).
+  destruct (lt_dec p' p) as [GREATER | BOUND].
+  - left. exact (proj2 ORDER GREATER).
+  - right. intros BETTER. exact (BOUND (proj1 ORDER BETTER)).
+Defined.
+
+Theorem grammar_wins_iff_no_priority_violation (alpha : list Sigma) (t : T_aug T) (a : grammar_action N T)
+  : grammar_wins G alpha t a <-> grammar_candidate G alpha t a /\ ~ priority_violation alpha t a.
+Proof.
+  split.
+  - intros [CANDIDATE DOMINANT]. split; [exact CANDIDATE | ].
+    intros [a' CANDIDATE' DISTINCT ORDER]. exact (ORDER (DOMINANT a' CANDIDATE' DISTINCT)).
+  - intros [CANDIDATE SAFE]. econs; [exact CANDIDATE | ]. intros a' CANDIDATE' DISTINCT.
+    destruct (grammar_outranks_dec t a a') as [DOMINANT | ORDER]; [exact DOMINANT | ].
+    exfalso. apply SAFE. eapply priority_violation_intro; [exact CANDIDATE' | exact DISTINCT | exact ORDER].
+Qed.
+
+Lemma _rule_shift_candidate (alpha : list Sigma) (A : N_aug N) (beta : list Sigma) (t : T_aug T) (omega : list Sigma) (z : list (T_aug T))
+  (RULE : L.In (A, beta ++ inr t :: omega) (production_rules (G_aug G)))
+  (ALPHA : L.Forall (fun X => L.In X (vocabulary (G_aug G))) alpha)
+  (TERMINALS : L.Forall (fun t' => L.In t' (terminal_symbols (G_aug G))) z)
+  (CONTEXT : rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z))
+  : grammar_candidate G (alpha ++ beta) t GrammarShift.
+Proof.
+  obtain (r & INDEX) with RULE by L.In_nth_error.
+  eapply grammar_candidate_shift with (I := (r, length beta)).
+  - eapply LR0Item.valid_prefix_intro with (alpha := alpha) (A := A) (beta := beta) (omega := inr t :: omega) (z := z); try reflexivity; assumption.
+  - change (LR0Item.rule G (r, length beta) = Some (A, beta ++ inr t :: omega)) in INDEX.
+    unfold LR0Item.next, B.dollar. rewrite INDEX. simpl.
+    now rewrite L.nth_error_app2, Nat.sub_diag by lia.
+Qed.
+
+Lemma parse_tree_accept_candidate (x : list T) (tau : raw_parse_tree N T)
+  (TREE : parse_tree G x tau)
+  : grammar_candidate G [tree_root tau] EOF GrammarShift.
+Proof.
+  destruct TREE as [_ ROOT _]. rewrite ROOT.
+  change (grammar_candidate G ([] ++ [inl (of_N G.(CFG.start_symbol))]) EOF GrammarShift).
+  eapply _rule_shift_candidate with (A := start_symbol') (omega := []) (z := []); [now left | econs | econs | econs 1].
+Qed.
+
+Lemma _tree_forest_candidates
+  (GOOD : isCFG G)
+  : (forall tau, tree_valid G tau -> forall alpha : list Sigma, forall z : list (T_aug T), L.Forall (fun X => L.In X (vocabulary (G_aug G))) alpha -> L.Forall (fun t => L.In t (terminal_symbols (G_aug G))) z -> z ≠ [] -> tree_root tau ≠ inl start_symbol' -> rtc (rm_derive G) [inl start_symbol'] (alpha ++ tree_root tau :: map inr z) -> (forall t : T_aug T, tree_root tau = inr t -> grammar_candidate G alpha t GrammarShift) -> tree_priority (grammar_candidate G) alpha (List.hd EOF z) tau) /\ (forall taus, forest_valid G taus -> forall alpha : list Sigma, forall A : N_aug N, forall beta : list Sigma, forall z : list (T_aug T), L.In (A, beta ++ forest_roots taus) (production_rules (G_aug G)) -> L.Forall (fun X => L.In X (vocabulary (G_aug G))) alpha -> L.Forall (fun t => L.In t (terminal_symbols (G_aug G))) z -> z ≠ [] -> rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z) -> forest_priority (grammar_candidate G) (alpha ++ beta) (List.hd EOF z) taus).
+Proof.
+  apply tree_forest_valid_ind.
+  - intros t TERMINAL alpha z ALPHA TERMINALS NONEMPTY FRESH CONTEXT SHIFT.
+    econs. now apply SHIFT.
+  - intros A taus RULE VALID IH alpha [ | t z] ALPHA TERMINALS NONEMPTY FRESH CONTEXT SHIFT; [contradiction | ].
+    econs.
+    + rewrite <- L.app_nil_r with (l := alpha).
+      exact (IH alpha A [] (t :: z) RULE ALPHA TERMINALS NONEMPTY CONTEXT).
+    + apply lr1_reduction_candidate.
+      assert (SOURCE : A ≠ start_symbol') by now intros EQ; subst A.
+      eapply lr1_reduction_intro with (alpha := alpha) (z := z); try assumption; reflexivity.
+  - intros alpha A beta z RULE ALPHA TERMINALS NONEMPTY CONTEXT. econs.
+  - intros tau taus TREE IH FOREST IH' alpha A beta z RULE ALPHA TERMINALS NONEMPTY CONTEXT.
+    rewrite forest_roots_cons in RULE.
+    obtain [_ RULES] with GOOD by G_aug_isCFG. obtain [_ SYMBOLS] with RULE by RULES.
+    rewrite L.Forall_app in SYMBOLS. destruct SYMBOLS as [BETA ROOTS].
+    assert (PREFIX : L.Forall (fun X => L.In X (vocabulary (G_aug G))) (alpha ++ beta)) by now rewrite L.Forall_app.
+    assert (DERIVES : rtc (rm_derive G) [inl start_symbol'] ((alpha ++ beta) ++ tree_root tau :: forest_roots taus ++ map inr z)).
+    { rewrite <- L.app_assoc.
+      change (rtc (rm_derive G) [inl start_symbol'] (alpha ++ beta ++ (tree_root tau :: forest_roots taus) ++ map inr z)).
+      rewrite L.app_assoc with (l := beta).
+      econs 2; [exact CONTEXT | ]. rewrite <- word_terminal_string with (G := G).
+      eapply rm_derive_intro; [exact ALPHA | exact TERMINALS | exact RULE].
+    }
+    assert (ROOT : L.In (tree_root tau) (vocabulary (G_aug G))) by now inv ROOTS.
+    pose proof (forest_head_context G (alpha ++ beta) tau taus z GOOD FOREST PREFIX ROOT TERMINALS DERIVES) as HEAD.
+    econs.
+    + change (tree_priority (grammar_candidate G) (alpha ++ beta) (List.hd (List.hd EOF z) (yield taus)) tau).
+      replace (List.hd (List.hd EOF z) (yield taus)) with (List.hd EOF (yield taus ++ z)) by now destruct (yield taus).
+      apply IH; [exact PREFIX | | | | exact HEAD | ].
+      * rewrite L.Forall_app. split; [ | exact TERMINALS]. now eapply forest_valid_yield.
+      * intros EMPTY. obtain [_ EMPTY'] with EMPTY by L.app_eq_nil. contradiction.
+      * obtain [FRESH _] with RULE by production_fresh. intros EQ. apply FRESH.
+        rewrite L.in_app_iff. right. now left.
+      * intros t EQ. rewrite EQ in RULE. eapply _rule_shift_candidate; [exact RULE | exact ALPHA | exact TERMINALS | exact CONTEXT].
+    + rewrite <- L.app_assoc. change (forest_priority (grammar_candidate G) (alpha ++ beta ++ [tree_root tau]) (List.hd EOF z) taus).
+      eapply IH' with (A := A); [ | exact ALPHA | exact TERMINALS | exact NONEMPTY | exact CONTEXT].
+      now rewrite <- L.app_assoc.
+Qed.
+
+Theorem parse_tree_candidates (x : list T) (tau : raw_parse_tree N T)
+  (GOOD : isCFG G)
+  (TREE : parse_tree G x tau)
+  : tree_priority (grammar_candidate G) [] EOF tau.
+Proof.
+  destruct TREE as [VALID ROOT YIELD].
+  pose proof (_tree_forest_candidates GOOD) as [TREE _].
+  change (tree_priority (grammar_candidate G) [] (List.hd EOF [EOF]) tau).
+  eapply TREE; [exact VALID | econs | | discriminate | | | ].
+  - econs; [now left | econs].
+  - rewrite ROOT. discriminate.
+  - rewrite ROOT. econs 2; [econs 1 | ].
+    change (rm_derive G ([] ++ [inl start_symbol'] ++ map inr ([] : list (T_aug T))) ([] ++ [inl (of_N G.(CFG.start_symbol)); inr EOF] ++ map inr ([] : list (T_aug T)))).
+    rewrite <- word_terminal_string with (G := G).
+    eapply rm_derive_intro; [econs | econs | now left].
+  - rewrite ROOT. intros t EQ. discriminate.
+Qed.
+
+End TREE_CANDIDATES.
+
+Section SUBTREE_PRIORITY.
+Context {N : Type} {T : Type} (G : CFG.t N T).
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+
+(** Each propagation constructor locates the child containing the offending action. *)
+Inductive tree_priority_violation : list Sigma -> T_aug T -> raw_parse_tree N T -> Prop :=
+  | tree_violation_shift (alpha : list Sigma) (t : T_aug T) (t' : T_aug T)
+    (VIOLATION : priority_violation G alpha t' GrammarShift)
+    : tree_priority_violation alpha t (PtLeaf t')
+  | tree_violation_reduce (alpha : list Sigma) (t : T_aug T) (A : N_aug N) (taus : raw_parse_forest N T)
+    (VIOLATION : priority_violation G (alpha ++ forest_roots taus) t (GrammarReduce A (forest_roots taus)))
+    : tree_priority_violation alpha t (PtNode A taus)
+  | tree_violation_children (alpha : list Sigma) (t : T_aug T) (A : N_aug N) (taus : raw_parse_forest N T)
+    (CHILDREN : forest_priority_violation alpha t taus)
+    : tree_priority_violation alpha t (PtNode A taus)
+with forest_priority_violation : list Sigma -> T_aug T -> raw_parse_forest N T -> Prop :=
+  | forest_violation_head (alpha : list Sigma) (t : T_aug T) (tau : raw_parse_tree N T) (taus : raw_parse_forest N T)
+    (TREE : tree_priority_violation alpha (List.hd t (yield taus)) tau)
+    : forest_priority_violation alpha t (tau :: taus)
+  | forest_violation_tail (alpha : list Sigma) (t : T_aug T) (tau : raw_parse_tree N T) (taus : raw_parse_forest N T)
+    (REST : forest_priority_violation (alpha ++ [tree_root tau]) t taus)
+    : forest_priority_violation alpha t (tau :: taus).
+
+Lemma _tree_forest_priority_iff_no_violation
+  : (forall alpha, forall t, forall tau, tree_priority (grammar_candidate G) alpha t tau -> (tree_priority (grammar_wins G) alpha t tau <-> ~ tree_priority_violation alpha t tau)) /\ (forall alpha, forall t, forall taus, forest_priority (grammar_candidate G) alpha t taus -> (forest_priority (grammar_wins G) alpha t taus <-> ~ forest_priority_violation alpha t taus)).
+Proof.
+  apply tree_forest_priority_ind.
+  - intros alpha t t' SHIFT. split.
+    + intros TREE BAD. inv TREE. inv BAD. rewrite grammar_wins_iff_no_priority_violation in SHIFT0. tauto.
+    + intros SAFE. econs. rewrite grammar_wins_iff_no_priority_violation. split; [exact SHIFT | ].
+      intros BAD. apply SAFE. now apply tree_violation_shift.
+  - intros alpha t A taus CHILDREN IH REDUCE. split.
+    + intros TREE BAD. inv TREE. inv BAD.
+      * rewrite grammar_wins_iff_no_priority_violation in REDUCE0. tauto.
+      * rewrite IH in CHILDREN0. contradiction.
+    + intros SAFE. econs.
+      * rewrite IH. intros BAD. apply SAFE. now apply tree_violation_children.
+      * rewrite grammar_wins_iff_no_priority_violation. split; [exact REDUCE | ].
+        intros BAD. apply SAFE. now apply tree_violation_reduce.
+  - intros alpha t. split.
+    + intros FOREST BAD. inv BAD.
+    + intros SAFE. econs.
+  - intros alpha t tau taus TREE IH FOREST IH'. rewrite forest_priority_cons_iff, IH, IH'. split.
+    + intros [HEAD TAIL] BAD. inv BAD; contradiction.
+    + intros SAFE. split; intros BAD; apply SAFE; [now apply forest_violation_head | now apply forest_violation_tail].
+Qed.
+
+Corollary tree_priority_iff_no_violation (alpha : list Sigma) (t : T_aug T) (tau : raw_parse_tree N T)
+  (CANDIDATE : tree_priority (grammar_candidate G) alpha t tau)
+  : tree_priority (grammar_wins G) alpha t tau <-> ~ tree_priority_violation alpha t tau.
+Proof.
+  exact (proj1 _tree_forest_priority_iff_no_violation alpha t tau CANDIDATE).
+Qed.
+
+End SUBTREE_PRIORITY.
+
+Section SELECTED_TREE_PRIORITY.
+Context {N : Type} {T : Type} (G : CFG.t N T).
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+
+Lemma selected_parse_priority (taus : raw_parse_forest N T) (x : list T) (tau : raw_parse_tree N T)
+  (SELECTED : selected_parse G taus x tau)
+  (FOREST : forest_priority (grammar_wins G) [] (grammar_lookahead x) taus)
+  : yield tau = yield taus ++ map of_T x /\ tree_priority (grammar_wins G) [] EOF tau /\ grammar_wins G [tree_root tau] EOF GrammarShift.
+Proof.
+  revert FOREST. induction SELECTED as [tau WIN | taus t x tau WIN SELECTED IH | taus taus' A x tau WIN SELECTED IH]; intros FOREST.
+  - rewrite forest_priority_singleton in FOREST. split; [ | now split].
+    change (yield tau = (yield tau ++ []) ++ []). now rewrite !L.app_nil_r.
+  - assert (EXT : forest_priority (grammar_wins G) [] (grammar_lookahead x) (taus ++ [PtLeaf (of_T t)])).
+    { rewrite forest_priority_app, forest_priority_singleton. split; [exact FOREST | now econs]. }
+    obtain (YIELD & TREE & ACCEPT) with EXT by IH. split; [ | now split].
+    unfold raw_parse_forest in *. rewrite YIELD, yield_forest_insert, yield_leaf. now rewrite <- L.app_assoc.
+  - rewrite forest_priority_app in FOREST. destruct FOREST as [PREFIX CHILDREN].
+    assert (EXT : forest_priority (grammar_wins G) [] (grammar_lookahead x) (taus ++ [PtNode A taus'])).
+    { rewrite forest_priority_app, forest_priority_singleton. split.
+      - change (forest_priority (grammar_wins G) [] (List.hd (grammar_lookahead x) (yield taus' ++ [])) taus).
+        now rewrite L.app_nil_r.
+      - econs; [exact CHILDREN | ]. simpl. now rewrite <- forest_roots_app.
+    }
+    obtain (YIELD & TREE & ACCEPT) with EXT by IH. split; [ | now split].
+    unfold raw_parse_forest in *. rewrite YIELD, yield_forest_insert, yield_node, L.app_nil_r, yield_forest_app. reflexivity.
+Qed.
+
+Corollary selected_parse_tree_priority (x : list T) (tau : raw_parse_tree N T)
+  (SELECTED : selected_parse_tree G x tau)
+  : yield tau = map of_T x /\ tree_priority (grammar_wins G) [] EOF tau /\ grammar_wins G [tree_root tau] EOF GrammarShift.
+Proof.
+  eapply selected_parse_priority with (taus := []); [exact SELECTED | econs].
+Qed.
+
+(** A subtree consumes exactly its yield and leaves its root on the forest.
+    The continuation may still have siblings or enclosing reductions to process. *)
+Lemma tree_forest_priority_replay
+  : (forall alpha : list Sigma, forall t : T_aug T, forall tau : raw_parse_tree N T, tree_priority (grammar_wins G) alpha t tau -> forall taus : raw_parse_forest N T, forall x : list T, forall y : list T, forall tau' : raw_parse_tree N T, alpha = forest_roots taus -> t = grammar_lookahead y -> yield tau = map of_T x -> selected_parse G (taus ++ [tau]) y tau' -> selected_parse G taus (x ++ y) tau') /\ (forall alpha : list Sigma, forall t : T_aug T, forall taus : raw_parse_forest N T, forest_priority (grammar_wins G) alpha t taus -> forall taus' : raw_parse_forest N T, forall x : list T, forall y : list T, forall tau' : raw_parse_tree N T, alpha = forest_roots taus' -> t = grammar_lookahead y -> yield taus = map of_T x -> selected_parse G (taus' ++ taus) y tau' -> selected_parse G taus' (x ++ y) tau').
+Proof.
+  apply tree_forest_priority_ind.
+  - intros alpha t t' SHIFT taus [ | t'' x] y tau' -> -> YIELD REST; [discriminate | ].
+    rewrite yield_leaf in YIELD. injection YIELD as -> EMPTY. destruct x; [ | discriminate].
+    now eapply selected_parse_shift.
+  - intros alpha t A taus CHILDREN IH REDUCE taus' x y tau' -> -> YIELD REST.
+    eapply IH; [reflexivity | reflexivity | exact YIELD | ].
+    eapply selected_parse_reduce with (A := A); [now rewrite forest_roots_app | exact REST].
+  - intros alpha t taus' [ | t' x] y tau' -> -> YIELD REST; [now rewrite L.app_nil_r in REST | discriminate].
+  - intros alpha t tau taus TREE IH FOREST IH' taus' x y tau' -> -> YIELD REST.
+    change (yield tau ++ yield taus = map of_T x) in YIELD. symmetry in YIELD.
+    obtain (x' & x'' & -> & HEAD & TAIL) with YIELD by L.map_eq_app.
+    rewrite <- L.app_assoc. eapply IH; [reflexivity | | now symmetry | ].
+    + rewrite <- TAIL. now destruct x''.
+    + eapply IH'; [now rewrite forest_roots_app | reflexivity | now symmetry | ].
+      now rewrite <- L.app_assoc.
+Qed.
+
+Theorem selected_parse_tree_iff_tree_priority (x : list T) (tau : raw_parse_tree N T)
+  : selected_parse_tree G x tau <-> yield tau = map of_T x /\ tree_priority (grammar_wins G) [] EOF tau /\ grammar_wins G [tree_root tau] EOF GrammarShift.
+Proof.
+  split; [apply selected_parse_tree_priority | ]. intros (YIELD & TREE & ACCEPT).
+  pose proof tree_forest_priority_replay as [REPLAY _].
+  unfold selected_parse_tree. rewrite <- L.app_nil_r with (l := x).
+  eapply REPLAY with (tau := tau) (alpha := []) (t := EOF); [exact TREE | reflexivity | reflexivity | exact YIELD | ].
+  now apply selected_parse_accept.
+Qed.
+
+End SELECTED_TREE_PRIORITY.
+
+Section GENERATED_ACCEPT.
+
+Context {N : Type} {T : Type} (G : CFG.t N T) (P : PGS.Parser N T).
+Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
+#[local] Abbreviation M := (LR0.construct G).
+#[local] Opaque LR0.item_discovery.
+
+(** EOF has no precedence. A successful build must therefore leave the
+    augmented start production's final shift as the only candidate here. *)
+Lemma build_accept_wins
+  (BUILD : PGS.build G = inr P)
+  : grammar_wins G [inl (of_N G.(CFG.start_symbol))] EOF GrammarShift.
+Proof.
+  obtain (GOOD & PRODUCTIVE & _) with BUILD by PGS.build_inr.
+  obtain PATH with GOOD by LR0.construct_start_accept_path.
+  change (LR0.reaches M M.(LR0.final_state) ([inl (of_N G.(CFG.start_symbol))] ++ [inr EOF]) M.(LR0.start_state)) in PATH.
+  rewrite LR0.reaches_app in PATH. destruct PATH as (q & PREFIX & EDGE).
+  obtain TARGET with EDGE by LR0.reaches_target.
+  obtain [_ FRESH _ _ _ _ _] with GOOD by LR0.construct_isGood.
+  obtain NEXT with EDGE by LR0.reaches_fold.
+  change (M.(LR0.transition) q (inr EOF) = M.(LR0.final_state)) in NEXT.
+  assert (NONZERO : M.(LR0.transition) q (inr EOF) ≠ 0).
+  { rewrite NEXT. intros ZERO. eapply FRESH. rewrite ZERO in TARGET. exact TARGET. }
+  assert (SHIFT : PGS.candidate G (LALR1.construct G) q EOF (PGS.Shift M.(LR0.final_state))).
+  { rewrite <- NEXT. econs. exact NONZERO. }
+  assert (MEMBER : L.In (PGS.Shift M.(LR0.final_state)) (PGS.candidates G (LALR1.construct G) q EOF)).
+  { now rewrite PGS.candidates_spec. }
+  destruct (PGS.action_at P q EOF) as [a | ] eqn: ACTION.
+  - rewrite PGS.build_action in ACTION by exact BUILD. destruct ACTION as [_ DOMINANT].
+    assert (SAME : a = PGS.Shift M.(LR0.final_state)).
+    { destruct (Prelude.eqb (PGS.Shift M.(LR0.final_state)) a) eqn: EQ.
+      - rewrite eqb_eq in EQ. now symmetry.
+      - rewrite eqb_neq in EQ. obtain [p p' RANK RANK' LT] with MEMBER EQ by DOMINANT. discriminate RANK'.
+    }
+    subst a. econs.
+    + exact (candidate_grammar G q _ EOF _ GOOD PRODUCTIVE PREFIX SHIFT).
+    + intros a' CANDIDATE DIFFERENT.
+      rewrite grammar_candidate_spec with (PATH := PREFIX) in CANDIDATE by assumption.
+      destruct CANDIDATE as (a & CANDIDATE & <-).
+      rewrite <- PGS.candidates_spec in CANDIDATE. change (grammar_outranks G EOF (erase_action (PGS.Shift M.(LR0.final_state))) (erase_action a)). rewrite grammar_outranks_erase.
+      eapply DOMINANT; [exact CANDIDATE | ]. intros EQ. subst a. contradiction DIFFERENT. reflexivity.
+  - rewrite PGS.build_no_action in ACTION by exact BUILD. destruct ACTION as [EMPTY | BLOCKED].
+    + rewrite EMPTY in MEMBER. contradiction.
+    + destruct BLOCKED as [p q' a NONASSOC SHIFT' TIED OTHER TIE TOP]. discriminate NONASSOC.
+Qed.
+
+End GENERATED_ACCEPT.
+
+Section TREE_SELECTION.
+Context {N : Type} {T : Type} (G : CFG.t N T).
+
+Theorem parse_tree_selected_iff_no_violation (x : list T) (tau : raw_parse_tree N T)
+  (GOOD : isCFG G)
+  (TREE : parse_tree G x tau)
+  : selected_parse_tree G x tau <-> ~ tree_priority_violation G [] EOF tau /\ ~ priority_violation G [tree_root tau] EOF GrammarShift.
+Proof.
+  obtain CANDIDATES with GOOD TREE by parse_tree_candidates.
+  obtain ACCEPT with TREE by parse_tree_accept_candidate.
+  destruct TREE as [VALID ROOT YIELD].
+  rewrite selected_parse_tree_iff_tree_priority, tree_priority_iff_no_violation by exact CANDIDATES.
+  rewrite grammar_wins_iff_no_priority_violation. tauto.
+Qed.
+
+Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
+
+Lemma build_selected_priority_iff (P : PGS.Parser N T) (x : list T) (tau : raw_parse_tree N T)
+  (BUILD : PGS.build G = inr P)
+  : selected_parse_tree G x tau <-> parse_tree G x tau /\ ~ tree_priority_violation G [] EOF tau.
+Proof.
+  obtain [GOOD _] with BUILD by PGS.build_inr.
+  assert (SOUND : selected_parse_tree G x tau -> parse_tree G x tau).
+  { intros SELECTED. pose proof (PGS.grammar_run_initial G P BUILD x) as INITIAL.
+    assert (RUN : PGS.parsing_run P (PGS.run_initial P x) (inr tau)).
+    { eapply selected_parsing with (x' := x); [exact BUILD | exact SELECTED | exact INITIAL | reflexivity]. }
+    obtain (VALID & ROOT & YIELD) with BUILD INITIAL RUN by PGS.grammar_parsing_run. now econs.
+  }
+  split.
+  - intros SELECTED. obtain TREE with SELECTED by SOUND. split; [exact TREE | ].
+    rewrite parse_tree_selected_iff_no_violation in SELECTED by assumption. exact (proj1 SELECTED).
+  - intros [TREE SAFE]. rewrite parse_tree_selected_iff_no_violation by assumption.
+    destruct TREE as [VALID ROOT YIELD]. rewrite ROOT. split; [exact SAFE | ].
+    pose proof (build_accept_wins G P BUILD) as ACCEPT.
+    rewrite grammar_wins_iff_no_priority_violation in ACCEPT. exact (proj2 ACCEPT).
+Qed.
+
+Corollary build_run_priority_iff (P : PGS.Parser N T) (TERMINATES : PGS.termination_condition P) (x : list T) (tau : raw_parse_tree N T)
+  (BUILD : PGS.build G = inr P)
+  : PGS.run_with_termination P TERMINATES x = inr tau <-> parse_tree G x tau /\ ~ tree_priority_violation G [] EOF tau.
+Proof.
+  rewrite build_run_selected_iff by exact BUILD. exact (build_selected_priority_iff P x tau BUILD).
+Qed.
+
+Theorem build_prepared_priority_iff (prepared : PGS.PreparedParser N T) (x : list T) (tau : raw_parse_tree N T)
+  (BUILT : PGS.build_prepared G = inr prepared)
+  : PGS.run prepared x = inr tau <-> parse_tree G x tau /\ ~ tree_priority_violation G [] EOF tau.
+Proof.
+  obtain BUILD with BUILT by PGS.build_prepared_table.
+  rewrite build_prepared_selected_iff by exact BUILT. exact (build_selected_priority_iff _ x tau BUILD).
+Qed.
+
+End TREE_SELECTION.
+
 Section SUMMARY_COMPLETENESS.
 
 Context {N : Type} {T : Type} (P : Parser N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.

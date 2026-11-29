@@ -146,6 +146,8 @@ A clean build with `-j4` took 4 min 41 s on 2026-11-30, and no single `rocq comp
 
 - [x] Parser generation with yacc-style precedences. `PGS.build G` succeeds iff `G` is well-formed, its nonterminals are all productive, and the precedences settle every conflict. When it succeeds, `build_prepared G` succeeds iff the generated parser terminates on every input. Termination is proved as strong normalisation, without fuel. The prepared parser returns exactly the parse trees selected by the grammar's precedence rules, and fails iff no selected parse tree exists. (`Theorem build_spec` in [`PGS.v`](theories/System/PGS.v), and `Theorem build_prepared_totality_iff`, `Theorem build_prepared_divergence_iff`, `Theorem build_prepared_selected_iff`, and `Theorem build_prepared_selected_failure_iff` in [`AdvancedPGS.v`](theories/System/AdvancedPGS.v))
 
+- [x] The trees returned by the generated parser, described by the priorities alone. Whenever `PGS.build_prepared G` returns `prepared`, `PGS.run prepared x` returns `τ` iff `τ` is a parse tree of `x` without a priority violation: a position where the action required by the tree (a shift at a leaf, a reduction at an internal node) fails to outrank another grammar candidate in the same context, including a tie or an unranked conflict. `build_run_priority_iff` gives the same equivalence for the runner that takes a termination proof. (`Theorem build_prepared_priority_iff` and `Corollary build_run_priority_iff` in [`AdvancedPGS.v`](theories/System/AdvancedPGS.v)) In [`PGSPriorityExamples.v`](theories/Applications/PGSPriorityExamples.v), where `*` binds more tightly than `+` in `A → a | A + A | A * A`, the parser returns `a+(a*a)` on `a+a*a`, and `mixed_priority_offending_subtree` shows that the other parse tree `(a+a)*a` violates the priorities. On `a+a+a`, a left- or right-associative `+` gives the left- or right-nested tree, and a non-associative `+` gives an `UnexpectedToken` error at `+`.
+
 - [x] A reusable verified frontend API. [`VerifiedFrontend.v`](theories/System/VerifiedFrontend.v) separates `FrontendInput`, generated `FrontendArtifacts`, and `CompiledFrontend Input Artifacts`. The artifacts contain frozen execution tables and proofs connecting them to the generators, so calling `lexer`, `tokenize`, `parser`, or `run_string` only interprets those tables. The optimized runners are proved equal to the reference runners and retain their soundness, completeness, failure, and SN termination results.
 
 ### 2.7. Example: a C99 frontend
@@ -199,6 +201,8 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 - `PeanoSolverExamples.v` : Hilbert proofs in PA built by `PASolver`.
 
 - `PeanoSolverPerformance.v` : Timings of `PASolver` on open terms.
+
+- `PGSPriorityExamples.v` : Parse trees selected by precedences and associativity in the grammar `A → a | A + A | A * A`.
 
 - `RegexExamples.v` : Examples of regular-expression simplification.
 
