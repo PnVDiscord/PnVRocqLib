@@ -1,3 +1,24 @@
+(** The section UNBOUNDED_MINIMIZATION, including its subsection BETWEEN, is
+    adapted from theories/standalone.v and theories/between.v of
+    Murec_Extraction (https://github.com/DmxLarchey/Murec_Extraction, branch
+    murec_artifact), and is distributed under the terms of the CeCILL v2.1
+    free software license agreement. A copy of the agreement, which includes
+    the limitations of warranty and liability in its Articles 8 and 9, is in
+    LICENSES/CeCILL-2.1.txt of this repository. The definitions and lemmas
+    were renamed and reproved in the style of this library. The original
+    files carry the following notice. *)
+
+(**************************************************************)
+(*   Copyright Dominique Larchey-Wendling    [*]              *)
+(*             Jean-François Monin           [+]              *)
+(*                                                            *)
+(*           [*] Affiliation Univ. Lorraine - CNRS - LORIA    *)
+(*           [+] Affiliation VERIMAG - Univ. Grenoble Alpes   *)
+(**************************************************************)
+(*      This file is distributed under the terms of the       *)
+(*        CeCILL v2.1 FREE SOFTWARE LICENSE AGREEMENT         *)
+(**************************************************************)
+
 Require Import PnV.Prelude.Prelude.
 Require Import PnV.Prelude.ConstructiveFacts.
 Require Import PnV.Data.Vector.

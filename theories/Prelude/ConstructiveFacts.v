@@ -36,7 +36,52 @@
     Authors: Mario Carneiro
 
     A copy of the Apache License 2.0 is in LICENSES/Apache-2.0.txt of this
-    repository. *)
+    repository.
+
+    The following parts of this file are adapted from the Coq standard library
+    (https://github.com/coq/coq), and are distributed under the terms of the
+    GNU Lesser General Public License Version 2.1; a copy of the license is in
+    LICENSES/LGPL-2.1.txt of this repository.
+        * the section EQ_EM_implies_EQ_PIRREL, adapted from Logic/Eqdep_dec.v;
+        * the records RETRACT and RETRACT2 and the section
+          EXCLUSIVE_MIDDLE_implies_PROOF_IRRELEVANCE, adapted from
+          Logic/Berardi.v;
+        * the lemmas derive_fixedpoint_combinator and
+          TrueBB_eq_FalseBB_iff_pirrel and the sections
+          UNTYPED_LAMBDA_CALCULUS_FOR_BB_implies_PARADOX_OF_RUSSELL and
+          PROPOSITIONAL_EXTENSIONALITY_implies_PROOF_IRRELEVANCE, adapted from
+          Logic/ClassicalFacts.v.
+    These three files of the Coq standard library carry the following notice.
+
+        The Coq Proof Assistant / The Coq Development Team
+        Copyright INRIA, CNRS and contributors
+        (see version control and CREDITS file for authors & dates)
+        This file is distributed under the terms of the
+        GNU Lesser General Public License Version 2.1
+        (see LICENSE file for the text of the license)
+
+    Logic/Eqdep_dec.v also records the following credits.
+
+        Created by Bruno Barras, Jan 1998
+        Author: Thomas Kleymann in Lego, adapted to Coq by B. Barras
+        Credit: Proofs up to K_dec follow an outline by Michael Hedberg
+
+    These parts were changed from the originals: the definitions and lemmas
+    were renamed, restated, and reproved in the style of this library. They
+    were first added to this repository on 2025-09-06, and later changes are
+    recorded in its version control history.
+
+    In the section option_injective, the tactic notation safedestruct2 and the
+    proofs of the two obligations of the instance option_injective are adapted
+    from the answer of keep_learning
+    (https://proofassistants.stackexchange.com/users/577/keep-learning) posted
+    on 2025-09-13 at https://proofassistants.stackexchange.com/a/5248, which is
+    licensed under the Creative Commons Attribution-ShareAlike 4.0
+    International License (CC BY-SA 4.0). The answer was modified: its case
+    analysis is folded into the tactics safedestruct2, rewrite_back, and
+    Tac.lightening. These adapted parts are distributed under CC BY-SA 4.0; a
+    copy of the license is in LICENSES/CC-BY-SA-4.0.txt of this repository,
+    and it is also available at https://creativecommons.org/licenses/by-sa/4.0/. *)
 
 Require Import PnV.Prelude.Prelude.
 Require Import PnV.Prelude.PnVTacs.

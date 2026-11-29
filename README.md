@@ -454,14 +454,26 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 ## 6. License
 
-PnVRocqLib is distributed under the BSD 2-Clause License; see [`LICENSE`](LICENSE). The following files contain code adapted from other projects, and their headers carry the notices of those projects:
+PnVRocqLib is distributed under the BSD 2-Clause License; see [`LICENSE`](LICENSE). The exceptions are the following parts, which are distributed under the licenses of the works they are adapted from; the header of each file says which parts these are.
+
+- The parts of [`ConstructiveFacts.v`](theories/Prelude/ConstructiveFacts.v) adapted from the Coq standard library : the GNU Lesser General Public License Version 2.1; see [`LICENSES/LGPL-2.1.txt`](LICENSES/LGPL-2.1.txt).
+
+- The parts of [`ConstructiveFacts.v`](theories/Prelude/ConstructiveFacts.v) adapted from [an answer on Proof Assistants Stack Exchange](https://proofassistants.stackexchange.com/a/5248) : CC BY-SA 4.0; see [`LICENSES/CC-BY-SA-4.0.txt`](LICENSES/CC-BY-SA-4.0.txt).
+
+- The section `UNBOUNDED_MINIMIZATION` of [`MuRec.v`](theories/Logic/MuRec.v), adapted from [Murec_Extraction](https://github.com/DmxLarchey/Murec_Extraction) : CeCILL v2.1; see [`LICENSES/CeCILL-2.1.txt`](LICENSES/CeCILL-2.1.txt).
+
+The following files contain code adapted from other projects, and their headers carry the notices of those projects:
 
 - [`SfLib.v`](theories/Prelude/SfLib.v) : [sflib](https://github.com/snu-sf/sflib) (BSD 2-Clause).
 
-- [`ConstructiveFacts.v`](theories/Prelude/ConstructiveFacts.v) : [std++](https://gitlab.mpi-sws.org/iris/stdpp) (BSD 3-Clause) and [mathlib4](https://github.com/leanprover-community/mathlib4) (Apache 2.0; see [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)).
+- [`ConstructiveFacts.v`](theories/Prelude/ConstructiveFacts.v) : [std++](https://gitlab.mpi-sws.org/iris/stdpp) (BSD 3-Clause), the [Coq standard library](https://github.com/coq/coq) (LGPL 2.1), [mathlib4](https://github.com/leanprover-community/mathlib4) (Apache 2.0; see [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)), and [an answer on Proof Assistants Stack Exchange](https://proofassistants.stackexchange.com/a/5248) (CC BY-SA 4.0).
+
+- [`MuRec.v`](theories/Logic/MuRec.v) : [Murec_Extraction](https://github.com/DmxLarchey/Murec_Extraction) (CeCILL v2.1).
 
 - [`PrimRec.v`](theories/Logic/PrimRec.v) and [`HilbertFol.v`](theories/Logic/HilbertFol.v) : [goedel](https://github.com/rocq-community/goedel) (MIT).
 
 - [`ITree.v`](theories/Data/ITree.v) and [`BasicITreeTh.v`](theories/System/BasicITreeTh.v) : [Interaction Trees](https://github.com/DeepSpec/InteractionTrees) (MIT).
 
 - [`Aczel.v`](theories/Data/Aczel.v), [`SetTheory.v`](theories/Math/SetTheory.v), [`ClassicalSetTheory.v`](theories/Math/ClassicalSetTheory.v), and [`ClassicalCardinal.v`](theories/Math/ClassicalCardinal.v) : [Ordinal](https://github.com/snu-sf/Ordinal) (MIT).
+
+[`BasicFol.v`](theories/Logic/BasicFol.v) and [`STLC.v`](theories/System/STLC.v) follow the developments of [formalmetatheory-stoughton](https://github.com/ernius/formalmetatheory-stoughton) and [Logos](https://github.com/damhiya/Logos), respectively, and credit them in their headers.
