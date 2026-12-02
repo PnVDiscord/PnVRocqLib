@@ -2355,7 +2355,7 @@ Qed.
 
 End REACHABLES_BY.
 
-Theorem ordered_reachables_correct {V_hasEqDec : hasEqDec V} (G : FiniteLabeledDigraph.t V L) (next : V -> list V) (seeds : list V) (v' : V)
+Theorem ordered_reachables_correct (G : FiniteLabeledDigraph.t V L) (next : V -> list V) (seeds : list V) (v' : V)
   (NEXT : forall v : V, forall v' : V, L.In v (enum_vertices G) -> (L.In v' (next v) <-> (v, v') \in underlying G))
   (SEEDS : forall v : V, L.In v seeds -> L.In v (enum_vertices G))
   : L.In v' (Worklist.ordered_finite_closure (enum_vertices G) next seeds) <-> exists v : V, L.In v seeds /\ reachable G v v'.
@@ -2377,7 +2377,7 @@ Proof.
       * eapply hd_closed. exact STEP.
 Qed.
 
-Corollary ordered_reachables_from {V_hasEqDec : hasEqDec V} (G : FiniteLabeledDigraph.t V L) (next : V -> list V) (seeds : list V) (v : V)
+Corollary ordered_reachables_from (G : FiniteLabeledDigraph.t V L) (next : V -> list V) (seeds : list V) (v : V)
   (NEXT : forall v : V, forall v' : V, L.In v (enum_vertices G) -> (L.In v' (next v) <-> (v, v') \in underlying G))
   (SEEDS : forall v : V, L.In v seeds -> L.In v (enum_vertices G))
   : L.In v (Worklist.ordered_finite_closure (enum_vertices G) next seeds) <-> v ∈ reachables_from G (FS.fromList seeds).

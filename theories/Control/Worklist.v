@@ -520,16 +520,16 @@ Definition indexed_number {A : Type} {A_isPoset : isPoset A} {A_hasOrd : HsOrd A
   let HACK go := go (FPM.index_map 0 universe) in
   HACK $ fun index : fpmap A nat => fun x : A => FPM.lookup x index.
 
-Corollary indexed_number_spec {A : Type} {EQ_DEC : hasEqDec A} {A_isPoset : isPoset A} {A_hasOrd : HsOrd A} (universe : list A) (x : A)
+Corollary indexed_number_spec {A : Type} {A_isPoset : isPoset A} {A_hasOrd : HsOrd A} (universe : list A) (x : A)
   : indexed_number universe x = list_index x universe.
 Proof.
   unfold indexed_number, B.dollar. rewrite FPM.lookup_index_map. now destruct (list_index x universe).
 Qed.
 
-Definition ordered_finite_closure {A : Type} {EQ_DEC : hasEqDec A} {A_isPoset : isPoset A} {A_hasOrd : HsOrd A} (universe : list A) (next : A -> list A) : list A -> list A :=
+Definition ordered_finite_closure {A : Type} {A_isPoset : isPoset A} {A_hasOrd : HsOrd A} (universe : list A) (next : A -> list A) : list A -> list A :=
   finite_closure_by universe next (indexed_number universe) (indexed_number_spec universe).
 
-Corollary ordered_finite_closure_eq {A : Type} {EQ_DEC : hasEqDec A} {A_isPoset : isPoset A} {A_hasOrd : HsOrd A} (universe : list A) (next : A -> list A) (seeds : list A)
+Corollary ordered_finite_closure_eq {A : Type} {A_isPoset : isPoset A} {A_hasOrd : HsOrd A} (universe : list A) (next : A -> list A) (seeds : list A)
   : ordered_finite_closure universe next seeds = X.finite_closure universe next seeds.
 Proof.
   eapply finite_closure_by_eq.

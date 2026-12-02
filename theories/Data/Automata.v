@@ -1247,6 +1247,7 @@ Lemma rename_encode_spec (q : Q)
   : rename_encode q = StateNumbering.encode M.(states) q.
 Proof.
   unfold rename_encode, StateNumbering.encode, B.dollar. rewrite FPM.lookup_index_map.
+  rewrite list_index_eq_dec with (EQ_DEC := HsOrd_implies_EqDec Q_hasOrd) (EQ_DEC' := rename_Q_hasEqDec).
   destruct (list_index q (StateNumbering.elements M.(states))); reflexivity.
 Qed.
 
@@ -1447,6 +1448,7 @@ Lemma powerset_vertex_spec (q : Q)
   : powerset_vertex q = match list_index q powerset_vertices with Some i => N.of_nat i | None => 0%N end.
 Proof.
   unfold powerset_vertex, B.dollar. rewrite FPM.lookup_index_map.
+  rewrite list_index_eq_dec with (EQ_DEC := HsOrd_implies_EqDec Q_hasOrd) (EQ_DEC' := powerset_Q_hasEqDec).
   destruct (list_index q powerset_vertices); reflexivity.
 Qed.
 
@@ -1598,6 +1600,7 @@ Lemma powerset_encode_spec (qs : list N)
   : powerset_encode qs = match list_index qs powerset_subsets with Some i => S i | None => O end.
 Proof.
   unfold powerset_encode, powerset_index, B.dollar. rewrite FPM.lookup_index_map.
+  replace (@list_index _ (HsOrd_implies_EqDec _) qs powerset_subsets) with (list_index qs powerset_subsets) by apply list_index_eq_dec.
   destruct (list_index qs powerset_subsets); reflexivity.
 Qed.
 
@@ -2153,6 +2156,7 @@ Lemma trim_encode_spec (q : Q)
   : trim_encode q = maybe 0 S (list_index q trim_states).
 Proof.
   unfold trim_encode, B.dollar. rewrite FPM.lookup_index_map.
+  rewrite list_index_eq_dec with (EQ_DEC := HsOrd_implies_EqDec Q_hasOrd) (EQ_DEC' := trim_Q_hasEqDec).
   destruct (list_index q trim_states); reflexivity.
 Qed.
 
@@ -2315,7 +2319,7 @@ Lemma reachable_states_closed
   : forall q, L.In q reachable_states -> L.In q M.(states).
 Proof.
   intros q IN. unfold reachable_states in IN. rewrite Worklist.ordered_finite_closure_eq in IN.
-  eapply finite_closure_in_universe. exact IN.
+  now apply finite_closure_in_universe in IN.
 Qed.
 
 Lemma reachable_states_start
@@ -2336,7 +2340,7 @@ Proof.
   destruct TOTAL as [START TRANSITION FINALS FUNCTIONAL].
   unfold reachable_states in IN |- *. rewrite Worklist.ordered_finite_closure_eq in IN |- *.
   eapply finite_closure_closed with (x := q); [exact IN | rewrite in_dedup_iff; eapply L.in_map, COMPLETE | ].
-  eapply TRANSITION. eapply finite_closure_in_universe. exact IN.
+  eapply TRANSITION. now apply finite_closure_in_universe in IN.
 Qed.
 
 Lemma reachable_states_run (q : Q) (cs : list Sigma)
@@ -2369,7 +2373,7 @@ Lemma live_states_closed (q : Q)
   : L.In q M.(states).
 Proof.
   unfold live_states in IN. rewrite Worklist.ordered_finite_closure_eq in IN.
-  eapply finite_closure_in_universe. exact IN.
+  now apply finite_closure_in_universe in IN.
 Qed.
 
 Lemma trim_predecessors_spec (p : Q) (q : Q)
@@ -2860,6 +2864,7 @@ Proof.
   - intros ([i' q'] & IN & OBS). rewrite L.in_map_iff in IN.
     destruct IN as ([i'' q''] & EQ & IN). simpl in EQ. injection EQ as <- <-. rewrite in_combine_seq in IN.
     simpl in OBS. rewrite BinaryNumbering.lookup_index_map in OBS.
+    rewrite list_index_eq_dec with (EQ_DEC := HsOrd_implies_EqDec Q_hasOrd) (EQ_DEC' := hopcroft_Q_hasEqDec) in OBS.
     change (fmap (fun j' => (j', N.of_nat i'')) (hopcroft_vertex vertices (M.(transition) q'' c)) = Some (j, i)) in OBS.
     destruct (hopcroft_vertex vertices (M.(transition) q'' c)) as [j' | ] eqn: NEXT; inv OBS.
     obtain DECODE with INDEX by hopcroft_vertex_sound. rewrite Nat2N.id in DECODE.
@@ -2869,6 +2874,7 @@ Proof.
       * simpl. now rewrite N2Nat.id.
       * rewrite in_combine_seq. now eapply hopcroft_vertex_sound.
     + simpl. rewrite BinaryNumbering.lookup_index_map.
+      rewrite list_index_eq_dec with (EQ_DEC := HsOrd_implies_EqDec Q_hasOrd) (EQ_DEC' := hopcroft_Q_hasEqDec).
       change (fmap (fun j' => (j', i)) (hopcroft_vertex vertices (M.(transition) q c)) = Some (j, i)).
       now rewrite NEXT.
 Qed.
@@ -2926,6 +2932,7 @@ Lemma hopcroft_indexed_mark_blocks (vertices : list Q) (blocks : list (list Q))
 Proof.
   eapply L.map_ext. intros block. eapply L.map_ext. intros q.
   unfold hopcroft_indexed_mark, hopcroft_mark, hopcroft_vertex, B.dollar. rewrite BinaryNumbering.lookup_index_map.
+  rewrite list_index_eq_dec with (EQ_DEC := HsOrd_implies_EqDec Q_hasOrd) (EQ_DEC' := hopcroft_Q_hasEqDec).
   now destruct (list_index q vertices).
 Qed.
 
@@ -5478,7 +5485,9 @@ Lemma encode_spec (I : list LR0Item.t)
   : encode I = match list_index I item_sets with Some i => S i | None => O end.
 Proof.
   unfold encode, B.dollar. rewrite FPM.lookup_index_map.
-  destruct (list_index I item_sets); reflexivity.
+  transitivity (maybe 0 id (option_map (Nat.add 1) (list_index I item_sets))).
+  - f_equal. f_equal. apply list_index_eq_dec.
+  - now destruct (list_index I item_sets).
 Qed.
 
 Definition state_items : nat -> list LR0Item.t :=
@@ -8578,7 +8587,7 @@ Import Pushdown.
 
 Section ROOTS.
 
-Context {Q : Type} {Sigma : Type} {Q_hasEqDec : hasEqDec Q} {Sigma_hasEqDec : hasEqDec Sigma}.
+Context {Q : Type} {Sigma : Type}.
 Context {Q_isPoset : isPoset Q} {Sigma_isPoset : isPoset Sigma} {HsOrd_Q : HsOrd Q} {HsOrd_Sigma : HsOrd Sigma}.
 Variable head_rules : list (rule Q Sigma).
 

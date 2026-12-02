@@ -823,7 +823,7 @@ Qed.
 
 Definition runtime_artifact : { data : PGS.RuntimeTable nat nat | PGS.compile_runtime parser_data = data }.
 Proof.
-  eexists. rewrite <- PGS.compile_runtime_ordered_spec. vm_compute. reflexivity.
+  eexists. rewrite <- @PGS.compile_runtime_ordered_spec with (N_HsOrd := C99Input.HsOrd_N) (T_HsOrd := C99Input.HsOrd_T). vm_compute. reflexivity.
 Defined.
 
 Definition runtime_data : PGS.RuntimeTable nat nat :=

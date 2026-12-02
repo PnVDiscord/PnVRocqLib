@@ -10,8 +10,6 @@ Module PGSPriorityExamples.
 Import FactsAboutCFG.
 Import AdvancedPGS.
 
-#[local] Existing Instance HsOrd_implies_EqDec | 0.
-
 (** In the grammar [A -> atom | A + A | A * A], tokens 0, 1 and 2 stand for
     [atom], [+] and [*]. Multiplication binds more tightly than addition. *)
 Definition terminal_priority (assoc : CFG.assoc) (t : nat) : option (nat * CFG.assoc) :=

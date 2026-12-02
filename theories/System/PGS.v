@@ -104,6 +104,11 @@ Proof.
         split; [now eapply SYMBOLS | ]. now rewrite eqb_eq.
 Qed.
 
+End GRAMMAR_CHECK.
+
+Section PRODUCTIVITY_CHECK.
+
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 Definition find_unproductive : option (N_aug N) :=
@@ -141,7 +146,7 @@ Proof.
   contradiction MISSING. now rewrite PRODUCTIVE by exact DECLARED.
 Qed.
 
-End GRAMMAR_CHECK.
+End PRODUCTIVITY_CHECK.
 
 Section ACTION_TABLE.
 
@@ -578,7 +583,7 @@ Section CONSTRUCTION.
 
 #[local] Opaque LR0.item_discovery.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 #[local] Abbreviation M := (LALR1.construct G).
@@ -1762,18 +1767,18 @@ Proof.
     eapply SymbolDictionary.index_optional_using_ext. exact NONTERMINALS.
 Qed.
 
-Definition compile_runtime_ordered {N : Type} {T : Type} {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T} {N_isPoset : isPoset N} {T_isPoset : isPoset T} {N_HsOrd : HsOrd N} {T_HsOrd : HsOrd T} (P : Parser N T) : RuntimeTable N T :=
+Definition compile_runtime_ordered {N : Type} {T : Type} {N_isPoset : isPoset N} {T_isPoset : isPoset T} {N_HsOrd : HsOrd N} {T_HsOrd : HsOrd T} (P : Parser N T) : RuntimeTable N T :=
   let terminals := runtime_terminals P in
   let nonterminals := runtime_nonterminals P in
   let ENCODE := SymbolDictionary.encode_indexed (SymbolDictionary.compile_encoder terminals) in
   let ENCODE' := SymbolDictionary.encode_indexed (SymbolDictionary.compile_encoder nonterminals) in
   compile_runtime_using P terminals nonterminals ENCODE ENCODE'.
 
-Lemma compile_runtime_ordered_spec {N : Type} {T : Type} {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T} {N_isPoset : isPoset N} {T_isPoset : isPoset T} {N_HsOrd : HsOrd N} {T_HsOrd : HsOrd T} (P : Parser N T)
+Lemma compile_runtime_ordered_spec {N : Type} {T : Type} {N_isPoset : isPoset N} {T_isPoset : isPoset T} {N_HsOrd : HsOrd N} {T_HsOrd : HsOrd T} (P : Parser N T)
   : compile_runtime_ordered P = compile_runtime P.
 Proof.
   unfold compile_runtime_ordered, compile_runtime.
-  eapply compile_runtime_using_ext; intros; eapply SymbolDictionary.encode_indexed_spec.
+  eapply compile_runtime_using_ext; intros; rewrite SymbolDictionary.encode_indexed_spec; apply SymbolDictionary.encode_eq_dec.
 Qed.
 
 Definition indexed_action_lookup {A : Type} {T : Type} {T_hasEqDec : hasEqDec T} (rows : BinaryTrie.NMap.t (list (T_aug T * option A))) (t : T_aug T) (q : BinNums.N) : option A :=
@@ -3208,7 +3213,7 @@ Module Rules.
 Section GENERATION.
 
 Context {N : Type} {T : Type} (P : Parser N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
-Context {Q : Type} {Q_hasEqDec : hasEqDec Q} {Q_isPoset : isPoset Q} {Q_HsOrd : HsOrd Q}.
+Context {Q : Type} {Q_isPoset : isPoset Q} {Q_HsOrd : HsOrd Q}.
 Variable encode : parser_control N T -> Q.
 Variable decode : Q -> parser_control N T.
 
@@ -3389,7 +3394,7 @@ Proof.
     exists (t, (A, omega)). now split.
   }
   unfold goto_table, B.dollar. rewrite FPM.lookup_tabulate.
-  destruct (L.in_dec Q_hasEqDec (encode (PdsPop PdsPrefix EOF A [])) goto_keys) as [MEMBER | ABSENT]; [ | contradiction].
+  destruct (L.in_dec (HsOrd_implies_EqDec Q_HsOrd) (encode (PdsPop PdsPrefix EOF A [])) goto_keys) as [MEMBER | ABSENT]; [ | contradiction].
   rewrite DECODE_GOTO with (t := t) (omega := omega) by exact REDUCTION. reflexivity.
 Qed.
 
@@ -3827,7 +3832,7 @@ Module Query.
 Section QUERY.
 
 Context {N : Type} {T : Type} (P : Parser N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
-Context {Q : Type} {Q_hasEqDec : hasEqDec Q} {Q_isPoset : isPoset Q} {Q_HsOrd : HsOrd Q}.
+Context {Q : Type} {Q_isPoset : isPoset Q} {Q_HsOrd : HsOrd Q}.
 Variable encode : parser_control N T -> Q.
 Variable decode : Q -> parser_control N T.
 Variable allowed : fset Q.
@@ -3860,7 +3865,7 @@ Lemma query_sound (head : Q * BinNums.N) (rho : Pushdown.rule Q BinNums.N)
 Proof.
   destruct head as [control q].
   destruct (FS.mem q qs) eqn: STATE.
-  - destruct (L.in_dec Q_hasEqDec control (FSet.data allowed)) as [CONTROL | ABSENT].
+  - destruct (L.in_dec (HsOrd_implies_EqDec Q_HsOrd) control (FSet.data allowed)) as [CONTROL | ABSENT].
     + obtain [DECLARED SAME] with CONTROL by DECODE.
       rewrite FS.mem_eq_spec, STATES in STATE.
       assert (QUERY : query (control, q) = map (PushdownNumbering.map_rule encode N.of_nat) (Controls.original_query P (decode control) (N.to_nat q))).
@@ -3933,12 +3938,6 @@ Definition decode : BinNums.N -> parser_control N T :=
 
 Definition head_rules : list (Pushdown.rule BinNums.N BinNums.N) :=
   Rules.head_rules P encode decode.
-
-#[local]
-Instance code_hasEqDec : hasEqDec code.
-Proof.
-  typeclasses eauto 20.
-Defined.
 
 Corollary items_controls (control : code)
   (MEMBER : L.In control (FSet.data (Controls.controls P)))
@@ -4019,8 +4018,7 @@ Qed.
 Theorem head_rules_spec (rho : Pushdown.rule BinNums.N BinNums.N)
   : L.In rho head_rules <-> L.In rho (map (PushdownNumbering.map_rule encode N.of_nat) (parser_pushdown P)) /\ Rules.nonpop rho = true.
 Proof.
-  assert (BINARY : hasEqDec BinNums.N) by typeclasses eauto.
-  eapply Rules.head_rules_spec with (Q_hasEqDec := BINARY).
+  eapply Rules.head_rules_spec.
   - intros phase t A omega REDUCTION. eapply decode_encode.
     eapply Controls.declared_pop with (omega := omega) (omega' := []); [exact REDUCTION | ].
     rewrite Rules.suffixes_spec. exists omega. now rewrite L.app_nil_r.
@@ -4070,8 +4068,7 @@ Definition semantic_rules : list (Pushdown.rule BinNums.N BinNums.N) :=
 Lemma query_spec (head : BinNums.N * BinNums.N) (rho : Pushdown.rule BinNums.N BinNums.N)
   : L.In rho (query head) <-> L.In rho semantic_rules /\ Pushdown.rule_source rho = head.
 Proof.
-  assert (BINARY : hasEqDec BinNums.N) by typeclasses eauto.
-  eapply Query.query_spec with (Q_hasEqDec := BINARY).
+  eapply Query.query_spec.
   - intros control DECLARED. unfold allowed. rewrite FS.in_fromList_eq_iff, Numbering.actual_codes_spec.
     exists control. now split.
   - intros control MEMBER. unfold allowed in MEMBER. rewrite FS.in_fromList_eq_iff in MEMBER.
@@ -5952,7 +5949,7 @@ End PREPARED_OPERATIONAL_SEMANTICS.
 
 Section PREPARED_CONSTRUCTION.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 Definition build_prepared : BuildError N T + PreparedParser N T := do
@@ -5982,7 +5979,7 @@ End PREPARED_CONSTRUCTION.
 
 Section GRAMMAR_CORRECTNESS.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 #[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
@@ -6265,7 +6262,7 @@ End GRAMMAR_CORRECTNESS.
 
 Section GENERATED_PARSER_CORRECTNESS.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 Theorem build_prepared_sound (prepared : PreparedParser N T) (x : list T) (tau : raw_parse_tree N T)
@@ -6305,7 +6302,7 @@ End GENERATED_PARSER_CORRECTNESS.
 
 Section GENERATOR_CORRECTNESS.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 #[local] Abbreviation M := (LALR1.construct G).
@@ -6404,7 +6401,7 @@ Proof.
   - rewrite L.app_assoc. now econs.
 Qed.
 
-Context (G : CFG.t N T) (P : Parser N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context (G : CFG.t N T) (P : Parser N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 Context (BUILD : build G = inr P).
 Context (UNIQUE : conflict_free G (LALR1.construct G)).
@@ -6517,7 +6514,7 @@ Proof.
     + eapply complete_reduce; [exact RULE | exact SOURCE | exact ALPHA | exact TAIL | | exact CONTEXT].
       rewrite LR0.reaches_app. now exists q.
     + eapply forest_pushes_pop; [exact PUSH | ]. unfold forest_roots. now rewrite L.length_map.
-    + rewrite build_goto with (G := G) (T_hasEqDec := T_hasEqDec) (N_isPoset := N_isPoset) (T_isPoset := T_isPoset) (HsOrd_N := HsOrd_N) (HsOrd_T := HsOrd_T) by exact BUILD.
+    + rewrite build_goto with (BUILD := BUILD).
       obtain EQ with PATH by LR0.reaches_fold. exact EQ.
     + eapply complete_state_nonzero. eapply LR0.reaches_target. exact PATH.
   - intros alpha q q' stack x y ALPHA PREFIX PATH CONTEXT TAIL YIELD FRESH.
@@ -6588,7 +6585,7 @@ Proof.
   }
   rewrite L.app_nil_r in STEPS.
   unfold run_initial.
-  rewrite build_start with (G := G) (N_hasEqDec := N_hasEqDec) (T_hasEqDec := T_hasEqDec) (N_isPoset := N_isPoset) (T_isPoset := T_isPoset) (HsOrd_N := HsOrd_N) (HsOrd_T := HsOrd_T) by exact BUILD.
+  rewrite build_start with (BUILD := BUILD).
   eapply parsing_run_prefix; [exact STEPS | ].
   eapply parsing_run_accept. eapply parsing_accept_intro. eapply complete_shift. exact EOF_PATH.
 Qed.
@@ -6632,7 +6629,7 @@ End COMPLETENESS.
 
 Section PREPARED_COMPLETENESS.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 Theorem build_prepared_complete (prepared : PreparedParser N T) (x : list T) (tau : raw_parse_tree N T)

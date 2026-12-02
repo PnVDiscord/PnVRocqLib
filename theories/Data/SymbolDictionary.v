@@ -18,8 +18,9 @@ Proof.
   now rewrite ENCODE, IH.
 Qed.
 
-Definition t : Type -> Type :=
-  list.
+#[universes(polymorphic=yes)]
+Definition t@{u | } (A : Type@{u}) : Type@{u} :=
+  list A.
 
 Definition decode {A : Type} (dictionary : t A) (key : N) : option A :=
   L.nth_error dictionary (N.to_nat key).
@@ -137,13 +138,19 @@ Qed.
 
 End DICTIONARY.
 
+Corollary encode_eq_dec {A : Type} (EQ_DEC : hasEqDec A) (EQ_DEC' : hasEqDec A) (dictionary : t A) (x : A)
+  : @encode A EQ_DEC dictionary x = @encode A EQ_DEC' dictionary x.
+Proof.
+  unfold encode. f_equal. apply list_index_eq_dec.
+Qed.
+
 (* The executable index contains no sorting or balancing proof fields. *)
 Definition Encoder (A : Type) : Type :=
   BalancedTree.tree (A * N).
 
 Section ORDERED_ENCODER.
 
-Context {A : Type} {A_hasEqDec : hasEqDec A} {A_isPoset : isPoset A} {A_HsOrd : HsOrd A}.
+Context {A : Type} {A_isPoset : isPoset A} {A_HsOrd : HsOrd A}.
 
 Definition compile_encoder (dictionary : t A) : Encoder A :=
   (BinaryNumbering.index_map 0%N dictionary).(FinitePartialMap.tree).(BalancedTree.root).

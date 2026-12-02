@@ -450,7 +450,6 @@ End POLICY_CORRESPONDENCE.
 
 Section GENERATED_SELECTION.
 Context {N : Type} {T : Type} (G : CFG.t N T) (P : PGS.Parser N T).
-Context {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 Context (BUILD : PGS.build G = inr P).
 #[local] Abbreviation Stack := (list (nat * raw_parse_tree N T)).
@@ -589,7 +588,6 @@ End GENERATED_SELECTION.
 
 Section PREPARED_SELECTION.
 Context {N : Type} {T : Type} (G : CFG.t N T).
-Context {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 Theorem build_prepared_selected_iff (prepared : PGS.PreparedParser N T) (x : list T) (tau : raw_parse_tree N T)
@@ -1160,7 +1158,7 @@ Qed.
 End SUMMARY_COMPLETENESS.
 
 Section FINITE_ACCEPTANCE.
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 Context (P : Parser N T) (BUILD : build G = inr P) (UNIQUE : conflict_free G (LALR1.construct G)).
 #[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
@@ -1193,7 +1191,7 @@ Proof.
   }
   rewrite L.app_nil_r in STEPS.
   unfold run_initial.
-  rewrite build_start with (G := G) (N_hasEqDec := N_hasEqDec) (T_hasEqDec := T_hasEqDec) (N_isPoset := N_isPoset) (T_isPoset := T_isPoset) (HsOrd_N := HsOrd_N) (HsOrd_T := HsOrd_T) by exact BUILD.
+  rewrite build_start with (BUILD := BUILD).
   eapply parsing_run_prefix; [exact STEPS | ].
   eapply parsing_run_accept. eapply parsing_accept_intro. eapply complete_shift; [exact BUILD | exact UNIQUE | exact EOF_PATH].
 Qed.
@@ -1246,7 +1244,7 @@ Qed.
 End PARSING_PREFIX.
 
 Section EPSILON_REALIZATION.
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 Context (P : Parser N T) (BUILD : build G = inr P) (UNIQUE : conflict_free G (LALR1.construct G)).
 #[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
@@ -1310,7 +1308,7 @@ Proof.
   pose proof (tree_forest_progress G P BUILD UNIQUE) as [_ PROGRESS].
   pose proof (PROGRESS taus VALID [] M.(LR0.start_state) q [] x y EMPTY INITIAL PATH' CONTEXT' TAIL YIELD FRESH) as (stack & PUSH & STEPS).
   assert (STEPS' : rtc (parsing_step P) (run_initial P (x ++ y)) (mk_run_state q stack y)).
-  { unfold run_initial. rewrite build_start with (G := G) (N_hasEqDec := N_hasEqDec) (T_hasEqDec := T_hasEqDec) (N_isPoset := N_isPoset) (T_isPoset := T_isPoset) (HsOrd_N := HsOrd_N) (HsOrd_T := HsOrd_T) by exact BUILD.
+  { unfold run_initial. rewrite build_start with (BUILD := BUILD).
     exact STEPS.
   }
   exists stack, y, tau. split; [exact LOOK | ].
@@ -1347,7 +1345,7 @@ Qed.
 End ACCEPTING_REDUCTION.
 
 Section GENERATED_HEADS.
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 Context (P : Parser N T) (BUILD : build G = inr P) (UNIQUE : conflict_free G (LALR1.construct G)).
 
@@ -1368,7 +1366,6 @@ End GENERATED_HEADS.
 
 Section ACCESSIBLE_UNIQUENESS.
 Context {N : Type} {T : Type} (G : CFG.t N T).
-Context {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 Context (P : PGS.Parser N T) (BUILD : PGS.build G = inr P) (UNIQUE : PGS.conflict_free G (LALR1.construct G)).
 #[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
@@ -1437,7 +1434,7 @@ End ACCESSIBLE_UNIQUENESS.
 
 Section GENERATED_STACKS.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 #[local] Abbreviation M := (LR0.construct G).
 #[local] Opaque LR0.item_discovery.
@@ -1505,7 +1502,7 @@ Qed.
 End GENERATED_STACKS.
 
 Section INCOMING_SYMBOL.
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 Context (P : Parser N T) (BUILD : build G = inr P).
 #[local] Opaque LR0.item_discovery.
@@ -1643,7 +1640,7 @@ End LOCAL_STACKS.
 
 Section LOCAL_GRAMMAR.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 Context (P : Parser N T) (BUILD : build G = inr P).
 #[local] Abbreviation Stack := (list (nat * raw_parse_tree N T)).
@@ -1688,7 +1685,7 @@ End LOCAL_GRAMMAR.
 
 Section HEAD_TREE_WRAP.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 Context (P : Parser N T) (BUILD : build G = inr P).
 #[local] Abbreviation Stack := (list (nat * raw_parse_tree N T)).
@@ -2566,7 +2563,7 @@ Definition unit_summary (q : nat) : N_aug N -> N_aug N -> Prop :=
 End SUMMARY_ORIGIN.
 
 Section GENERATED_UNITS.
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 Context (P : Parser N T) (BUILD : build G = inr P) (UNIQUE : conflict_free G (LALR1.construct G)).
 #[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
@@ -2683,7 +2680,7 @@ End GENERATED_UNITS.
 
 Section CERTIFIED_GENERATOR.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 Theorem build_conflict_free_has_certificate (P : Parser N T)
@@ -2770,7 +2767,7 @@ End CERTIFIED_GENERATOR.
 
 Section EXACT_CERTIFIED_GENERATOR.
 
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 Theorem build_prepared_totality_iff (P : Parser N T)

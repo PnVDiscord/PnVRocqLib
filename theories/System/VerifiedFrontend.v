@@ -124,7 +124,9 @@ Proof.
   pose proof prepared.(parser).(PGS.prepared_termination) as NORMAL.
   obtain (parser' & PARSER) with NORMAL by PGS.prepare_complete.
   assert (BUILT : PGS.build_prepared grammar = inr parser').
-  { unfold PGS.build_prepared. rewrite BUILD. simpl. now rewrite PARSER. }
+  { unfold N_hasEqDec, T_hasEqDec in PARSER.
+    unfold PGS.build_prepared. rewrite BUILD. simpl. now rewrite PARSER.
+  }
   unfold generate. eapply assemble_complete; [exact LEXER | exact BUILT].
 Qed.
 
@@ -376,7 +378,8 @@ Definition terminal_encode : T_aug T -> option BinNums.N :=
 Corollary terminal_encode_spec (t : T_aug T)
   : terminal_encode t = SymbolDictionary.encode (fst (fst Artifacts.runtime_data)) t.
 Proof.
-  unfold terminal_encode. rewrite <- Artifacts.terminal_encoder_generated. eapply SymbolDictionary.encode_indexed_spec.
+  unfold terminal_encode. rewrite <- Artifacts.terminal_encoder_generated, SymbolDictionary.encode_indexed_spec.
+  apply SymbolDictionary.encode_eq_dec.
 Qed.
 
 Corollary encoded_runtime_terminates

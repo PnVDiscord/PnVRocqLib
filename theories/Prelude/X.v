@@ -378,6 +378,13 @@ Qed.
 
 End LIST_INDEX.
 
+Lemma list_index_eq_dec {A : Type} (EQ_DEC : hasEqDec A) (EQ_DEC' : hasEqDec A) (x : A) (xs : list A)
+  : @list_index A EQ_DEC x xs = @list_index A EQ_DEC' x xs.
+Proof.
+  induction xs as [ | y ys IH]; simpl; [reflexivity | ].
+  destruct (EQ_DEC x y), (EQ_DEC' x y); congruence.
+Qed.
+
 #[global] Hint Rewrite @in_dedup_iff : simplication_hints.
 
 (* The recursive call stays under [bind], so a strict evaluation stops at the first failure. *)

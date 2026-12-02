@@ -591,12 +591,12 @@ Fixpoint index_map (start : nat) (ks : list K) : fpmap K nat :=
   | k :: ks' => insert k start (index_map (S start) ks')
   end.
 
-Theorem lookup_index_map {K_hasEqDec : hasEqDec K} (start : nat) (ks : list K) (k : K)
+Theorem lookup_index_map (start : nat) (ks : list K) (k : K)
   : lookup k (index_map start ks) = option_map (Nat.add start) (list_index k ks).
 Proof.
   revert start. induction ks as [ | k' ks IH]; intros start; simpl.
   - eapply lookup_empty.
-  - destruct (K_hasEqDec k k') as [<- | NE].
+  - destruct (HsOrd_implies_EqDec ORD k k') as [<- | NE].
     + rewrite lookup_insert_eq. simpl. now rewrite Nat.add_0_r.
     + rewrite lookup_insert_ne_eq by exact NE. rewrite IH.
       destruct (list_index k ks) as [i | ]; simpl; [now rewrite Nat.add_succ_r | reflexivity].
@@ -608,18 +608,18 @@ Fixpoint tabulate {V : Type} (f : K -> V) (ks : list K) : fpmap K V :=
   | k :: ks' => insert k (f k) (tabulate f ks')
   end.
 
-Theorem lookup_tabulate {K_hasEqDec : hasEqDec K} {V : Type} (f : K -> V) (ks : list K) (k : K)
-  : lookup k (tabulate f ks) = if L.in_dec K_hasEqDec k ks then Some (f k) else None.
+Theorem lookup_tabulate {V : Type} (f : K -> V) (ks : list K) (k : K)
+  : lookup k (tabulate f ks) = if L.in_dec (HsOrd_implies_EqDec ORD) k ks then Some (f k) else None.
 Proof.
   induction ks as [ | k' ks IH]; cbn [tabulate].
   - rewrite lookup_empty. reflexivity.
-  - destruct (L.in_dec K_hasEqDec k (k' :: ks)) as [IN | NOT_IN], (K_hasEqDec k k') as [<- | NE].
+  - destruct (L.in_dec (HsOrd_implies_EqDec ORD) k (k' :: ks)) as [IN | NOT_IN], (HsOrd_implies_EqDec ORD k k') as [<- | NE].
     + eapply lookup_insert_eq.
     + rewrite lookup_insert_ne_eq by exact NE. rewrite IH. destruct IN as [EQ | IN]; [congruence | ].
-      destruct (L.in_dec K_hasEqDec k ks) as [_ | NOT_IN]; [reflexivity | contradiction].
+      destruct (L.in_dec (HsOrd_implies_EqDec ORD) k ks) as [_ | NOT_IN]; [reflexivity | contradiction].
     + contradiction NOT_IN. now left.
     + rewrite lookup_insert_ne_eq by exact NE. rewrite IH.
-      destruct (L.in_dec K_hasEqDec k ks) as [IN | _]; [ | reflexivity]. contradiction NOT_IN. now right.
+      destruct (L.in_dec (HsOrd_implies_EqDec ORD) k ks) as [IN | _]; [ | reflexivity]. contradiction NOT_IN. now right.
 Qed.
 
 Fixpoint group {V : Type} (kvs : list (K * V)) : fpmap K (list V) :=
@@ -628,12 +628,12 @@ Fixpoint group {V : Type} (kvs : list (K * V)) : fpmap K (list V) :=
   | (k, v) :: kvs' => let m := group kvs' in insert k (v :: maybe [] id (lookup k m)) m
   end.
 
-Theorem in_lookup_group {K_hasEqDec : hasEqDec K} {V : Type} (kvs : list (K * V)) (k : K) (v : V)
+Theorem in_lookup_group {V : Type} (kvs : list (K * V)) (k : K) (v : V)
   : L.In v (maybe [] id (lookup k (group kvs))) <-> L.In (k, v) kvs.
 Proof.
   induction kvs as [ | [k' v'] kvs IH]; cbn [group].
   - rewrite lookup_empty. simpl. tauto.
-  - destruct (K_hasEqDec k k') as [<- | NE].
+  - destruct (HsOrd_implies_EqDec ORD k k') as [<- | NE].
     + rewrite lookup_insert_eq. simpl. rewrite IH. split.
       * intros [<- | IN]; [now left | now right].
       * intros [EQ | IN].
@@ -652,23 +652,23 @@ Fixpoint of_list {V : Type} (kvs : list (K * V)) : fpmap K V :=
   | (k, v) :: kvs' => insert k v (of_list kvs')
   end.
 
-Theorem lookup_of_list_sound {K_hasEqDec : hasEqDec K} {V : Type} (kvs : list (K * V)) (k : K) (v : V)
+Theorem lookup_of_list_sound {V : Type} (kvs : list (K * V)) (k : K) (v : V)
   (LOOKUP : lookup k (of_list kvs) = Some v)
   : L.In (k, v) kvs.
 Proof.
   induction kvs as [ | [k' v'] kvs IH]; cbn [of_list] in LOOKUP.
   - now rewrite lookup_empty in LOOKUP.
-  - destruct (K_hasEqDec k k') as [<- | NE].
+  - destruct (HsOrd_implies_EqDec ORD k k') as [<- | NE].
     + rewrite lookup_insert_eq in LOOKUP. inv LOOKUP. now left.
     + rewrite lookup_insert_ne_eq in LOOKUP by exact NE. right. now eapply IH.
 Qed.
 
-Theorem lookup_of_list_complete {K_hasEqDec : hasEqDec K} {V : Type} (kvs : list (K * V)) (k : K) (v : V)
+Theorem lookup_of_list_complete {V : Type} (kvs : list (K * V)) (k : K) (v : V)
   (IN : L.In (k, v) kvs)
   : exists v', lookup k (of_list kvs) = Some v'.
 Proof.
   induction kvs as [ | [k' v'] kvs IH]; cbn [of_list]; simpl in IN; [contradiction | ].
-  destruct (K_hasEqDec k k') as [<- | NE].
+  destruct (HsOrd_implies_EqDec ORD k k') as [<- | NE].
   - exists v'. eapply lookup_insert_eq.
   - rewrite lookup_insert_ne_eq by exact NE. destruct IN as [EQ | IN].
     + inv EQ. contradiction.
@@ -980,7 +980,7 @@ Module BinaryNumbering.
 #[local] Open Scope type_scope.
 
 Section NUMBERING.
-Context {A : Type} {A_hasEqDec : hasEqDec A} {A_isPoset : isPoset A} {A_HsOrd : HsOrd A}.
+Context {A : Type} {A_isPoset : isPoset A} {A_HsOrd : HsOrd A}.
 
 Fixpoint index_map (start : BinNums.N) (xs : list A) : fpmap A BinNums.N :=
   match xs with
@@ -993,7 +993,7 @@ Lemma lookup_index_map (start : BinNums.N) (xs : list A) (x : A)
 Proof.
   revert start. induction xs as [ | x' xs IH]; intros start; cbn [index_map].
   - rewrite FPM.lookup_empty. reflexivity.
-  - cbn [list_index]. destruct (A_hasEqDec x x') as [<- | NE].
+  - cbn [list_index]. destruct (HsOrd_implies_EqDec A_HsOrd x x') as [<- | NE].
     + rewrite FPM.lookup_insert_eq. simpl. now rewrite N.add_0_r.
     + rewrite FPM.lookup_insert_ne_eq by exact NE. rewrite IH.
       destruct (list_index x xs) as [i | ]; simpl fmap; cbn [option_map]; [ | reflexivity].
