@@ -4375,6 +4375,31 @@ Proof.
   eapply extend_most_general; [exact VALID | exact RUN].
 Qed.
 
+Corollary solves_app_comm (sigma : HOPU.assignment) (Es : problem) (Es' : problem)
+  : solves sigma (Es ++ Es') <-> solves sigma (Es' ++ Es).
+Proof.
+  rewrite !solves_app. tauto.
+Qed.
+
+(** Each result factors through the other on the metavariables of the two inputs. *)
+Theorem merge_mutual_factors (s : session) (s' : session) (s'' : session) (s''' : session)
+  (VALID : valid s)
+  (VALID' : valid s')
+  (RUN : merge s s' = solved s'')
+  (RUN' : merge s' s = solved s''')
+  (Xs := problem_metas (s.(constraints) ++ s'.(constraints)))
+  : factors_through Xs (HOPUSessionCore.assignment s'') (HOPUSessionCore.assignment s''') /\ factors_through Xs (HOPUSessionCore.assignment s''') (HOPUSessionCore.assignment s'').
+Proof.
+  obtain [TYPED SOLVES GENERAL] with VALID RUN by merge_most_general.
+  obtain [TYPED' SOLVES' GENERAL'] with VALID' RUN' by merge_most_general.
+  subst Xs. split.
+  - rewrite solves_app_comm in SOLVES.
+    obtain [rho TYPED_RHO FACTOR] with TYPED SOLVES by GENERAL'.
+    eapply factors_through_intro with (rho := rho); [exact TYPED_RHO | intros X IN]. apply FACTOR.
+    rewrite HOPUSessionExtension.problem_metas_app, in_app_iff in IN |- *. tauto.
+  - apply GENERAL; [exact TYPED' | now rewrite solves_app_comm].
+Qed.
+
 Corollary merge_complete (s : session) (s' : session) (sigma : HOPU.assignment)
   (VALID : valid s)
   (SUPPORTED : supported s s'.(constraints))
@@ -4383,6 +4408,19 @@ Corollary merge_complete (s : session) (s' : session) (sigma : HOPU.assignment)
   : exists s'', merge s s' = solved s'' /\ most_general (s.(constraints) ++ s'.(constraints)) (HOPUSessionCore.assignment s'').
 Proof.
   eapply extend_complete; eassumption.
+Qed.
+
+Theorem merge_success_swap_supported (s : session) (s' : session) (s'' : session)
+  (VALID : valid s)
+  (VALID' : valid s')
+  (RUN : merge s s' = solved s'')
+  (SUPPORTED : supported s' s.(constraints))
+  : exists s''', merge s' s = solved s'''.
+Proof.
+  obtain [TYPED SOLVES _] with VALID RUN by merge_most_general.
+  rewrite solves_app_comm in SOLVES.
+  obtain (s''' & RUN' & _) with VALID' SUPPORTED TYPED SOLVES by merge_complete.
+  now exists s'''.
 Qed.
 
 End API.

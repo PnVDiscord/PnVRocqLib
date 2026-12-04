@@ -19,3 +19,5 @@ jobs:
         run: |
           opam exec -- rocq makefile -f _CoqProject -o CoqMakefile
           opam exec -- make -f CoqMakefile -j4
+      - name: Check theorem assumptions
+        run: opam exec -- python3 .github/scripts/check_assumptions.py

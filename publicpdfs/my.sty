@@ -1,0 +1,330 @@
+\ProvidesPackage{my}
+
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{xcolor}
+\usepackage[bottom]{footmisc}
+\usepackage[a4paper, left=10mm, right=10mm, top=20mm, bottom=20mm]{geometry}
+\usepackage{graphicx}
+\usepackage{kotex}
+\usepackage{listings}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{proof}
+\usepackage{xparse}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{mathtools, nccmath}
+\usepackage{indentfirst}
+\usepackage{stmaryrd}
+\usepackage{url}
+\usepackage[normalem]{ulem}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalize, nameinlink]{cleveref}
+\crefdefaultlabelformat{#2\textbf{#1}#3}
+
+\usepackage{mismath}
+\DeclarePairedDelimiterX\set[1]{\lbrace}{\rbrace}{\def\mid{\;\delimsize\vert\;}#1}
+
+\setlist[enumerate,1]{label=\arabic*.,ref=\arabic*}
+\setlist[enumerate,2]{label=(\roman*),ref=\roman*}
+\setlist[enumerate,3]{label=\alph*),ref=\alph*}
+\setlist[itemize,1]{label=\textbullet}
+\setlist[itemize,2]{label=\textbullet}
+\setlist[itemize,3]{label=\textbullet}
+
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\theoremstyle{definition}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{fact}[theorem]{Fact}
+\theoremstyle{definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{definition}
+\newtheorem{axiom}[theorem]{Axiom}
+\theoremstyle{definition}
+\newtheorem{remark}[theorem]{Remark}
+\theoremstyle{definition}
+\newtheorem{notation}[theorem]{Notation}
+
+\crefname{section}{\textbf{Section}}{\textbf{Sections}}
+\Crefname{section}{\textbf{Section}}{\textbf{Sections}}
+\crefname{theorem}{\textbf{Theorem}}{\textbf{Theorems}}
+\Crefname{theorem}{\textbf{Theorem}}{\textbf{Theorems}}
+\Crefname{definition}{\textbf{Definition}}{\textbf{Definitions}}
+\Crefname{definition}{\textbf{Definition}}{\textbf{Definitions}}
+\crefname{fact}{\textbf{Fact}}{\textbf{Facts}}
+\Crefname{fact}{\textbf{Fact}}{\textbf{Facts}}
+\crefname{lemma}{\textbf{Lemma}}{\textbf{Lemmas}}
+\Crefname{lemma}{\textbf{Lemma}}{\textbf{Lemmas}}
+\crefname{example}{\textbf{Example}}{\textbf{Examples}}
+\Crefname{example}{\textbf{Example}}{\textbf{Examples}}
+\crefname{corollary}{\textbf{Corollary}}{\textbf{Corollaries}}
+\Crefname{corollary}{\textbf{Corollary}}{\textbf{Corollaries}}
+\crefname{axiom}{\textbf{Axiom}}{\textbf{Axioms}}
+\Crefname{axiom}{\textbf{Axiom}}{\textbf{Axioms}}
+\crefname{notation}{\textbf{Notation}}{\textbf{Notations}}
+\Crefname{notation}{\textbf{Notation}}{\textbf{Notations}}
+\crefname{remark}{\textbf{Remark}}{\textbf{Remarks}}
+\Crefname{remark}{\textbf{Remark}}{\textbf{Remarks}}
+\crefname{listing}{\textbf{Listing}}{\textbf{Listings}}
+\Crefname{listing}{\textbf{Listing}}{\textbf{Listings}}
+
+\newcommand{\inlinedef}[1]{\textit{\textbf{#1}}}
+\newcommand{\mkitem}[1]{\uline{\textit{#1}}.}
+\newcommand{\isomorphism}{\mathbin{\xrightarrow{\sim}}}
+
+\newcommand{\card}{\mathop{\mathrm{Card}}}
+\newcommand{\embed}[1]{{\upharpoonleft} {#1}}
+\newcommand{\powerset}[1]{ \mathcal{P} ({#1}) }
+\newcommand{\bnfeq}{ \mathrel{\;{:}{:}{=}\ } }
+\newcommand{\bnfor}{\mathrel{\;\big|\; }}
+\newcommand{\Prop}{\mathbf{Prop}}
+\newcommand{\Set}{\mathbf{Set}}
+\newcommand{\Type}{\mathbf{Type}}
+\newcommand{\FV}{\mathrm{FV}}
+\newcommand{\arr}{\mathrel{\dot{\to}}}
+\newcommand{\oeq}{\mathrel{\dot{=}}}
+
+\DeclareSymbolFont{boldoperators}{OT1}{cmr}{bx}{n}
+\SetSymbolFont{boldoperators}{bold}{OT1}{cmr}{bx}{n}
+\edef\bar{\unexpanded{\protect\mathaccentV{bar}}\number\symboldoperators16}
+
+% Model theory
+\newcommand{\Lang}{\mathcal{L}}
+\newcommand{\Frm}[1]{\mathtt{frm}\;#1}
+\newcommand{\Thm}[1]{\mathrm{Thm} (#1)}
+\newcommand{\Th}[1]{\mathrm{Th} (#1)}
+\newcommand{\universe}[1]{\lvert #1 \rvert}
+\newcommand{\modelcard}[1]{\card{(\universe{#1})}}
+
+% Topology
+\newcommand{\Topology}{\mathcal{T}}
+\newcommand{\Basis}{\mathcal{B}}
+\newcommand{\Subbasis}{\mathcal{S}}
+
+\newcommand{\EQ}{\mathrel{\dot{=}}}
+\newcommand{\BOT}{\mathop{\dot{\bot}}}
+\newcommand{\NEG}{\mathop{\dot{\neg}}}
+\newcommand{\AND}{\mathrel{\dot{\land}}}
+\newcommand{\OR}{\mathrel{\dot{\lor}}}
+\newcommand{\IMP}{\mathrel{\dot{\to}}}
+\newcommand{\IFF}{\mathrel{\dot{\leftrightarrow}}}
+\newcommand{\ALL}[1]{\dot{\forall}#1\,}
+\newcommand{\EXS}[1]{\dot{\exists}#1\,}
+\newcommand{\concat}{\ensuremath{+\!\!\!\!+\,}}
+\newcommand{\listunit}[1]{[#1]}
+\newcommand{\proves}[2]{\mathtt{proof}\ #1\ #2 }
+
+\SetSymbolFont{stmry}{bold}{U}{stmry}{m}{n}
+
+\newenvironment{context}[1][]
+{ \noindent \textbf{{#1}.} }
+{ \hfill $ \dashv $ \newline }
+
+\newcommand{\field}{{.}}
+\newcommand{\typ}{\mathbb{T}}
+\newcommand{\bbN}{\mathbb{N}}
+\newcommand{\sfV}{\mathsf{V}}
+\newcommand{\sfv}{\mathsf{v}}
+\newcommand{\fresh}[1]{\mathtt{fresh} \, ( {#1} )}
+\newcommand{\Tm}{\mathbf{\Lambda}}
+\newcommand{\Ctx}{\mathtt{Ctx}}
+\newcommand{\Lookup}{\mathtt{Lookup}}
+\newcommand{\LookupProp}{\mathtt{Lookup}^\mathsf{t}}
+\newcommand{\Bot}{\mathbf{False}}
+\newcommand{\app}{\,}
+\newcommand{\bind}{\mathbin{>\!>\!=}}
+\newcommand{\deq}{\mathbin{\dot{=}}}
+\newcommand{\fatcolon}{\mathrel{\boldsymbol{:}}}
+\newcommand{\betaOnce}{\rightsquigarrow_\beta}
+\newcommand{\etaOnce}{\rightsquigarrow_\eta}
+\newcommand{\bnf}{\beta\text{-}\mathrm{nf}}
+\newcommand{\etaexpansion}[1]{\eta\text{-}\mathrm{expansion}_1^{#1}}
+\newcommand{\evaluate}[1]{\llbracket {#1} \rrbracket}
+\newcommand{\reflect}[1]{{\uparrow}^{{#1}}}
+\newcommand{\reify}[1]{{\downarrow}^{{#1}}}
+\newcommand{\kleene}[1]{{#1}^\ast}
+\newcommand{\contradiction}{\underline{\lightning}}
+\newcommand{\defiff}{\overset{\textrm{\tiny def}}{\iff}}
+\newcommand{\defeq}{\;\overset{\textrm{\tiny def}}{=}\;}
+
+\definecolor{yonseiblue}{HTML}{003876}   % Primary Blue
+\definecolor{yonseisilv}{HTML}{939598}   % Secondary Silver
+\definecolor{yonseigold}{HTML}{B38C45}   % Accent Gold
+\definecolor{yonseilight}{HTML}{4169E1}
+\definecolor{mygreen}{rgb}{0,0.6,0}
+\definecolor{myred}{rgb}{0.545,0,0}
+\definecolor{myblue}{rgb}{0,0,0.545}
+\definecolor{mygray}{rgb}{0.4,0.4,0.4}
+\definecolor{mydarkblue}{rgb}{0.0,0.0,0.6}
+\definecolor{mybrown}{HTML}{994213}
+\definecolor{myorchid}{HTML}{660099}
+\definecolor{darkred}{rgb}{0.6,0.0,0.0}
+\definecolor{darkgreen}{rgb}{0,0.50,0}
+\definecolor{lightblue}{rgb}{0.0,0.42,0.91}
+\definecolor{orange}{rgb}{0.99,0.48,0.13}
+\definecolor{grass}{rgb}{0.18,0.80,0.18}
+\definecolor{pink}{rgb}{0.97,0.15,0.45}
+\definecolor{rocqBG}{HTML}{FBFBFB}
+\definecolor{rocqFrame}{HTML}{E0E0E0}
+\definecolor{rocqComment}{rgb}{0,0.6,0}
+\definecolor{rocqString}{HTML}{BB1515}
+
+\lstdefinelanguage{Coq}{
+  sensitive=true,
+  alsoletter={'},              % allow x' identifiers
+  morecomment=[s]{(*}{*)},
+  morestring=[b]",
+  morekeywords=[1]{
+    Section,Module,End,Require,Import,Export,From,Load,Include,
+    Variable,Variables,Parameter,Parameters,Axiom,Axioms,Hypothesis,Hypotheses,
+    Definition,Let,Ltac,Fixpoint,CoFixpoint,Inductive,CoInductive,Record,Structure,Variant,
+    Class,Instance,Existing,Context,Local,Global,
+    Universe,Universes,Constraint,Polymorphic,Monomorphic,
+    Notation,Infix,Reserved,Scope,Open,Close,Bind,Delimit,Arguments,Implicit,Implicits,Generalizable,
+    Canonical,Coercion,Hint,Resolve,
+    Theorem,Lemma,Proposition,Corollary,Fact,Remark,Example,Goal,
+    Check,Compute,Eval,Print,Search,About,Locate,Fail
+  },
+  morekeywords=[2]{
+    forall,exists,exists2,fun,fix,cofix,struct,
+    match,with,end,as,in,return,let,if,then,else,for,of,is,where,
+    by,repeat,try,now,first,do
+  },
+  morekeywords=[3]{Type,Prop,Set,SProp},
+  morekeywords=[4]{
+    intro,intros,apply,eapply,exact,refine,assumption,trivial,
+    constructor,split,left,right,exists,
+    destruct,induction,case,elim,remember,revert,clear,subst,rename,pose,
+    assert,have,suff,suffices,cut,replace,change,unfold,fold,
+    simpl,cbn,cbv,hnf,compute,red,
+    rewrite,erewrite,setoid_rewrite,autorewrite,
+    inversion,injection,congruence,discriminate,
+    auto,eauto,tauto,firstorder,
+    lia,nlia,omega,ring,field,
+    done,
+    wp_apply,wp_store,wp_alloc,wp_pure,wp_pures,wp_load,wp_bind,wp_cmpxchg_suc,
+    iIntros,iModIntro,iInv,iSplitL,iSplitR,iSplit,iApply,iNext,iMod,iNext,iLeft,iRight,iExists,iFrame,iPureIntro
+  },
+  morekeywords=[5]{Proof,Qed,Defined,Admitted,Abort},
+}
+\lstdefinestyle{rocq}{
+  language=Coq,
+  backgroundcolor=\color{gray!10},
+  commentstyle=\ttfamily\color{rocqComment},
+  stringstyle=\color{rocqString},
+  basicstyle=\ttfamily\footnotesize\linespread{0.6}\color{black},
+  identifierstyle=\ttfamily\color{black},
+  numberstyle=\tiny\color{mygray},
+  keywordstyle=[1]\ttfamily\color{mybrown}\slshape\bfseries,
+  keywordstyle=[2]\color{myorchid}\itshape,
+  keywordstyle=[3]\rmfamily\color{black}\bfseries,
+  keywordstyle=[4]\color{yonseiblue},
+  keywordstyle=[5]\rmfamily\color{mybrown}\itshape,
+  keepspaces=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  numbers=left,
+  numbersep=5pt,
+  tabsize=4,
+  showspaces=false,               
+  showstringspaces=false,
+  showtabs=false,
+  breaklines=true,
+  captionpos=b,
+  frame=single,
+  rulecolor=\color{black},
+  mathescape,    
+  sensitive=true,
+  stepnumber=1,                   
+  tabsize=4,                     
+  title=\lstname,
+  xleftmargin=.02\textwidth,
+  xrightmargin=.02\textwidth,
+}
+
+\lstdefinelanguage{mypseudo}{
+  sensitive=true,
+  alsoletter={'},
+  morestring=[b]",
+  morecomment=[s]{/*}{*/},
+  morekeywords=[1]{
+  },
+  morekeywords=[2]{
+    while,for,if,then,else,return
+  },
+  morekeywords=[3]{int, map, set},
+  morekeywords=[4]{
+  },
+  morekeywords=[5]{},
+}
+\lstdefinestyle{pseudo}{
+  language={mypseudo},
+  commentstyle=\ttfamily\color{rocqComment},
+  stringstyle=\color{rocqString},
+  basicstyle=\ttfamily\footnotesize\linespread{0.6}\color{black},
+  identifierstyle=\ttfamily\color{black},
+  numberstyle=\tiny\color{mygray},
+  keywordstyle=[1]\ttfamily\color{mybrown}\slshape\bfseries,
+  keywordstyle=[2]\color{myorchid}\itshape,
+  keywordstyle=[3]\rmfamily\color{black}\bfseries,
+  keywordstyle=[4]\color{yonseiblue},
+  keywordstyle=[5]\rmfamily\color{mybrown}\itshape,
+  keepspaces=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  numbers=left,
+  numbersep=5pt,
+  tabsize=4,
+  showspaces=false,               
+  showstringspaces=false,
+  showtabs=false,
+  breaklines=true,
+  captionpos=b,
+  frame={top,bottom},
+  rulecolor=\color{black},
+  mathescape,    
+  sensitive=true,
+  stepnumber=1,                   
+  tabsize=4,                     
+  title=\lstname,
+  xleftmargin=.02\textwidth,
+  xrightmargin=.02\textwidth,
+}
+\makeatletter
+\let\c@algocf\c@lstlisting
+\makeatother
+\makeatletter
+\let\c@algorithm\c@lstlisting
+\makeatother
+\makeatletter
+\patchcmd{\lst@OutputOther}
+  {\let\lst@thestyle\lst@currstyle}{\ifx\lst@currstyle\relax \let\lst@thestyle\lst@identifierstyle \else \let\lst@thestyle\lst@currstyle\fi}{}{\PackageWarning{kjlppt}{Failed to patch \string\lst@OutputOther}}
+\let\lst@kjl@preescstyle\relax
+\patchcmd{\lst@Escape}
+  {\lst@TrackNewLines\lst@OutputLostSpace \lst@XPrintToken}{\global\let\lst@kjl@preescstyle\lst@currstyle \lst@TrackNewLines\lst@OutputLostSpace \lst@XPrintToken}{}{\PackageWarning{kjlppt}{Failed to patch \string\lst@Escape}}
+\lst@AddToHook{SelectCharTable}{%
+  \lst@ifmathescape
+    \lst@Escape{\$}{\$}%
+      {%
+        \setbox\@tempboxa=\hbox\bgroup
+          \ifx\lst@kjl@preescstyle\relax
+            \let\lst@kjl@preescstyle\lst@identifierstyle
+          \fi
+          \lst@kjl@preescstyle\bgroup$%
+      }%
+      {%
+        $\egroup \egroup \lst@CalcLostSpaceAndOutput
+      }%
+  \fi}
+\makeatother
+
+\endinput

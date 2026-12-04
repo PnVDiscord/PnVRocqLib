@@ -5063,33 +5063,65 @@ Inductive micro_diverges : parser_control N T * list nat -> Prop :=
     (INFINITE : SN.forever erased_progress (x, goto_at P q A :: q :: stack'))
     : micro_diverges (PdsPop phase t A omega, stack).
 
-Lemma micro_diverges_step (state : parser_control N T * list nat) (state' : parser_control N T * list nat) (label : option T)
-  (STEP : parser_microstep P label state state')
-  (INFINITE : micro_diverges state')
-  : micro_diverges state.
+Inductive micro_diverges_on (x : list T) : parser_control N T * list nat -> Prop :=
+  | diverges_on_choose (stack : list nat)
+    (INFINITE : SN.forever erased_progress (x, stack))
+    : micro_diverges_on x (PdsChoose, stack)
+  | diverges_on_ready (phase : parser_phase) (t : T_aug T) (stack : list nat)
+    (LOOKAHEAD : input_lookahead x = t)
+    (INFINITE : SN.forever erased_progress (x, stack))
+    : micro_diverges_on x (PdsReady phase t, stack)
+  | diverges_on_pop (phase : parser_phase) (t : T_aug T) (A : N_aug N) (omega : list unit) (stack : list nat) (q : nat) (stack' : list nat)
+    (POPPED : L.skipn (length omega) stack = q :: stack')
+    (NONZERO : goto_at P q A ≠ 0)
+    (LOOKAHEAD : input_lookahead x = t)
+    (INFINITE : SN.forever erased_progress (x, goto_at P q A :: q :: stack'))
+    : micro_diverges_on x (PdsPop phase t A omega, stack).
+
+Lemma micro_diverges_on_iff (state : parser_control N T * list nat)
+  : micro_diverges state <-> exists x, micro_diverges_on x state.
 Proof.
-  destruct STEP; inv INFINITE.
-  - eapply micro_diverges_choose. exact INFINITE0.
-  - eapply micro_diverges_ready; [reflexivity | exact INFINITE0].
-  - eapply micro_diverges_ready with (x := t :: x).
+  split.
+  - intros INFINITE. destruct INFINITE; exists x; econs; eassumption.
+  - intros (x & INFINITE). destruct INFINITE; econs; eassumption.
+Qed.
+
+Lemma micro_diverges_on_step (x : list T) (state : parser_control N T * list nat) (state' : parser_control N T * list nat) (label : option T)
+  (STEP : parser_microstep P label state state')
+  (INFINITE : micro_diverges_on x state')
+  : micro_diverges_on (maybe x (fun t => t :: x) label) state.
+Proof.
+  destruct STEP; inv INFINITE; simpl maybe.
+  - eapply diverges_on_choose. exact INFINITE0.
+  - eapply diverges_on_ready; [reflexivity | exact INFINITE0].
+  - eapply diverges_on_ready.
     + reflexivity.
     + eapply SN.forever_intro; [ | exact INFINITE0].
       unfold erased_progress, SN.step_relation, erased_step. simpl.
       cbn [input_lookahead L.hd_error maybe B.maybe]. rewrite ACTION. reflexivity.
-  - eapply micro_diverges_ready; [reflexivity | ].
+  - eapply diverges_on_ready; [reflexivity | ].
     eapply SN.forever_intro; [ | exact INFINITE0].
     unfold erased_progress, SN.step_relation, erased_step. rewrite ACTION. simpl.
     destruct (Nat.eqb (goto_at P q A) 0) eqn: ZERO; [ | reflexivity].
     rewrite Nat.eqb_eq in ZERO. contradiction.
-  - eapply micro_diverges_ready; [reflexivity | ].
+  - eapply diverges_on_ready; [reflexivity | ].
     eapply SN.forever_intro; [ | exact INFINITE0].
     unfold erased_progress, SN.step_relation, erased_step. rewrite ACTION. simpl.
     unfold parser_pop_shape in POPPED. rewrite L.length_map in POPPED.
     rename q0 into q'. rewrite POPPED. destruct (Nat.eqb (goto_at P q' A) 0) eqn: ZERO; [ | reflexivity].
     rewrite Nat.eqb_eq in ZERO. contradiction.
-  - eapply micro_diverges_pop; [ | exact NONZERO | reflexivity | exact INFINITE0].
+  - eapply diverges_on_pop; [ | exact NONZERO | reflexivity | exact INFINITE0].
     simpl. exact POPPED.
-  - eapply micro_diverges_pop; [reflexivity | exact NONZERO | reflexivity | exact INFINITE0].
+  - eapply diverges_on_pop; [reflexivity | exact NONZERO | reflexivity | exact INFINITE0].
+Qed.
+
+Lemma micro_diverges_step (state : parser_control N T * list nat) (state' : parser_control N T * list nat) (label : option T)
+  (STEP : parser_microstep P label state state')
+  (INFINITE : micro_diverges state')
+  : micro_diverges state.
+Proof.
+  rewrite micro_diverges_on_iff in INFINITE |- *. destruct INFINITE as (x & REST).
+  eexists. eapply micro_diverges_on_step; [exact STEP | exact REST].
 Qed.
 
 Lemma micro_pop_forever (phase : parser_phase) (t : T_aug T) (A : N_aug N) (omega : list unit) (stack : list nat)
@@ -5139,23 +5171,37 @@ Proof.
   destruct t; reflexivity.
 Qed.
 
+Definition frozen_word (control : parser_control N T) : list T :=
+  match control with
+  | PdsChoose => []
+  | PdsReady _ t | PdsPop _ t _ _ => lookahead_word t
+  end.
+
+Lemma micro_frozen_diverges_on (state : parser_control N T * list nat)
+  (FROZEN : parser_control_frozen (fst state) = true)
+  (INFINITE : SN.forever micro_progress state)
+  : micro_diverges_on (frozen_word (fst state)) state.
+Proof.
+  destruct state as [control stack]. destruct control as [ | phase t | phase t A omega]; simpl in FROZEN; [discriminate | | ].
+  - destruct phase; [discriminate | ].
+    eapply diverges_on_ready.
+    + eapply lookahead_word_spec.
+    + eapply micro_ready_frozen_forever; [eapply lookahead_word_spec | exact INFINITE].
+  - destruct phase; [discriminate | ].
+    obtain (q & stack' & POPPED & NONZERO & INFINITE') with INFINITE by micro_pop_forever.
+    eapply diverges_on_pop with (q := q) (stack' := stack').
+    + exact POPPED.
+    + exact NONZERO.
+    + eapply lookahead_word_spec.
+    + eapply micro_ready_frozen_forever; [eapply lookahead_word_spec | exact INFINITE'].
+Qed.
+
 Lemma micro_frozen_diverges (state : parser_control N T * list nat)
   (FROZEN : parser_control_frozen (fst state) = true)
   (INFINITE : SN.forever micro_progress state)
   : micro_diverges state.
 Proof.
-  destruct state as [control stack]. destruct control as [ | phase t | phase t A omega]; simpl in FROZEN; [discriminate | | ].
-  - destruct phase; [discriminate | ].
-    eapply micro_diverges_ready with (x := lookahead_word t).
-    + eapply lookahead_word_spec.
-    + eapply micro_ready_frozen_forever; [eapply lookahead_word_spec | exact INFINITE].
-  - destruct phase; [discriminate | ].
-    obtain (q & stack' & POPPED & NONZERO & INFINITE') with INFINITE by micro_pop_forever.
-    eapply micro_diverges_pop with (q := q) (stack' := stack') (x := lookahead_word t).
-    + exact POPPED.
-    + exact NONZERO.
-    + eapply lookahead_word_spec.
-    + eapply micro_ready_frozen_forever; [eapply lookahead_word_spec | exact INFINITE'].
+  rewrite micro_diverges_on_iff. eexists. eapply micro_frozen_diverges_on; assumption.
 Qed.
 
 Lemma parser_pushdown_forever_micro (state : parser_control N T * list nat)
@@ -5227,6 +5273,95 @@ Proof.
 Qed.
 
 End NEGATIVE.
+
+Module Negative.
+
+#[projections(primitive)]
+Record certificate (N : Type) (T : Type) : Type :=
+  mk
+  { head : parser_control N T * nat
+  ; paths : PushdownCertificate.t
+  } as cert.
+
+#[global] Arguments mk {N} {T}.
+#[global] Arguments head {N} {T}.
+#[global] Arguments paths {N} {T}.
+
+Section CERTIFICATE.
+
+Context {N : Type} {T : Type} (P : Parser N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+
+Definition check (cert : certificate N T) : bool :=
+  parser_control_frozen (fst cert.(head)) && PushdownCertificate.check (parser_pushdown P) (PdsChoose, P.(start_state)) cert.(head) cert.(paths).
+
+(** Only a shift back to the token-selection control consumes a terminal. *)
+Definition shift_label (control : parser_control N T) (control' : parser_control N T) : option T :=
+  match control', control with
+  | PdsChoose, PdsReady PdsPrefix (of_T t) => Some t
+  | _, _ => None
+  end.
+
+Definition stem_tokens : list nat -> list T :=
+  let rules := parser_pushdown P in
+  L.mapMaybe $ fun i => do
+    'rho <- L.nth_error rules i;
+    shift_label (fst (Pushdown.rule_source rho)) (Pushdown.rule_target rho).
+
+Definition input (cert : certificate N T) : list T :=
+  stem_tokens cert.(paths).(PushdownCertificate.stem) ++ frozen_word (fst cert.(head)).
+
+Corollary microstep_label (state : parser_control N T * list nat) (state' : parser_control N T * list nat) (label : option T)
+  (STEP : parser_microstep P label state state')
+  : shift_label (fst state) (fst state') = label.
+Proof.
+  destruct STEP; reflexivity.
+Qed.
+
+Lemma stem_diverges (trace : list nat) (state : parser_control N T * list nat) (state' : parser_control N T * list nat) (x : list T)
+  (RUN : PushdownCertificate.replay (parser_pushdown P) trace state = Some state')
+  (INFINITE : micro_diverges_on P x state')
+  : micro_diverges_on P (stem_tokens trace ++ x) state.
+Proof.
+  revert state RUN. induction trace as [ | i trace IH]; intros state RUN.
+  - injection RUN as ->. exact INFINITE.
+  - simpl in RUN. destruct (PushdownCertificate.transition (parser_pushdown P) i state) as [state'' | ] eqn: NEXT; [ | discriminate].
+    obtain (rho & RULE & SOURCE & TARGET) with NEXT by PushdownCertificate.transition_controls.
+    obtain STEP with NEXT by PushdownCertificate.transition_sound.
+    obtain (label & MICRO) with STEP by parser_pushdown_step_sound.
+    obtain LABEL with MICRO by microstep_label.
+    unfold stem_tokens, B.dollar at 1. simpl L.mapMaybe. rewrite RULE. simpl B.maybe. rewrite SOURCE, TARGET, LABEL.
+    obtain REST with RUN by IH.
+    obtain BACK with MICRO REST by micro_diverges_on_step. destruct label; exact BACK.
+Qed.
+
+Theorem check_sound (cert : certificate N T)
+  (CHECK : check cert = true)
+  : SN.forever (SN.step_relation (run_step P)) (run_initial P (input cert)).
+Proof.
+  unfold check in CHECK. rewrite andb_true_iff in CHECK. destruct CHECK as [FROZEN PATHS].
+  obtain (stack & STEM & LOOP) with PATHS by PushdownCertificate.check_replay.
+  obtain INFINITE with LOOP by parser_pushdown_forever_micro.
+  assert (DIVERGES : micro_diverges_on P (frozen_word (fst cert.(head))) (fst cert.(head), snd cert.(head) :: stack)).
+  { exact (micro_frozen_diverges_on P (fst cert.(head), snd cert.(head) :: stack) FROZEN INFINITE). }
+  obtain INITIAL with STEM DIVERGES by stem_diverges. eapply erased_forever_run. inv INITIAL. exact INFINITE0.
+Qed.
+
+Definition of_head (h : parser_control N T * nat) (FOUND : parser_head_check P = Some h) : {cert : certificate N T | check cert = true}.
+Proof.
+  pose proof (Exact.Check.compiled_check_some P h FOUND) as FACTS.
+  destruct (PushdownCertificate.generate (parser_pushdown P) (PdsChoose, P.(start_state)) h (proj1 (proj2 FACTS)) (proj2 (proj2 FACTS))) as [traces CHECK].
+  exists (mk h traces). unfold check. simpl. rewrite CHECK, andb_true_r. exact (proj1 FACTS).
+Defined.
+
+Corollary of_head_preserves_head (h : parser_control N T * nat) (FOUND : parser_head_check P = Some h)
+  : (proj1_sig (of_head h FOUND)).(head) = h.
+Proof.
+  unfold of_head. destruct PushdownCertificate.generate. reflexivity.
+Qed.
+
+End CERTIFICATE.
+
+End Negative.
 
 Section OPERATIONAL_SEMANTICS.
 
@@ -5792,30 +5927,53 @@ Proof.
   eapply parser_reachable_frozen_cycle_run; [exact REACHED | exact FROZEN | exact LOOP].
 Qed.
 
-Definition certify_exact_termination (P : Parser N T) : {initial_termination P} + {exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x)}.
+(** The cheap negative branch keeps just the final, reachable head. Only the
+    diagnostic interface reconstructs the two paths. *)
+Definition certify_exact_head (P : Parser N T) : initial_termination P + { h : parser_control N T * nat | parser_head_check P = Some h }.
 Proof.
-  destruct (parser_head_check P) as [head | ] eqn: FOUND.
-  - right. eapply parser_head_check_diverges. exact FOUND.
+  destruct (parser_head_check P) as [h | ] eqn: FOUND.
+  - right. now exists h.
   - left. eapply parser_head_check_sound. exact FOUND.
 Defined.
 
-Definition generate_initial_certificate (P : Parser N T) : option (initial_termination P) :=
+Definition certify_exact_termination (P : Parser N T) : {initial_termination P} + {exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x)}.
+Proof.
+  destruct (certify_exact_head P) as [NORMAL | [h FOUND]].
+  - now left.
+  - right. eapply parser_head_check_diverges. exact FOUND.
+Defined.
+
+Definition classify_termination (P : Parser N T) : initial_termination P + { h : parser_control N T * nat | parser_head_check P = Some h } :=
   match Compact.generate_checked P with
-  | Some (@exist _ _ plan CHECK) => Some (initial_termination_of_condition P (Compact.check_sound P plan CHECK))
-  | None =>
-    match certify_exact_termination P with
-    | left NORMAL => Some NORMAL
-    | right _ => None
-    end
+  | Some (@exist _ _ plan CHECK) => inl (initial_termination_of_condition P (Compact.check_sound P plan CHECK))
+  | None => certify_exact_head P
   end.
+
+Definition generate_initial_certificate (P : Parser N T) : option (initial_termination P) :=
+  either Some (fun _ => None) (classify_termination P).
+
+Definition diagnose_termination (P : Parser N T) : initial_termination P + { cert : Negative.certificate N T | Negative.check P cert = true } :=
+  match classify_termination P with
+  | inl NORMAL => inl NORMAL
+  | inr (@exist _ _ h FOUND) => inr (Negative.of_head P h FOUND)
+  end.
+
+Theorem negative_certificate_iff (P : Parser N T)
+  : (exists cert, Negative.check P cert = true) <-> exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
+Proof.
+  split.
+  - intros (cert & CHECK). exists (Negative.input P cert). now apply Negative.check_sound.
+  - intros (x & INFINITE). destruct (diagnose_termination P) as [NORMAL | [cert CHECK]]; [ | now exists cert].
+    exfalso. eapply SN.sn_not_forever; [apply NORMAL | exact INFINITE].
+Qed.
 
 Lemma generate_initial_certificate_failure (P : Parser N T)
   (FAILED : generate_initial_certificate P = None)
   : exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
 Proof.
   unfold generate_initial_certificate in FAILED.
-  destruct (Compact.generate_checked P) as [[plan CHECK] | ]; [discriminate | ].
-  destruct (certify_exact_termination P) as [NORMAL | INFINITE]; [discriminate | exact INFINITE].
+  destruct (classify_termination P) as [NORMAL | [h FOUND]]; [discriminate | ].
+  eapply parser_head_check_diverges. exact FOUND.
 Qed.
 
 Theorem generate_initial_certificate_iff (P : Parser N T)
@@ -5955,6 +6113,32 @@ Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsO
 Definition build_prepared : BuildError N T + PreparedParser N T := do
   'P <- build G;
   maybe (inl UncertifiedTermination) inr (prepare P).
+
+(** A grammar error, a looping table with its counterexample, or a prepared parser. *)
+Definition build_prepared_diagnostic : BuildError N T + (Negative.certificate N T + PreparedParser N T) := do
+  'P <- build G;
+  match diagnose_termination P with
+  | inl NORMAL => ret (inr (mk_prepared P NORMAL))
+  | inr (@exist _ _ cert _) => ret (inl cert)
+  end.
+
+Theorem build_prepared_diagnostic_counterexample (cert : Negative.certificate N T)
+  (REPORT : build_prepared_diagnostic = inr (inl cert))
+  : exists P, build G = inr P /\ Negative.check P cert = true /\ SN.forever (SN.step_relation (run_step P)) (run_initial P (Negative.input P cert)).
+Proof.
+  unfold build_prepared_diagnostic in REPORT. destruct (build G) as [error | P] eqn: BUILD; [discriminate | ].
+  simpl in REPORT. destruct (diagnose_termination P) as [NORMAL | [cert' CHECK]]; [discriminate | ].
+  injection REPORT as ->. exists P. splits; [reflexivity | exact CHECK | now apply Negative.check_sound].
+Qed.
+
+Theorem build_prepared_diagnostic_erases
+  : either inl (either (fun _ => inl UncertifiedTermination) inr) build_prepared_diagnostic = build_prepared.
+Proof.
+  unfold build_prepared_diagnostic, build_prepared. destruct (build G) as [error | P]; [reflexivity | ].
+  simpl. unfold diagnose_termination, prepare, generate_initial_certificate.
+  destruct (classify_termination P) as [NORMAL | [h FOUND]]; [reflexivity | ].
+  destruct (Negative.of_head P h FOUND). reflexivity.
+Qed.
 
 Lemma build_prepared_table (prepared : PreparedParser N T)
   (BUILT : build_prepared = inr prepared)
