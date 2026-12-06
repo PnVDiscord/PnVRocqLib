@@ -155,10 +155,22 @@ Proof.
   vm_compute. reflexivity.
 Qed.
 
+Definition bind_constant : HOPU.equation (L := HOPUExamples.L_E) :=
+  equation [(x, A)] (App_trm (flexible X) (Var_trm x)) c A eq_refl eq_refl.
+
+Definition bind_shared : HOPU.equation (L := HOPUExamples.L_E) :=
+  equation [] (flexible X'') c A eq_refl eq_refl.
+
+Definition bind_shared' : HOPU.equation (L := HOPUExamples.L_E) :=
+  equation [] (flexible X'') c' A eq_refl eq_refl.
+
+Definition nonpattern_equation : HOPU.equation (L := HOPUExamples.L_E) :=
+  equation [] (App_trm (flexible X) c) c A eq_refl eq_refl.
+
 (** The new input uses exactly the private identifier of the first result.
     Rebinding that input must leave the old residual independent. *)
 Definition colliding_input_answer : @HOPUSession.answer L :=
-  HOPUSession.extend s [equation [(x, A)] (App_trm (flexible X) (Var_trm x)) c A eq_refl eq_refl; equation [] (flexible X'') c' A eq_refl eq_refl].
+  HOPUSession.extend s [bind_constant; bind_shared'].
 
 Definition colliding_input_satisfied (answer : @HOPUSession.answer L) : bool :=
   match answer with
@@ -193,19 +205,19 @@ Proof.
 Qed.
 
 Example beta_erased_input_remains_independent
-  : colliding_input_satisfied (continue beta_erased_answer [equation [(x, A)] (App_trm (flexible X) (Var_trm x)) c A eq_refl eq_refl; equation [] (flexible X'') c' A eq_refl eq_refl]) = true.
+  : colliding_input_satisfied (continue beta_erased_answer [bind_constant; bind_shared']) = true.
 Proof.
   vm_compute. reflexivity.
 Qed.
 
 Example shared_input_is_not_renamed
-  : continue (HOPUSession.solve [equation [] (flexible X'') c A eq_refl eq_refl]) [equation [] (flexible X'') c' A eq_refl eq_refl] = HOPUSession.failed HOPU.rigid_clash.
+  : continue (HOPUSession.solve [bind_shared]) [bind_shared'] = HOPUSession.failed HOPU.rigid_clash.
 Proof.
   vm_compute. reflexivity.
 Qed.
 
 Definition merged_conflict : @HOPUSession.answer L :=
-  match HOPUSession.solve [equation [] (flexible X'') c A eq_refl eq_refl], HOPUSession.solve [equation [] (flexible X'') c' A eq_refl eq_refl] with
+  match HOPUSession.solve [bind_shared], HOPUSession.solve [bind_shared'] with
   | HOPUSession.solved s, HOPUSession.solved s' => HOPUSession.merge s s'
   | _, _ => HOPUSession.failed HOPU.invalid_problem
   end.
@@ -217,13 +229,70 @@ Proof.
 Qed.
 
 Example unsupported_input_is_distinct_from_clash
-  : HOPUSession.solve [equation [] (App_trm (flexible X) c) c A eq_refl eq_refl] = HOPUSession.failed HOPU.invalid_problem.
+  : HOPUSession.solve [nonpattern_equation] = HOPUSession.failed HOPU.invalid_problem.
 Proof.
   vm_compute. reflexivity.
 Qed.
 
 Example empty_session_succeeds
   : HOPUSession.is_solved (extend HOPUSession.empty []) = true.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Definition assoc_left (a : @HOPUSession.answer L) (a' : @HOPUSession.answer L) : @HOPUSession.answer L -> @HOPUSession.answer L :=
+  HOPUSession.merge_answers (HOPUSession.merge_answers a a').
+
+Definition assoc_right (a : @HOPUSession.answer L) (a' : @HOPUSession.answer L) (a'' : @HOPUSession.answer L) : @HOPUSession.answer L :=
+  HOPUSession.merge_answers a (HOPUSession.merge_answers a' a'').
+
+Example private_assoc_constants
+  : let a := HOPUSession.solved s in let a' := HOPUSession.solved s' in let a'' := HOPUSession.solve different_constants in different_constants_satisfied (assoc_left a a' a'') = true /\ different_constants_satisfied (assoc_right a a' a'') = true.
+Proof.
+  vm_compute. now split.
+Qed.
+
+(** The third session uses the private name of the first session as an
+    original metavariable. Its value must be independent of the image of X. *)
+Example private_original_assoc_constants
+  : let a := HOPUSession.solved s in let a' := HOPUSession.solved s' in let a'' := HOPUSession.solve [bind_constant; bind_shared'] in colliding_input_satisfied (assoc_left a a' a'') = true /\ colliding_input_satisfied (assoc_right a a' a'') = true.
+Proof.
+  vm_compute. now split.
+Qed.
+
+Example shared_original_assoc_clash
+  : let a := HOPUSession.solve [bind_shared] in let a' := HOPUSession.solved s in let a'' := HOPUSession.solve [bind_shared'] in assoc_left a a' a'' = HOPUSession.failed HOPU.rigid_clash /\ assoc_right a a' a'' = HOPUSession.failed HOPU.rigid_clash.
+Proof.
+  vm_compute. now split.
+Qed.
+
+Example unsupported_assoc_failure
+  : let a := HOPUSession.solved s in let a' := HOPUSession.solved s' in let a'' := HOPUSession.solve [nonpattern_equation] in assoc_left a a' a'' = HOPUSession.failed HOPU.invalid_problem /\ assoc_right a a' a'' = HOPUSession.failed HOPU.invalid_problem.
+Proof.
+  vm_compute. now split.
+Qed.
+
+Example nonpattern_unsupported_from_empty
+  : ~ HOPUSession.supported HOPUSession.empty [nonpattern_equation].
+Proof.
+  intros SUPPORTED. pose proof (SUPPORTED _ eq_refl) as PATTERNS.
+  apply Forall_inv in PATTERNS. rewrite <- HOPU.equation_patternb_spec in PATTERNS. discriminate.
+Qed.
+
+(** Instantiating X with the constant function reduces the same equation to c = c. *)
+Example bound_nonpattern_supported (s : session)
+  (RUN : HOPUSession.solve [bind_constant] = HOPUSession.solved s)
+  : HOPUSession.supported s [nonpattern_equation].
+Proof.
+  set (check := fun s' : session => maybe false (forallb HOPU.equation_patternb) (HOPU._instantiate_closed_problem_checked (HOPUSessionCore.assignment (HOPUSessionFresh.prepare_session s' [nonpattern_equation])) [nonpattern_equation])).
+  assert (PATTERN : match HOPUSession.solve [bind_constant] with HOPUSession.solved s' => check s' | HOPUSession.failed _ => false end = true) by now vm_compute.
+  intros Es CHECK. rewrite RUN in PATTERN. unfold check in PATTERN. rewrite CHECK in PATTERN.
+  change (forallb HOPU.equation_patternb Es = true) in PATTERN. rewrite forallb_forall in PATTERN.
+  rewrite Forall_forall. intros E IN. rewrite <- HOPU.equation_patternb_spec. now apply PATTERN.
+Qed.
+
+Example unsupported_becomes_supported
+  : HOPUSession.is_solved (continue (HOPUSession.solve [bind_constant]) [nonpattern_equation]) = true.
 Proof.
   vm_compute. reflexivity.
 Qed.

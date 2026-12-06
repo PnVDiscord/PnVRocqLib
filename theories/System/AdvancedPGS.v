@@ -43,13 +43,20 @@ Variant grammar_candidate (gamma : list Sigma) (t : T_aug T) : grammar_action ->
 Definition isLALR1 : Prop :=
   forall gamma, forall t, forall a, forall a', L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma -> grammar_candidate gamma t a -> grammar_candidate gamma t a' -> a = a'.
 
-Lemma lr1_reduction_candidate (gamma : list Sigma) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
-  (REDUCE : lr1_reduction G gamma t A omega)
+Lemma lr1_reduction_same_core_candidate (gamma : list Sigma) (gamma' : list Sigma) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
+  (CORE : same_core gamma gamma')
+  (REDUCE : lr1_reduction G gamma' t A omega)
   : grammar_candidate gamma t (GrammarReduce A omega).
 Proof.
   destruct REDUCE as [alpha z RULE SOURCE ALPHA TERMINALS -> CONTEXT].
-  eapply grammar_candidate_reduce with (alpha := alpha) (z := z); try assumption.
-  intros I. reflexivity.
+  eapply grammar_candidate_reduce with (alpha := alpha) (z := z); assumption.
+Qed.
+
+Corollary lr1_reduction_candidate (gamma : list Sigma) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
+  (REDUCE : lr1_reduction G gamma t A omega)
+  : grammar_candidate gamma t (GrammarReduce A omega).
+Proof.
+  eapply lr1_reduction_same_core_candidate; [ | exact REDUCE]. intros I. reflexivity.
 Qed.
 
 Theorem grammar_LALR1_actions_unique
@@ -100,6 +107,19 @@ Proof.
     + exact ALPHA.
     + exact TERMINALS.
     + exact CONTEXT.
+Qed.
+
+Lemma grammar_candidate_symbols (gamma : list Sigma) (t : T_aug T) (a : grammar_action N T)
+  (GOOD : isCFG G)
+  (CANDIDATE : grammar_candidate G gamma t a)
+  : L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma.
+Proof.
+  obtain (I & PREFIX) with CANDIDATE by grammar_candidate_nonempty.
+  destruct PREFIX as [A beta omega alpha z RULE DOT -> ALPHA TERMINALS CONTEXT].
+  assert (PRODUCTION : L.In (A, beta ++ omega) (production_rules (G_aug G))).
+  { eapply L.nth_error_In. exact RULE. }
+  obtain [_ RULES] with GOOD by G_aug_isCFG. obtain [_ RHS] with PRODUCTION by RULES.
+  rewrite L.Forall_app in RHS |- *. tauto.
 Qed.
 
 Lemma same_core_states (q : nat) (q' : nat) (gamma : list Sigma) (gamma' : list Sigma)
@@ -735,6 +755,13 @@ Qed.
 
 End TREE_PRIORITY.
 
+Lemma tree_forest_priority_mono {N : Type} {T : Type} (W : list (N_aug N + T_aug T) -> T_aug T -> grammar_action N T -> Prop) (W' : list (N_aug N + T_aug T) -> T_aug T -> grammar_action N T -> Prop)
+  (INCL : forall alpha, forall t, forall a, W alpha t a -> W' alpha t a)
+  : (forall alpha, forall t, forall tau, tree_priority W alpha t tau -> tree_priority W' alpha t tau) /\ (forall alpha, forall t, forall taus, forest_priority W alpha t taus -> forest_priority W' alpha t taus).
+Proof.
+  apply tree_forest_priority_ind; intros; econs; eauto.
+Qed.
+
 Section TREE_CANDIDATES.
 Context {N : Type} {T : Type} (G : CFG.t N T).
 #[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
@@ -912,6 +939,67 @@ Qed.
 
 End SUBTREE_PRIORITY.
 
+Section PRIORITY_VIOLATION_CASES.
+Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+Context (GOOD : isCFG G) (PRODUCTIVE : isAllProductive G).
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+#[local] Opaque LR0.item_discovery.
+
+Lemma priority_violation_cases (alpha : list Sigma) (t : T_aug T) (a : grammar_action N T)
+  (CANDIDATE : grammar_candidate G alpha t a)
+  : priority_violation G alpha t a \/ ~ priority_violation G alpha t a.
+Proof.
+  obtain SYMBOLS with GOOD CANDIDATE by grammar_candidate_symbols.
+  obtain (I & PREFIX) with CANDIDATE by grammar_candidate_nonempty.
+  obtain (q & PATH & _) with GOOD SYMBOLS PREFIX by LR0.construct_path_of_valid_prefix.
+  obtain CONCRETE with GOOD PRODUCTIVE PATH CANDIDATE by grammar_candidate_concrete.
+  set (a' := concrete_action G q t a) in *.
+  assert (ERASE : erase_action a' = a) by apply erase_concrete_action.
+  destruct (L.forallb (fun a'' => Prelude.eqb a' a'' || PGS.outranksb G t a' a'') (PGS.candidates G (LALR1.construct G) q t)) eqn: TEST.
+  - right. intros [a'' CANDIDATE' DIFFERENT ORDER]. apply ORDER.
+    rewrite grammar_candidate_spec with (PATH := PATH) in CANDIDATE' by assumption.
+    destruct CANDIDATE' as (b & MEMBER & <-). rewrite <- ERASE, grammar_outranks_erase.
+    rewrite PGS.dominant_test in TEST. eapply TEST.
+    + rewrite PGS.candidates_spec. exact MEMBER.
+    + congruence.
+  - left. rewrite L.forallb_spec in TEST. destruct TEST as (b & MEMBER & TEST).
+    rewrite orb_false_iff, eqb_neq in TEST. destruct TEST as [DIFFERENT ORDER].
+    rewrite PGS.candidates_spec in MEMBER. eapply priority_violation_intro with (a' := erase_action b).
+    + eapply candidate_grammar; [exact GOOD | exact PRODUCTIVE | exact PATH | exact MEMBER].
+    + intros SAME. apply DIFFERENT. eapply candidate_erase_injective; [exact CONCRETE | exact MEMBER | congruence].
+    + rewrite <- ERASE, grammar_outranks_erase, <- PGS.outranksb_spec. congruence.
+Qed.
+
+Lemma _tree_forest_priority_violation_cases
+  : (forall alpha, forall t, forall tau, tree_priority (grammar_candidate G) alpha t tau -> tree_priority_violation G alpha t tau \/ ~ tree_priority_violation G alpha t tau) /\ (forall alpha, forall t, forall taus, forest_priority (grammar_candidate G) alpha t taus -> forest_priority_violation G alpha t taus \/ ~ forest_priority_violation G alpha t taus).
+Proof.
+  apply tree_forest_priority_ind.
+  - intros alpha t t' SHIFT. obtain [BAD | SAFE] with SHIFT by priority_violation_cases.
+    + left. now apply tree_violation_shift.
+    + right. intros BAD. inv BAD. contradiction.
+  - intros alpha t A taus CHILDREN [BAD | SAFE] REDUCE.
+    + left. now apply tree_violation_children.
+    + obtain [BAD | SAFE'] with REDUCE by priority_violation_cases.
+      * left. now apply tree_violation_reduce.
+      * right. intros BAD. inv BAD; contradiction.
+  - intros alpha t. right. intros BAD. inv BAD.
+  - intros alpha t tau taus TREE [BAD | SAFE] REST IH.
+    + left. now apply forest_violation_head.
+    + destruct IH as [BAD | SAFE'].
+      * left. now apply forest_violation_tail.
+      * right. intros BAD. inv BAD; contradiction.
+Qed.
+
+Corollary parse_tree_priority_violation_cases (x : list T) (tau : raw_parse_tree N T)
+  (TREE : parse_tree G x tau)
+  : tree_priority_violation G [] EOF tau \/ ~ tree_priority_violation G [] EOF tau.
+Proof.
+  obtain CANDIDATE with GOOD TREE by parse_tree_candidates.
+  exact (proj1 _tree_forest_priority_violation_cases [] EOF tau CANDIDATE).
+Qed.
+
+End PRIORITY_VIOLATION_CASES.
+
 Section SELECTED_TREE_PRIORITY.
 Context {N : Type} {T : Type} (G : CFG.t N T).
 #[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
@@ -1031,6 +1119,49 @@ End GENERATED_ACCEPT.
 Section TREE_SELECTION.
 Context {N : Type} {T : Type} (G : CFG.t N T).
 
+Variant priority_language (x : list T) : Prop :=
+  | priority_language_intro (tau : raw_parse_tree N T)
+    (TREE : parse_tree G x tau)
+    (SAFE : ~ tree_priority_violation G [] EOF tau)
+    : priority_language x.
+
+Definition priority_coverage : Prop :=
+  forall x, x \in language G -> x \in priority_language.
+
+Corollary priority_language_sound (x : list T)
+  (GOOD : isCFG G)
+  (PRIORITY : x \in priority_language)
+  : x \in language G.
+Proof.
+  destruct PRIORITY as [tau TREE SAFE]. eapply parse_tree_language; [exact GOOD | exact TREE].
+Qed.
+
+Lemma LALR1_parse_tree_priority_safe (x : list T) (tau : raw_parse_tree N T)
+  (GOOD : isCFG G)
+  (LALR : isLALR1 G)
+  (TREE : parse_tree G x tau)
+  : ~ tree_priority_violation G [] EOF tau.
+Proof.
+  assert (WINS : forall alpha, forall t, forall a, grammar_candidate G alpha t a -> grammar_wins G alpha t a).
+  { intros alpha t a CANDIDATE. obtain SYMBOLS with GOOD CANDIDATE by grammar_candidate_symbols.
+    econs; [exact CANDIDATE | ]. intros a' CANDIDATE' DIFFERENT. contradiction DIFFERENT.
+    eapply LALR; [exact SYMBOLS | exact CANDIDATE' | exact CANDIDATE].
+  }
+  obtain CANDIDATES with GOOD TREE by parse_tree_candidates.
+  rewrite <- tree_priority_iff_no_violation by exact CANDIDATES.
+  exact (proj1 (tree_forest_priority_mono _ _ WINS) [] EOF tau CANDIDATES).
+Qed.
+
+Corollary LALR1_priority_coverage
+  (GOOD : isCFG G)
+  (LALR : isLALR1 G)
+  : priority_coverage.
+Proof.
+  intros x LANGUAGE. obtain (tau & TREE) with LANGUAGE by language_parse_tree.
+  eapply priority_language_intro; [exact TREE | ].
+  eapply LALR1_parse_tree_priority_safe; [exact GOOD | exact LALR | exact TREE].
+Qed.
+
 Theorem parse_tree_selected_iff_no_violation (x : list T) (tau : raw_parse_tree N T)
   (GOOD : isCFG G)
   (TREE : parse_tree G x tau)
@@ -1078,6 +1209,55 @@ Theorem build_prepared_priority_iff (prepared : PGS.PreparedParser N T) (x : lis
 Proof.
   obtain BUILD with BUILT by PGS.build_prepared_table.
   rewrite build_prepared_selected_iff by exact BUILT. exact (build_selected_priority_iff _ x tau BUILD).
+Qed.
+
+Corollary build_prepared_priority_unique (prepared : PGS.PreparedParser N T) (x : list T) (tau : raw_parse_tree N T) (tau' : raw_parse_tree N T)
+  (BUILT : PGS.build_prepared G = inr prepared)
+  (TREE : parse_tree G x tau)
+  (SAFE : ~ tree_priority_violation G [] EOF tau)
+  (TREE' : parse_tree G x tau')
+  (SAFE' : ~ tree_priority_violation G [] EOF tau')
+  : tau = tau'.
+Proof.
+  assert (RUN : PGS.run prepared x = inr tau) by now rewrite build_prepared_priority_iff with (BUILT := BUILT).
+  assert (RUN' : PGS.run prepared x = inr tau') by now rewrite build_prepared_priority_iff with (BUILT := BUILT).
+  congruence.
+Qed.
+
+Theorem build_prepared_priority_failure_iff (prepared : PGS.PreparedParser N T) (x : list T)
+  (BUILT : PGS.build_prepared G = inr prepared)
+  : (exists error, PGS.run prepared x = inl error) <-> forall tau, parse_tree G x tau -> tree_priority_violation G [] EOF tau.
+Proof.
+  obtain [GOOD PRODUCTIVE] with BUILT by PGS.build_prepared_grammar. split.
+  - intros (error & FAILURE) tau TREE.
+    obtain [BAD | SAFE] with GOOD PRODUCTIVE TREE by parse_tree_priority_violation_cases; [exact BAD | ].
+    assert (RUN : PGS.run prepared x = inr tau) by now rewrite build_prepared_priority_iff with (BUILT := BUILT).
+    congruence.
+  - intros VIOLATES. destruct (PGS.run prepared x) as [error | tau] eqn: RUN; [now exists error | ].
+    rewrite build_prepared_priority_iff with (BUILT := BUILT) in RUN. destruct RUN as [TREE SAFE].
+    contradiction SAFE. eapply VIOLATES. exact TREE.
+Qed.
+
+Theorem build_prepared_priority_language_iff (prepared : PGS.PreparedParser N T) (x : list T)
+  (BUILT : PGS.build_prepared G = inr prepared)
+  : (exists tau, PGS.run prepared x = inr tau) <-> x \in priority_language.
+Proof.
+  split.
+  - intros (tau & RUN). rewrite build_prepared_priority_iff with (BUILT := BUILT) in RUN.
+    destruct RUN as [TREE SAFE]. eapply priority_language_intro; [exact TREE | exact SAFE].
+  - intros [tau TREE SAFE]. exists tau. now rewrite build_prepared_priority_iff with (BUILT := BUILT).
+Qed.
+
+Theorem build_prepared_priority_coverage_iff (prepared : PGS.PreparedParser N T)
+  (BUILT : PGS.build_prepared G = inr prepared)
+  : priority_coverage <-> forall x, (exists tau, PGS.run prepared x = inr tau) <-> x \in language G.
+Proof.
+  unfold priority_coverage. split.
+  - intros COVER x. rewrite build_prepared_priority_language_iff with (BUILT := BUILT). split; [ | apply COVER].
+    obtain [GOOD _] with BUILT by PGS.build_prepared_grammar.
+    intros PRIORITY. eapply priority_language_sound; [exact GOOD | exact PRIORITY].
+  - intros LANGUAGE x WORD. rewrite <- build_prepared_priority_language_iff with (BUILT := BUILT).
+    now rewrite LANGUAGE.
 Qed.
 
 End TREE_SELECTION.

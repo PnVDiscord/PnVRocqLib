@@ -8259,6 +8259,336 @@ End SATURATION.
 
 End Pushdown.
 
+Module PushdownCertificate.
+
+#[projections(primitive)]
+Record t : Type :=
+  mk
+  { stem : list nat
+  ; loop : list nat
+  } as cert.
+
+Section CHECK.
+
+Context {Q : Type} {Sigma : Type} {Q_hasEqDec : hasEqDec Q} {Sigma_hasEqDec : hasEqDec Sigma}.
+Variable rules : list (Pushdown.rule Q Sigma).
+#[local] Abbreviation State := (Q * list Sigma)%type.
+#[local] Abbreviation Head := (Q * Sigma)%type.
+Import DoNotations.
+#[local] Open Scope monad_scope.
+
+Definition apply_rule (rho : Pushdown.rule Q Sigma) (state : State) : option State :=
+  match state with
+  | (q, X :: omega) =>
+    if Prelude.eqb (q, X) (Pushdown.rule_source rho) then
+      match rho with
+      | Pushdown.Pop _ _ q' => ret (q', omega)
+      | Pushdown.Replace _ _ q' Y => ret (q', Y :: omega)
+      | Pushdown.Push _ _ q' Y Y' => ret (q', Y :: Y' :: omega)
+      end
+    else
+      None
+  | (_, []) => None
+  end.
+
+Definition transition (i : nat) (state : State) : option State := do
+  'rho <- L.nth_error rules i;
+  apply_rule rho state.
+
+Fixpoint replay (trace : list nat) (state : State) {struct trace} : option State :=
+  match trace with
+  | [] => Some state
+  | i :: trace' => do
+    'state' <- transition i state;
+    replay trace' state'
+  end.
+
+Definition ends_at (head : Head) (result : option State) : bool :=
+  match result with
+  | Some (q, X :: _) => Prelude.eqb (q, X) head
+  | _ => false
+  end.
+
+(** The singleton stack isolates the loop from the suffix reached by the stem. *)
+Definition check (initial : Head) (head : Head) (cert : t) : bool :=
+  if L.null cert.(loop) then
+    false
+  else if ends_at head (replay cert.(stem) (fst initial, [snd initial])) then
+    ends_at head (replay cert.(loop) (fst head, [snd head]))
+  else
+    false.
+
+Lemma transition_rule (i : nat) (state : State) (state' : State)
+  (RUN : transition i state = Some state')
+  : exists rho, L.nth_error rules i = Some rho /\ Pushdown.step [rho] state state'.
+Proof.
+  unfold transition, apply_rule in RUN. destruct (L.nth_error rules i) as [rho | ]; [ | discriminate].
+  destruct state as [q [ | X omega]]; [discriminate | ]. simpl in RUN.
+  destruct (Prelude.eqb (q, X) (Pushdown.rule_source rho)) eqn: SOURCE; [ | discriminate].
+  rewrite eqb_eq in SOURCE. exists rho. split; [reflexivity | ].
+  destruct rho; simpl in SOURCE; inv SOURCE; inv RUN; econs; now left.
+Qed.
+
+Lemma transition_sound (i : nat) (state : State) (state' : State)
+  (RUN : transition i state = Some state')
+  : Pushdown.step rules state state'.
+Proof.
+  obtain (rho & INDEX & STEP) with RUN by transition_rule.
+  obtain IN with INDEX by L.nth_error_In.
+  destruct STEP; destruct RULE as [-> | []]; econs; exact IN.
+Qed.
+
+Lemma transition_controls (i : nat) (state : State) (state' : State)
+  (RUN : transition i state = Some state')
+  : exists rho, L.nth_error rules i = Some rho /\ fst (Pushdown.rule_source rho) = fst state /\ Pushdown.rule_target rho = fst state'.
+Proof.
+  obtain (rho & INDEX & STEP) with RUN by transition_rule. exists rho.
+  destruct STEP; destruct RULE as [-> | []]; now splits.
+Qed.
+
+Lemma transition_complete (state : State) (state' : State)
+  (STEP : Pushdown.step rules state state')
+  : exists i, transition i state = Some state'.
+Proof.
+  destruct STEP; obtain (i & INDEX) with RULE by L.In_nth_error; exists i;
+    unfold transition, apply_rule; rewrite INDEX; simpl.
+  all: assert (SAME : Prelude.eqb (q, X) (q, X) = true) by now rewrite eqb_eq.
+  all: now rewrite SAME.
+Qed.
+
+Lemma replay_sound (trace : list nat) (state : State) (state' : State)
+  (RUN : replay trace state = Some state')
+  : rtc (Pushdown.step rules) state state'.
+Proof.
+  revert state RUN. induction trace as [ | i trace IH]; intros state RUN.
+  - simpl in RUN. injection RUN as <-. econs 1.
+  - simpl in RUN. destruct (transition i state) as [state'' | ] eqn: STEP; [ | discriminate].
+    eapply rtc_cons.
+    + eapply transition_sound. exact STEP.
+    + eapply IH. exact RUN.
+Qed.
+
+Lemma replay_complete (state : State) (state' : State)
+  (PATH : rtc (Pushdown.step rules) state state')
+  : exists trace, replay trace state = Some state'.
+Proof.
+  rewrite rtc_iff_rtcn in PATH. destruct PATH as (n & PATH).
+  revert state PATH. induction n as [ | n IH]; intros state PATH.
+  - exists []. simpl in PATH. now subst state'.
+  - destruct PATH as (state'' & STEP & PATH).
+    obtain (i & INDEX) with STEP by transition_complete. obtain (trace & RUN) with PATH by IH.
+    exists (i :: trace). simpl. now rewrite INDEX.
+Qed.
+
+Lemma ends_at_spec (head : Head) (result : option State)
+  : ends_at head result = true <-> exists omega, result = Some (fst head, snd head :: omega).
+Proof.
+  destruct head as [q X], result as [[q' [ | X' omega]] | ]; simpl.
+  - split; [discriminate | ]. intros (omega & EQ). discriminate.
+  - rewrite eqb_eq. split.
+    + intros EQ. injection EQ as -> ->. now exists omega.
+    + intros (omega' & EQ). now inv EQ.
+  - split; [discriminate | ]. intros (omega & EQ). discriminate.
+Qed.
+
+Lemma check_spec (initial : Head) (head : Head) (cert : t)
+  : check initial head cert = true <-> cert.(loop) ≠ [] /\ ends_at head (replay cert.(stem) (fst initial, [snd initial])) = true /\ ends_at head (replay cert.(loop) (fst head, [snd head])) = true.
+Proof.
+  unfold check. destruct cert as [stem [ | i loop]]; cbn [L.null PushdownCertificate.loop PushdownCertificate.stem].
+  - split; [discriminate | ]. intros [NONEMPTY _]. contradiction.
+  - destruct (ends_at head (replay stem (fst initial, [snd initial]))) eqn: STEM; split.
+    + intros LOOP. splits; congruence.
+    + intros (_ & _ & LOOP). exact LOOP.
+    + discriminate.
+    + intros (_ & STEM' & _). discriminate.
+Qed.
+
+Theorem check_replay (initial : Head) (head : Head) (cert : t)
+  (CHECK : check initial head cert = true)
+  : exists omega, replay cert.(stem) (fst initial, [snd initial]) = Some (fst head, snd head :: omega) /\ SN.forever (Pushdown.step rules) (fst head, snd head :: omega).
+Proof.
+  rewrite check_spec in CHECK. destruct CHECK as (NONEMPTY & STEM & LOOP).
+  rewrite ends_at_spec in STEM, LOOP. destruct STEM as (omega & STEM), LOOP as (omega' & LOOP).
+  exists omega. split; [exact STEM | ].
+  eapply Pushdown.pump_forever with (head := head) (omega := omega'). intros omega''.
+  destruct cert.(loop) as [ | i loop]; [contradiction | ]. simpl in LOOP.
+  destruct (transition i (fst head, [snd head])) as [state | ] eqn: STEP; [ | discriminate].
+  assert (PUMP : positive_steps (Pushdown.step rules) (fst head, [snd head]) (fst head, snd head :: omega')).
+  { econs.
+    - eapply transition_sound. exact STEP.
+    - eapply replay_sound. exact LOOP.
+  }
+  exact (Pushdown.positive_steps_append rules _ _ omega'' PUMP).
+Qed.
+
+Corollary check_sound (initial : Head) (head : Head) (cert : t)
+  (CHECK : check initial head cert = true)
+  : exists omega, rtc (Pushdown.step rules) (fst initial, [snd initial]) (fst head, snd head :: omega) /\ SN.forever (Pushdown.step rules) (fst head, snd head :: omega).
+Proof.
+  obtain (omega & RUN & INFINITE) with CHECK by check_replay.
+  exists omega. split; [ | exact INFINITE]. eapply replay_sound. exact RUN.
+Qed.
+
+Theorem check_complete (initial : Head) (head : Head)
+  (REACHED : rtc (Pushdown.head_step rules) initial head)
+  (CYCLE : positive_steps (Pushdown.head_step rules) head head)
+  : exists cert, check initial head cert = true.
+Proof.
+  destruct initial as [q X], head as [q' X'].
+  rewrite Pushdown.head_reachable_iff in REACHED. destruct REACHED as (omega & REACHED).
+  obtain (stem & STEM) with REACHED by replay_complete.
+  obtain (omega' & PUMP) with CYCLE by Pushdown.head_positive_path.
+  pose proof (PUMP []) as LOOP. rewrite L.app_nil_r in LOOP.
+  destruct LOOP as [state STEP REST]. obtain (i & INDEX) with STEP by transition_complete.
+  obtain (loop & RUN) with REST by replay_complete.
+  exists (mk stem (i :: loop)). rewrite check_spec. splits.
+  - discriminate.
+  - rewrite ends_at_spec. now exists omega.
+  - rewrite ends_at_spec. exists omega'. simpl in INDEX, RUN |- *. rewrite INDEX. exact RUN.
+Qed.
+
+End CHECK.
+
+Module Search.
+
+Section SEARCH.
+
+Context {Q : Type} {Sigma : Type} {Q_hasEqDec : hasEqDec Q} {Sigma_hasEqDec : hasEqDec Sigma}.
+Variable rules : list (Pushdown.rule Q Sigma).
+#[local] Abbreviation State := (Q * list Sigma)%type.
+#[local] Abbreviation Head := (Q * Sigma)%type.
+#[local] Abbreviation Entry := (State * list nat)%type.
+
+(** Entries share reversed path prefixes. Only applicable rules produce
+    successors, and every successor gets its original rule index. *)
+Definition successors : Entry -> list Entry :=
+  let HACK go := go (L.combine (L.seq 0 (length rules)) rules) in
+  HACK $ fun indexed => fun '(state, back) => L.mapMaybe (fun '(i, rho) => fmap (fun state' => (state', i :: back)) (apply_rule rho state)) indexed.
+
+Lemma successors_spec (state : State) (back : list nat) (entry : Entry)
+  : L.In entry (successors (state, back)) <-> exists i, exists state', transition rules i state = Some state' /\ entry = (state', i :: back).
+Proof.
+  unfold successors, B.dollar. rewrite L.in_mapMaybe_iff. split.
+  - intros ([i rho] & INDEX & FOUND). rewrite in_combine_seq in INDEX.
+    destruct (apply_rule rho state) as [state' | ] eqn: STEP; [ | discriminate].
+    injection FOUND as <-. exists i, state'. unfold transition. rewrite INDEX. now split.
+  - intros (i & state' & FOUND & ->). unfold transition in FOUND.
+    destruct (L.nth_error rules i) as [rho | ] eqn: INDEX; [ | discriminate].
+    exists (i, rho). rewrite in_combine_seq. split; [exact INDEX | ]. simpl in FOUND. now rewrite FOUND.
+Qed.
+
+Lemma replay_snoc (trace : list nat) (state : State) (state' : State) (i : nat) (state'' : State)
+  (RUN : replay rules trace state = Some state')
+  (STEP : transition rules i state' = Some state'')
+  : replay rules (trace ++ [i]) state = Some state''.
+Proof.
+  revert state RUN. induction trace as [ | i' trace IH]; intros state RUN; simpl in RUN |- *.
+  - injection RUN as ->. now rewrite STEP.
+  - destruct (transition rules i' state) as [next | ]; [ | discriminate]. now eapply IH.
+Qed.
+
+Variable head : Head.
+Variable positive : bool.
+
+Definition accepts (trace : list nat) (result : option State) : bool :=
+  (negb positive || negb (L.null trace)) && ends_at head result.
+
+Lemma accepts_rev (trace : list nat) (result : option State)
+  : accepts (L.rev trace) result = accepts trace result.
+Proof.
+  unfold accepts. enough (L.null (L.rev trace) = L.null trace) as EQ by now rewrite EQ.
+  destruct (L.null trace) eqn: EMPTY; rewrite L.null_spec in EMPTY |- *; simpl in *.
+  - now subst trace.
+  - intros EQ. apply EMPTY. rewrite <- L.rev_involutive with (l := trace). now rewrite EQ.
+Qed.
+
+Definition eligible (entry : Entry) : bool :=
+  accepts (snd entry) (Some (fst entry)).
+
+Definition search_step (frontier : list Entry) : list Entry + list nat :=
+  match L.find eligible frontier with
+  | Some entry => inr (L.rev (snd entry))
+  | None => inl (L.flat_map successors frontier)
+  end.
+
+(** A trace reaching the requested head bounds the number of breadth-first
+    rounds. A shorter successful trace may stop the search earlier. *)
+Lemma frontier_normal (trace : list nat) (target : State)
+  : forall state : State, forall back : list nat, forall frontier : list Entry, L.In (state, back) frontier -> replay rules trace state = Some target -> accepts (L.rev trace ++ back) (Some target) = true -> SN.sn (SN.step_relation search_step) frontier.
+Proof.
+  induction trace as [ | i trace IH]; intros state back frontier MEMBER RUN OK; econs; intros frontier' NEXT.
+  all: unfold SN.step_relation, search_step in NEXT; destruct (L.find eligible frontier) as [entry | ] eqn: FOUND; [discriminate | ]; injection NEXT as <-.
+  - simpl in RUN. injection RUN as ->. simpl in OK.
+    obtain BAD with FOUND MEMBER by L.find_none. change (accepts back (Some target) = false) in BAD. congruence.
+  - simpl in RUN. destruct (transition rules i state) as [state' | ] eqn: STEP; [ | discriminate].
+    eapply IH with (state := state') (back := i :: back); [ | exact RUN | ].
+    + rewrite L.in_flat_map. exists (state, back). rewrite successors_spec. split; [exact MEMBER | now exists i, state'].
+    + simpl in OK. rewrite <- L.app_assoc in OK. exact OK.
+Qed.
+
+Definition valid_frontier (start : State) (frontier : list Entry) : Prop :=
+  forall entry, L.In entry frontier -> replay rules (L.rev (snd entry)) start = Some (fst entry).
+
+Lemma search_step_sound (start : State) (frontier : list Entry) (trace : list nat)
+  (RUN : SN.evaluates search_step frontier trace)
+  (VALID : valid_frontier start frontier)
+  : accepts trace (replay rules trace start) = true.
+Proof.
+  revert VALID. induction RUN as [frontier trace STOP | frontier frontier' trace STEP REST IH]; intros VALID.
+  - unfold search_step in STOP. destruct (L.find eligible frontier) as [[state back] | ] eqn: FOUND; [ | discriminate].
+    injection STOP as <-. obtain [IN OK] with FOUND by L.find_some.
+    obtain REPLAY with IN by VALID. simpl in REPLAY |- *. rewrite REPLAY, accepts_rev. exact OK.
+  - apply IH. unfold search_step in STEP. destruct (L.find eligible frontier); [discriminate | ]. injection STEP as <-.
+    intros entry IN. rewrite L.in_flat_map in IN. destruct IN as ([state back] & MEMBER & CHILD).
+    rewrite successors_spec in CHILD. destruct CHILD as (i & state' & NEXT & ->).
+    simpl. eapply replay_snoc; [ | exact NEXT]. exact (VALID (state, back) MEMBER).
+Qed.
+
+Definition find_trace (start : State)
+  (EXISTS : exists trace, accepts trace (replay rules trace start) = true)
+  : {trace : list nat | accepts trace (replay rules trace start) = true}.
+Proof.
+  assert (NORMAL : SN.sn (SN.step_relation search_step) [(start, [])]).
+  { destruct EXISTS as (trace & OK). destruct (replay rules trace start) as [target | ] eqn: RUN.
+    - eapply frontier_normal with (trace := trace) (target := target) (state := start) (back := []); [now left | exact RUN | ].
+      now rewrite L.app_nil_r, accepts_rev.
+    - unfold accepts in OK. rewrite andb_true_iff in OK. destruct OK as [_ BAD]. discriminate.
+  }
+  exists (SN.run search_step [(start, [])] (SN.sn_intro_deferred 50 (fun _ : unit => NORMAL))).
+  eapply search_step_sound; [apply SN.run_sound | ]. intros entry [<- | []]. reflexivity.
+Defined.
+
+End SEARCH.
+
+End Search.
+
+Section GENERATION.
+
+Context {Q : Type} {Sigma : Type} {Q_hasEqDec : hasEqDec Q} {Sigma_hasEqDec : hasEqDec Sigma}.
+Variable rules : list (Pushdown.rule Q Sigma).
+#[local] Abbreviation Head := (Q * Sigma)%type.
+
+Definition generate (initial : Head) (head : Head)
+  (REACHED : rtc (Pushdown.head_step rules) initial head)
+  (CYCLE : positive_steps (Pushdown.head_step rules) head head)
+  : { cert : t | check rules initial head cert = true }.
+Proof.
+  assert (BOTH : (exists trace, Search.accepts head false trace (replay rules trace (fst initial, [snd initial])) = true) /\ (exists trace, Search.accepts head true trace (replay rules trace (fst head, [snd head])) = true)).
+  { obtain (cert & OK) with REACHED CYCLE by check_complete.
+    destruct cert as [stem [ | i loop]]; [discriminate | ]. unfold check in OK. simpl in OK.
+    destruct (ends_at head (replay rules stem (fst initial, [snd initial]))) eqn: STEM; [ | discriminate].
+    split; [now exists stem | now exists (i :: loop)].
+  }
+  destruct (Search.find_trace rules head false (fst initial, [snd initial]) (proj1 BOTH)) as [stem STEM].
+  destruct (Search.find_trace rules head true (fst head, [snd head]) (proj2 BOTH)) as [loop LOOP].
+  exists (mk stem loop). unfold check, Search.accepts in *. simpl in STEM, LOOP |- *.
+  destruct loop as [ | i loop]; [discriminate LOOP | ]. simpl. now rewrite STEM.
+Defined.
+
+End GENERATION.
+
+End PushdownCertificate.
+
 Module DemandPop.
 
 Import Pushdown.

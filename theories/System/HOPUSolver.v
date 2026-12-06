@@ -4375,6 +4375,57 @@ Proof.
   eapply extend_most_general; [exact VALID | exact RUN].
 Qed.
 
+Lemma solves_permutation (sigma : HOPU.assignment) (Es : problem) (Es' : problem)
+  (PERM : Permutation Es Es')
+  : solves sigma Es <-> solves sigma Es'.
+Proof.
+  split; intros SOLVES E IN; apply SOLVES.
+  - exact (Permutation_in E (Permutation_sym PERM) IN).
+  - eapply Permutation_in; eassumption.
+Qed.
+
+Lemma problem_metas_permutation (Es : problem) (Es' : problem)
+  (PERM : Permutation Es Es')
+  : Permutation (problem_metas Es) (problem_metas Es').
+Proof.
+  now apply Permutation_flat_map.
+Qed.
+
+Lemma most_general_mutual_factors (Es : problem) (Es' : problem) (sigma : HOPU.assignment) (sigma' : HOPU.assignment)
+  (PERM : Permutation Es Es')
+  (MGU : most_general Es sigma)
+  (MGU' : most_general Es' sigma')
+  (Xs := problem_metas Es)
+  : factors_through Xs sigma sigma' /\ factors_through Xs sigma' sigma.
+Proof.
+  destruct MGU as [TYPED SOLVES GENERAL], MGU' as [TYPED' SOLVES' GENERAL'].
+  rewrite solves_permutation with (PERM := PERM) in SOLVES. rewrite <- solves_permutation with (PERM := PERM) in SOLVES'.
+  subst Xs. split.
+  - obtain [rho TYPED_RHO FACTOR] with TYPED SOLVES by GENERAL'.
+    eapply factors_through_intro with (rho := rho); [exact TYPED_RHO | intros X IN]. apply FACTOR.
+    eapply Permutation_in; [ | exact IN]. now apply problem_metas_permutation.
+  - now apply GENERAL.
+Qed.
+
+Corollary solves_app_comm (sigma : HOPU.assignment) (Es : problem) (Es' : problem)
+  : solves sigma (Es ++ Es') <-> solves sigma (Es' ++ Es).
+Proof.
+  rewrite !solves_app. tauto.
+Qed.
+
+(** Each result factors through the other on the metavariables of the two inputs. *)
+Theorem merge_mutual_factors (s : session) (s' : session) (s'' : session) (s''' : session)
+  (VALID : valid s)
+  (VALID' : valid s')
+  (RUN : merge s s' = solved s'')
+  (RUN' : merge s' s = solved s''')
+  (Xs := problem_metas (s.(constraints) ++ s'.(constraints)))
+  : factors_through Xs (HOPUSessionCore.assignment s'') (HOPUSessionCore.assignment s''') /\ factors_through Xs (HOPUSessionCore.assignment s''') (HOPUSessionCore.assignment s'').
+Proof.
+  obtain GENERAL with VALID RUN by merge_most_general. obtain GENERAL' with VALID' RUN' by merge_most_general.
+  subst Xs. eapply most_general_mutual_factors; [apply Permutation_app_comm | exact GENERAL | exact GENERAL'].
+Qed.
+
 Corollary merge_complete (s : session) (s' : session) (sigma : HOPU.assignment)
   (VALID : valid s)
   (SUPPORTED : supported s s'.(constraints))
@@ -4383,6 +4434,220 @@ Corollary merge_complete (s : session) (s' : session) (sigma : HOPU.assignment)
   : exists s'', merge s s' = solved s'' /\ most_general (s.(constraints) ++ s'.(constraints)) (HOPUSessionCore.assignment s'').
 Proof.
   eapply extend_complete; eassumption.
+Qed.
+
+Theorem merge_success_swap_supported (s : session) (s' : session) (s'' : session)
+  (VALID : valid s)
+  (VALID' : valid s')
+  (RUN : merge s s' = solved s'')
+  (SUPPORTED : supported s' s.(constraints))
+  : exists s''', merge s' s = solved s'''.
+Proof.
+  obtain [TYPED SOLVES _] with VALID RUN by merge_most_general.
+  rewrite solves_app_comm in SOLVES.
+  obtain (s''' & RUN' & _) with VALID' SUPPORTED TYPED SOLVES by merge_complete.
+  now exists s'''.
+Qed.
+
+Corollary merge_constraints (s : session) (s' : session) (s'' : session)
+  (RUN : merge s s' = solved s'')
+  : s''.(constraints) = s.(constraints) ++ s'.(constraints).
+Proof.
+  exact (extend_constraints s s'.(constraints) s'' RUN).
+Qed.
+
+Lemma merge_assoc_constraints (s : session) (s' : session) (s'' : session) (prefix : session) (suffix : session) (result : session) (result' : session)
+  (PREFIX : merge s s' = solved prefix)
+  (LEFT : merge prefix s'' = solved result)
+  (SUFFIX : merge s' s'' = solved suffix)
+  (RIGHT : merge s suffix = solved result')
+  : result.(constraints) = result'.(constraints).
+Proof.
+  rewrite merge_constraints with (RUN := LEFT), merge_constraints with (RUN := RIGHT).
+  rewrite merge_constraints with (RUN := PREFIX), merge_constraints with (RUN := SUFFIX).
+  now rewrite app_assoc.
+Qed.
+
+(** Both successful bracketings have the same original constraints. Only the
+    first input needs to be valid because merge replays its right operand. *)
+Theorem merge_assoc_mutual_factors (s : session) (s' : session) (s'' : session) (prefix : session) (suffix : session) (result : session) (result' : session)
+  (VALID : valid s)
+  (PREFIX : merge s s' = solved prefix)
+  (LEFT : merge prefix s'' = solved result)
+  (SUFFIX : merge s' s'' = solved suffix)
+  (RIGHT : merge s suffix = solved result')
+  (Xs := problem_metas (s.(constraints) ++ s'.(constraints) ++ s''.(constraints)))
+  : factors_through Xs (HOPUSessionCore.assignment result) (HOPUSessionCore.assignment result') /\ factors_through Xs (HOPUSessionCore.assignment result') (HOPUSessionCore.assignment result).
+Proof.
+  obtain VALID' with VALID PREFIX by merge_valid.
+  obtain GENERAL with VALID' LEFT by merge_most_general.
+  obtain GENERAL' with VALID RIGHT by merge_most_general.
+  rewrite merge_constraints with (RUN := PREFIX), <- app_assoc in GENERAL.
+  rewrite merge_constraints with (RUN := SUFFIX) in GENERAL'.
+  subst Xs. eapply most_general_mutual_factors; [reflexivity | exact GENERAL | exact GENERAL'].
+Qed.
+
+Theorem merge_success_assoc_supported (s : session) (s' : session) (s'' : session) (prefix : session) (result : session)
+  (VALID : valid s)
+  (VALID' : valid s')
+  (PREFIX : merge s s' = solved prefix)
+  (LEFT : merge prefix s'' = solved result)
+  (SUPPORTED : supported s' s''.(constraints))
+  (SUPPORTED' : supported s (s'.(constraints) ++ s''.(constraints)))
+  : exists suffix, exists result', merge s' s'' = solved suffix /\ merge s suffix = solved result'.
+Proof.
+  obtain VALID_PREFIX with VALID PREFIX by merge_valid.
+  obtain [TYPED SOLVES _] with VALID_PREFIX LEFT by merge_most_general.
+  rewrite merge_constraints with (RUN := PREFIX), <- app_assoc in SOLVES.
+  assert (SOLVES_SUFFIX : solves (HOPUSessionCore.assignment result) (s'.(constraints) ++ s''.(constraints))) by now rewrite solves_app in SOLVES.
+  obtain (suffix & SUFFIX & _) with VALID' SUPPORTED TYPED SOLVES_SUFFIX by merge_complete.
+  rewrite <- merge_constraints with (RUN := SUFFIX) in SUPPORTED', SOLVES.
+  obtain (result' & RIGHT & _) with VALID SUPPORTED' TYPED SOLVES by merge_complete.
+  now exists suffix, result'.
+Qed.
+
+Theorem merge_success_unassoc_supported (s : session) (s' : session) (s'' : session) (suffix : session) (result : session)
+  (VALID : valid s)
+  (SUFFIX : merge s' s'' = solved suffix)
+  (RIGHT : merge s suffix = solved result)
+  (SUPPORTED : supported s s'.(constraints))
+  (SUPPORTED' : forall prefix, merge s s' = solved prefix -> supported prefix s''.(constraints))
+  : exists prefix, exists result', merge s s' = solved prefix /\ merge prefix s'' = solved result'.
+Proof.
+  obtain [TYPED SOLVES _] with VALID RIGHT by merge_most_general.
+  rewrite merge_constraints with (RUN := SUFFIX), app_assoc in SOLVES.
+  assert (SOLVES_PREFIX : solves (HOPUSessionCore.assignment result) (s.(constraints) ++ s'.(constraints))) by now rewrite solves_app in SOLVES.
+  obtain (prefix & PREFIX & _) with VALID SUPPORTED TYPED SOLVES_PREFIX by merge_complete.
+  obtain VALID_PREFIX with VALID PREFIX by merge_valid.
+  obtain SUPPORTED_PREFIX with PREFIX by SUPPORTED'.
+  rewrite <- merge_constraints with (RUN := PREFIX) in SOLVES.
+  obtain (result' & LEFT & _) with VALID_PREFIX SUPPORTED_PREFIX TYPED SOLVES by merge_complete.
+  now exists prefix, result'.
+Qed.
+
+Definition merge_answers (a : answer) (a' : answer) : answer :=
+  match a, a' with
+  | solved s, solved s' => merge s s'
+  | failed reason, _ | _, failed reason => failed reason
+  end.
+
+Inductive merge_tree : Type :=
+  | merge_empty
+  | merge_leaf (s : session)
+  | merge_node (t : merge_tree) (t' : merge_tree).
+
+Fixpoint merge_tree_leaves (t : merge_tree) : list session :=
+  match t with
+  | merge_empty => []
+  | merge_leaf s => [s]
+  | merge_node t t' => merge_tree_leaves t ++ merge_tree_leaves t'
+  end.
+
+(** The right-associated tree of a list uses one leaf per input session. *)
+Fixpoint merge_tree_of_list (ss : list session) : merge_tree :=
+  match ss with
+  | [] => merge_empty
+  | s :: ss' => if L.null ss' then merge_leaf s else merge_node (merge_leaf s) (merge_tree_of_list ss')
+  end.
+
+Lemma merge_tree_leaves_of_list (ss : list session)
+  : merge_tree_leaves (merge_tree_of_list ss) = ss.
+Proof.
+  induction ss as [ | s ss IH]; [reflexivity | ].
+  destruct ss as [ | s' ss]; [reflexivity | ]. change (s :: merge_tree_leaves (merge_tree_of_list (s' :: ss)) = s :: s' :: ss). now rewrite IH.
+Qed.
+
+Fixpoint merge_tree_constraints (t : merge_tree) : problem :=
+  match t with
+  | merge_empty => []
+  | merge_leaf s => s.(constraints)
+  | merge_node t t' => merge_tree_constraints t ++ merge_tree_constraints t'
+  end.
+
+Fixpoint eval_merge_tree (t : merge_tree) : answer :=
+  match t with
+  | merge_empty => solved empty
+  | merge_leaf s => solved s
+  | merge_node t t' =>
+    match eval_merge_tree t with
+    | solved s => merge_answers (solved s) (eval_merge_tree t')
+    | failed reason => failed reason
+    end
+  end.
+
+Lemma merge_tree_node_solved (t : merge_tree) (t' : merge_tree) (s : session)
+  : eval_merge_tree (merge_node t t') = solved s <-> exists left, exists right, eval_merge_tree t = solved left /\ eval_merge_tree t' = solved right /\ merge left right = solved s.
+Proof.
+  cbn [eval_merge_tree]. split.
+  - destruct (eval_merge_tree t) as [left | reason]; [ | discriminate].
+    destruct (eval_merge_tree t') as [right | reason']; [ | discriminate].
+    intros MERGE. now exists left, right.
+  - intros (left & right & LEFT & RIGHT & MERGE). now rewrite LEFT, RIGHT.
+Qed.
+
+Lemma eval_merge_tree_constraints (t : merge_tree) (s : session)
+  (RUN : eval_merge_tree t = solved s)
+  : s.(constraints) = merge_tree_constraints t.
+Proof.
+  revert s RUN. induction t as [ | leaf | t IH t' IH']; intros s RUN.
+  - now inv RUN.
+  - now inv RUN.
+  - rewrite merge_tree_node_solved in RUN. destruct RUN as (left & right & LEFT & RIGHT & MERGE).
+    obtain EQ with LEFT by IH. obtain EQ' with RIGHT by IH'.
+    cbn [merge_tree_constraints]. now rewrite merge_constraints with (RUN := MERGE), EQ, EQ'.
+Qed.
+
+Lemma eval_merge_tree_valid (t : merge_tree) (s : session)
+  (VALID : Forall valid (merge_tree_leaves t))
+  (RUN : eval_merge_tree t = solved s)
+  : valid s.
+Proof.
+  revert s VALID RUN. induction t as [ | leaf | t IH t' IH']; intros s VALID RUN.
+  - inv RUN. apply empty_valid.
+  - inv RUN. now inv VALID.
+  - cbn [merge_tree_leaves] in VALID. rewrite Forall_app in VALID. destruct VALID as (VALID & _).
+    rewrite merge_tree_node_solved in RUN. destruct RUN as (left & right & LEFT & _ & MERGE).
+    exact (merge_valid left right s (IH left VALID LEFT) MERGE).
+Qed.
+
+Theorem eval_merge_tree_most_general (t : merge_tree) (s : session)
+  (VALID : Forall valid (merge_tree_leaves t))
+  (RUN : eval_merge_tree t = solved s)
+  : most_general (merge_tree_constraints t) (HOPUSessionCore.assignment s).
+Proof.
+  obtain [_ _ _ GENERAL _ _] with VALID RUN by eval_merge_tree_valid.
+  now rewrite <- eval_merge_tree_constraints with (RUN := RUN).
+Qed.
+
+Lemma merge_tree_constraints_flat_map (t : merge_tree)
+  : merge_tree_constraints t = flat_map constraints (merge_tree_leaves t).
+Proof.
+  induction t as [ | s | t IH t' IH']; simpl; [reflexivity | now rewrite app_nil_r | ].
+  now rewrite flat_map_app, IH, IH'.
+Qed.
+
+Lemma merge_tree_constraints_permutation (t : merge_tree) (t' : merge_tree)
+  (PERM : Permutation (merge_tree_leaves t) (merge_tree_leaves t'))
+  : Permutation (merge_tree_constraints t) (merge_tree_constraints t').
+Proof.
+  rewrite !merge_tree_constraints_flat_map. now apply Permutation_flat_map.
+Qed.
+
+(** Leaf order may change the private residual names. Both assignments factor
+    through each other on exactly the original metavariables. *)
+Theorem merge_tree_mutual_factors (t : merge_tree) (t' : merge_tree) (s : session) (s' : session)
+  (VALID : Forall valid (merge_tree_leaves t))
+  (PERM : Permutation (merge_tree_leaves t) (merge_tree_leaves t'))
+  (RUN : eval_merge_tree t = solved s)
+  (RUN' : eval_merge_tree t' = solved s')
+  (Xs := problem_metas (merge_tree_constraints t))
+  : factors_through Xs (HOPUSessionCore.assignment s) (HOPUSessionCore.assignment s') /\ factors_through Xs (HOPUSessionCore.assignment s') (HOPUSessionCore.assignment s).
+Proof.
+  assert (VALID' : Forall valid (merge_tree_leaves t')) by now rewrite <- PERM.
+  obtain GENERAL with VALID RUN by eval_merge_tree_most_general.
+  obtain GENERAL' with VALID' RUN' by eval_merge_tree_most_general.
+  obtain PERM' with PERM by merge_tree_constraints_permutation.
+  subst Xs. exact (most_general_mutual_factors _ _ _ _ PERM' GENERAL GENERAL').
 Qed.
 
 End API.
@@ -4404,6 +4669,7 @@ Context {L : language}.
 #[local] Abbreviation assignment := (assignment (L := L)).
 #[local] Abbreviation meta := (meta (L := L)).
 #[local] Abbreviation session := (HOPUSessionCore.session (L := L)).
+#[local] Abbreviation merge_tree := (HOPUSession.merge_tree (L := L)).
 #[local] Abbreviation kernel_state := (kernel_state (L := L)).
 #[local] Abbreviation problem := (problem (L := L)).
 #[local] Abbreviation term := (trm extended_language).
@@ -4683,6 +4949,129 @@ Proof.
   - apply equality_symmetric. eapply equality_transitive; [ | exact EQUAL].
     apply instantiate_closed_equality; [exact TYPED | exact T].
   - apply semantic_normalise_sound.
+Qed.
+
+Lemma pattern_problem_supported (s : session) (Es : problem)
+  (VALID : HOPUSessionCore.valid s)
+  (IMAGES : assignment_pattern (HOPUSessionCore.assignment s))
+  (PATTERN : Forall equation_pattern Es)
+  : HOPUSession.supported s Es.
+Proof.
+  intros Es' CHECK.
+  assert (VALID' : HOPUSessionCore.valid (HOPUSessionFresh.prepare_session s Es)) by now apply HOPUSessionFresh.prepare_session_valid.
+  obtain TYPED with VALID' by HOPUSessionCore.assignment_typed.
+  obtain EQ with TYPED CHECK by _instantiate_closed_problem_checked_unique.
+  rewrite EQ. apply _instantiate_closed_problem_pattern; [ | exact PATTERN]. now apply prepare_session_pattern.
+Qed.
+
+Variant pattern_session (s : session) : Prop :=
+  | pattern_session_intro
+    (VALID : HOPUSessionCore.valid s)
+    (IMAGES : assignment_pattern (HOPUSessionCore.assignment s))
+    (PATTERN : Forall equation_pattern s.(HOPUSessionCore.constraints)).
+
+Lemma empty_pattern_session
+  : pattern_session (@HOPUSessionCore.empty L).
+Proof.
+  econs; [apply HOPUSessionCore.empty_valid | apply identity_assignment_pattern | econs].
+Qed.
+
+Lemma extend_preserves_pattern_session (s : session) (Es : problem) (s' : session)
+  (SESSION : pattern_session s)
+  (PATTERN : Forall equation_pattern Es)
+  (RUN : HOPUSession.extend s Es = HOPUSession.solved s')
+  : pattern_session s'.
+Proof.
+  destruct SESSION as [VALID IMAGES PATTERN']. econs.
+  - eapply HOPUSession.extend_valid; eassumption.
+  - eapply extend_assignment_pattern; [exact VALID | | exact IMAGES | exact RUN].
+    now apply pattern_problem_supported.
+  - rewrite HOPUSession.extend_constraints with (RUN := RUN), Forall_app. now split.
+Qed.
+
+Corollary solve_pattern_session (Es : problem) (s : session)
+  (PATTERN : Forall equation_pattern Es)
+  (RUN : HOPUSession.solve Es = HOPUSession.solved s)
+  : pattern_session s.
+Proof.
+  eapply extend_preserves_pattern_session; [apply empty_pattern_session | exact PATTERN | exact RUN].
+Qed.
+
+Corollary merge_preserves_pattern_session (s : session) (s' : session) (s'' : session)
+  (SESSION : pattern_session s)
+  (SESSION' : pattern_session s')
+  (RUN : HOPUSession.merge s s' = HOPUSession.solved s'')
+  : pattern_session s''.
+Proof.
+  destruct SESSION' as [_ _ PATTERN]. eapply extend_preserves_pattern_session; eassumption.
+Qed.
+
+Lemma eval_merge_tree_pattern_session (t : merge_tree) (s : session)
+  (PATTERN : Forall pattern_session (HOPUSession.merge_tree_leaves t))
+  (RUN : HOPUSession.eval_merge_tree t = HOPUSession.solved s)
+  : pattern_session s.
+Proof.
+  revert s PATTERN RUN. induction t as [ | s | t IH t' IH']; intros s' PATTERN RUN.
+  - injection RUN as <-. apply empty_pattern_session.
+  - injection RUN as <-. now inv PATTERN.
+  - simpl in PATTERN. rewrite Forall_app in PATTERN. destruct PATTERN as (PATTERN & PATTERN').
+    rewrite HOPUSession.merge_tree_node_solved in RUN. destruct RUN as (s & s'' & RUN & RUN' & MERGE).
+    eapply merge_preserves_pattern_session with (s := s) (s' := s''); [now apply IH | now apply IH' | exact MERGE].
+Qed.
+
+Theorem merge_tree_success_supported (t : merge_tree)
+  (PATTERN : Forall pattern_session (HOPUSession.merge_tree_leaves t))
+  : (exists s, HOPUSession.eval_merge_tree t = HOPUSession.solved s) <-> exists sigma, exists _ : assignment_typed sigma, solves sigma (HOPUSession.merge_tree_constraints t).
+Proof.
+  split.
+  - intros (s & RUN). obtain [VALID _ _] with PATTERN RUN by eval_merge_tree_pattern_session.
+    destruct VALID as [_ _ _ [TYPED SOLVES _] _ _]. exists (HOPUSessionCore.assignment s), TYPED.
+    now rewrite <- HOPUSession.eval_merge_tree_constraints with (RUN := RUN).
+  - intros (sigma & TYPED & SOLVES). revert PATTERN SOLVES. induction t as [ | s | t IH t' IH']; intros PATTERN SOLVES.
+    + now exists HOPUSessionCore.empty.
+    + now exists s.
+    + simpl in PATTERN, SOLVES. rewrite Forall_app in PATTERN. destruct PATTERN as (PATTERN & PATTERN').
+      rewrite solves_app in SOLVES. destruct SOLVES as (SOLVES & SOLVES').
+      obtain (s & RUN) with PATTERN SOLVES by IH. obtain (s' & RUN') with PATTERN' SOLVES' by IH'.
+      obtain [VALID IMAGES _] with PATTERN RUN by eval_merge_tree_pattern_session.
+      obtain [_ _ INPUT] with PATTERN' RUN' by eval_merge_tree_pattern_session.
+      assert (SUPPORTED : HOPUSession.supported s s'.(HOPUSessionCore.constraints)) by now apply pattern_problem_supported.
+      assert (BOTH : solves sigma (s.(HOPUSessionCore.constraints) ++ s'.(HOPUSessionCore.constraints))).
+      { rewrite solves_app, HOPUSession.eval_merge_tree_constraints with (RUN := RUN), HOPUSession.eval_merge_tree_constraints with (RUN := RUN'). now split. }
+      obtain (s'' & MERGE & _) with VALID SUPPORTED TYPED BOTH by HOPUSession.merge_complete.
+      exists s''. rewrite HOPUSession.merge_tree_node_solved. now exists s, s'.
+Qed.
+
+Theorem merge_tree_success_permutation (t : merge_tree) (t' : merge_tree)
+  (PATTERN : Forall pattern_session (HOPUSession.merge_tree_leaves t))
+  (PERM : Permutation (HOPUSession.merge_tree_leaves t) (HOPUSession.merge_tree_leaves t'))
+  : (exists s, HOPUSession.eval_merge_tree t = HOPUSession.solved s) <-> exists s', HOPUSession.eval_merge_tree t' = HOPUSession.solved s'.
+Proof.
+  assert (PATTERN' : Forall pattern_session (HOPUSession.merge_tree_leaves t')) by now rewrite <- PERM.
+  rewrite merge_tree_success_supported with (PATTERN := PATTERN), merge_tree_success_supported with (PATTERN := PATTERN').
+  obtain PERM' with PERM by HOPUSession.merge_tree_constraints_permutation.
+  split; intros (sigma & TYPED & SOLVES); exists sigma, TYPED.
+  - now rewrite <- HOPUSession.solves_permutation with (PERM := PERM').
+  - now rewrite HOPUSession.solves_permutation with (PERM := PERM').
+Qed.
+
+Corollary merge_success_assoc_pattern (s : session) (s' : session) (s'' : session)
+  (SESSION : pattern_session s)
+  (SESSION' : pattern_session s')
+  (PATTERN : Forall equation_pattern s''.(HOPUSessionCore.constraints))
+  : (exists prefix, exists result, HOPUSession.merge s s' = HOPUSession.solved prefix /\ HOPUSession.merge prefix s'' = HOPUSession.solved result) <-> exists suffix, exists result', HOPUSession.merge s' s'' = HOPUSession.solved suffix /\ HOPUSession.merge s suffix = HOPUSession.solved result'.
+Proof.
+  destruct SESSION' as [VALID' IMAGES' PATTERN']. split.
+  - intros (prefix & result & PREFIX & LEFT). destruct SESSION as [VALID IMAGES _].
+    eapply HOPUSession.merge_success_assoc_supported; [exact VALID | exact VALID' | exact PREFIX | exact LEFT | | ].
+    + now apply pattern_problem_supported.
+    + apply pattern_problem_supported; [exact VALID | exact IMAGES | ]. rewrite Forall_app. now split.
+  - intros (suffix & result' & SUFFIX & RIGHT).
+    assert (VALID : HOPUSessionCore.valid s) by now destruct SESSION.
+    eapply HOPUSession.merge_success_unassoc_supported; [exact VALID | exact SUFFIX | exact RIGHT | | ].
+    + destruct SESSION as [_ IMAGES _]. now apply pattern_problem_supported.
+    + intros prefix PREFIX. obtain [VALID_PREFIX IMAGES_PREFIX _] with SESSION PATTERN' PREFIX by extend_preserves_pattern_session.
+      now apply pattern_problem_supported.
 Qed.
 
 End PATTERNS.
