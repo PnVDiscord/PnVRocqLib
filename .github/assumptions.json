@@ -46,6 +46,8 @@
     "FiniteKleeneCompleteness.regex_complete": [],
     "LALR1.construct_can_reduce_grammar_iff": [],
     "PushdownCertificate.check_complete": [],
+    "PushdownCertificate.check_initial_forever": [],
+    "PushdownCertificate.check_pump": [],
     "PushdownCertificate.check_sound": [],
     "PushdownCertificate.generate": [],
     "eNFA.thompson_accepts": [],
@@ -226,6 +228,7 @@
   },
   "PnV.System.PGS": {
     "PGS.Negative.check_sound": [],
+    "PGS.Negative.frozen_transition": [],
     "PGS.build_prepared_diagnostic_counterexample": [],
     "PGS.build_prepared_diagnostic_erases": [],
     "PGS.build_spec": [],

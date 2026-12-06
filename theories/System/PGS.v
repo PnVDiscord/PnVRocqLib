@@ -5317,6 +5317,23 @@ Proof.
   destruct STEP; reflexivity.
 Qed.
 
+(** A frozen control stays frozen, keeps its lookahead, and consumes no terminal. *)
+Lemma frozen_transition (i : nat) (state : parser_control N T * list nat) (state' : parser_control N T * list nat)
+  (RUN : PushdownCertificate.transition (parser_pushdown P) i state = Some state')
+  (FROZEN : parser_control_frozen (fst state) = true)
+  : parser_control_frozen (fst state') = true /\ frozen_word (fst state') = frozen_word (fst state) /\ stem_tokens [i] = [].
+Proof.
+  obtain (rho & RULE & SOURCE & TARGET) with RUN by PushdownCertificate.transition_controls.
+  obtain STEP with RUN by PushdownCertificate.transition_sound.
+  obtain (label & MICRO) with STEP by parser_pushdown_step_sound.
+  obtain [NONE FROZEN'] with MICRO FROZEN by parser_microstep_frozen.
+  obtain LABEL with MICRO by microstep_label.
+  splits.
+  - exact FROZEN'.
+  - destruct MICRO; simpl in FROZEN |- *; try discriminate; reflexivity.
+  - unfold stem_tokens, B.dollar. simpl L.mapMaybe. rewrite RULE. simpl B.maybe. rewrite SOURCE, TARGET, LABEL, NONE. reflexivity.
+Qed.
+
 Lemma stem_diverges (trace : list nat) (state : parser_control N T * list nat) (state' : parser_control N T * list nat) (x : list T)
   (RUN : PushdownCertificate.replay (parser_pushdown P) trace state = Some state')
   (INFINITE : micro_diverges_on P x state')

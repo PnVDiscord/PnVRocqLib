@@ -8380,6 +8380,28 @@ Proof.
     exists (i :: trace). simpl. now rewrite INDEX.
 Qed.
 
+Lemma transition_append (i : nat) (state : State) (state' : State) (omega : list Sigma)
+  (RUN : transition i state = Some state')
+  : transition i (fst state, snd state ++ omega) = Some (fst state', snd state' ++ omega).
+Proof.
+  unfold transition in RUN |- *. destruct (L.nth_error rules i) as [rho | ]; [ | discriminate].
+  simpl in RUN |- *. destruct state as [q [ | X omega']]; [discriminate | ]. simpl in RUN |- *.
+  destruct (Prelude.eqb (q, X) (Pushdown.rule_source rho)); [ | discriminate].
+  destruct rho; simpl in RUN |- *; injection RUN as <-; reflexivity.
+Qed.
+
+(** A replay reads only the top of the stack, so it runs unchanged above any suffix. *)
+Lemma replay_append (trace : list nat) (state : State) (state' : State) (omega : list Sigma)
+  (RUN : replay trace state = Some state')
+  : replay trace (fst state, snd state ++ omega) = Some (fst state', snd state' ++ omega).
+Proof.
+  revert state RUN. induction trace as [ | i trace IH]; intros state RUN; simpl in RUN |- *.
+  - injection RUN as <-. reflexivity.
+  - destruct (transition i state) as [state'' | ] eqn: STEP; [ | discriminate].
+    pose proof (transition_append i state state'' omega STEP) as STEP'. rewrite STEP'.
+    eapply IH. exact RUN.
+Qed.
+
 Lemma ends_at_spec (head : Head) (result : option State)
   : ends_at head result = true <-> exists omega, result = Some (fst head, snd head :: omega).
 Proof.
@@ -8427,6 +8449,26 @@ Corollary check_sound (initial : Head) (head : Head) (cert : t)
 Proof.
   obtain (omega & RUN & INFINITE) with CHECK by check_replay.
   exists omega. split; [ | exact INFINITE]. eapply replay_sound. exact RUN.
+Qed.
+
+(** The loop pumps: replayed above [beta ^ n ++ alpha], it ends above [beta ^ (S n) ++ alpha]. *)
+Lemma check_pump (initial : Head) (head : Head) (cert : t)
+  (CHECK : check initial head cert = true)
+  : exists alpha, exists beta, replay cert.(stem) (fst initial, [snd initial]) = Some (fst head, snd head :: alpha) /\ (forall n, replay cert.(loop) (fst head, snd head :: Nat.iter n (app beta) alpha) = Some (fst head, snd head :: Nat.iter (S n) (app beta) alpha)).
+Proof.
+  rewrite check_spec in CHECK. destruct CHECK as (_ & STEM & LOOP).
+  rewrite ends_at_spec in STEM, LOOP. destruct STEM as (alpha & STEM), LOOP as (beta & LOOP).
+  exists alpha, beta. split; [exact STEM | ].
+  intros n. pose proof (replay_append cert.(loop) (fst head, [snd head]) (fst head, snd head :: beta) (Nat.iter n (app beta) alpha) LOOP) as PUMP.
+  exact PUMP.
+Qed.
+
+Corollary check_initial_forever (initial : Head) (head : Head) (cert : t)
+  (CHECK : check initial head cert = true)
+  : SN.forever (Pushdown.step rules) (fst initial, [snd initial]).
+Proof.
+  obtain (omega & PATH & INFINITE) with CHECK by check_sound.
+  eapply RelationDigraph.forever_prefix; [exact PATH | exact INFINITE].
 Qed.
 
 Theorem check_complete (initial : Head) (head : Head)
