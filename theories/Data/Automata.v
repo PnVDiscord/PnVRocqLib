@@ -7857,6 +7857,25 @@ Proof.
     inv PATH; [exact PATH0 | inv REST].
 Qed.
 
+Lemma positive_path_head (q : Q) (X : Sigma) (q' : Q) (X' : Sigma) (omega : list Sigma)
+  (STEPS : positive_steps step (q, [X]) (q', X' :: omega))
+  : positive_steps head_step (q, X) (q', X').
+Proof.
+  destruct STEPS as [state FIRST REST].
+  assert (TARGET : word_reaches (q', X') (fst state) (snd state)).
+  { eapply word_reaches_steps with (state' := (q', X' :: omega)); [exact REST | ].
+    eapply word_reaches_head. econs 1.
+  }
+  clear REST. inv FIRST; simpl in TARGET.
+  - inv TARGET.
+  - inv TARGET; [ | inv REST].
+    econs; [ | exact PATH]. eapply head_replace. exact RULE.
+  - inv TARGET.
+    + econs; [ | exact PATH]. eapply head_push_first. exact RULE.
+    + inv REST; [ | inv REST0].
+      econs; [ | exact PATH]. eapply head_push_second; [exact RULE | exact POP].
+Qed.
+
 End MODEL.
 
 #[global] Arguments rule : clear implicits.
@@ -7910,6 +7929,15 @@ Proof.
   eapply positive_steps_intro; [exact STEP | ].
   eapply rtc_trans; [exact STEPS | ].
   rewrite <- L.app_assoc. eapply REST'.
+Qed.
+
+Theorem head_positive_iff (q : Q) (X : Sigma) (q' : Q) (X' : Sigma)
+  : positive_steps (head_step rules) (q, X) (q', X') <-> (exists omega, positive_steps (step rules) (q, [X]) (q', X' :: omega)).
+Proof.
+  split.
+  - intros PATH. obtain (omega & STEPS) with PATH by head_positive_path.
+    exists omega. pose proof (STEPS []) as STEPS'. now rewrite L.app_nil_r in STEPS'.
+  - intros (omega & STEPS). eapply positive_path_head. exact STEPS.
 Qed.
 
 Lemma pump_forever (head : Q * Sigma) (omega : list Sigma)
@@ -8487,6 +8515,30 @@ Proof.
   - discriminate.
   - rewrite ends_at_spec. now exists omega.
   - rewrite ends_at_spec. exists omega'. simpl in INDEX, RUN |- *. rewrite INDEX. exact RUN.
+Qed.
+
+Theorem check_heads (initial : Head) (head : Head) (cert : t)
+  (CHECK : check initial head cert = true)
+  : rtc (Pushdown.head_step rules) initial head /\ positive_steps (Pushdown.head_step rules) head head.
+Proof.
+  rewrite check_spec in CHECK. destruct CHECK as (NONEMPTY & STEM & LOOP).
+  rewrite ends_at_spec in STEM, LOOP. destruct STEM as (omega & STEM), LOOP as (omega' & LOOP).
+  destruct initial as [q X], head as [q' X']. simpl in STEM, LOOP.
+  rewrite Pushdown.head_reachable_iff, Pushdown.head_positive_iff. split.
+  - exists omega. eapply replay_sound. exact STEM.
+  - exists omega'. destruct cert.(loop) as [ | i loop]; [contradiction | ]. simpl in LOOP.
+    destruct (transition i (q', [X'])) as [state | ] eqn: STEP; [ | discriminate].
+    econs.
+    + eapply transition_sound. exact STEP.
+    + eapply replay_sound. exact LOOP.
+Qed.
+
+Theorem check_heads_iff (initial : Head) (head : Head)
+  : (exists cert, check initial head cert = true) <-> (rtc (Pushdown.head_step rules) initial head /\ positive_steps (Pushdown.head_step rules) head head).
+Proof.
+  split.
+  - intros (cert & CHECK). eapply check_heads. exact CHECK.
+  - intros [REACHED CYCLE]. eapply check_complete; [exact REACHED | exact CYCLE].
 Qed.
 
 End CHECK.
