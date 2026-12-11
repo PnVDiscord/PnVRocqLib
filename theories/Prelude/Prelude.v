@@ -1083,16 +1083,18 @@ Inductive rose {A : Type} : Type :=
 
 #[global] Arguments rose : clear implicits.
 
-Fixpoint rose_map {A : Type} {B : Type} (f : A -> B) (t : rose A) {struct t} : rose B :=
+Definition rose_map {A : Type} {B : Type} (f : A -> B) : rose A -> rose B :=
+  fix go (t : rose A) {struct t} : rose B :=
   match t with
   | leaf x => leaf (f x)
-  | node ts => node (map (rose_map f) ts)
+  | node ts => node (map go ts)
   end.
 
-Fixpoint eval_rose {A : Type} {B : Type} (merge : list B -> B) (seed : A -> B) (t : rose A) {struct t} : B :=
+Definition eval_rose {A : Type} {B : Type} (merge : list B -> B) (seed : A -> B) : rose A -> B :=
+  fix go (t : rose A) {struct t} : B :=
   match t with
   | leaf x => seed x
-  | node ts => merge (map (eval_rose merge seed) ts)
+  | node ts => merge (map go ts)
   end.
 
 Inductive relation_star {A : Type} (R : A -> A -> Prop) : A -> A -> Prop :=
@@ -1837,13 +1839,17 @@ Qed.
 
 #[global] Hint Rewrite in_remove_iff : simplication_hints.
 
-Fixpoint replicate {A : Type} (n : nat) (x : A) : list A :=
+Section REPLICATE.
+
+Context {A : Type}.
+
+Fixpoint replicate (n : nat) (x : A) : list A :=
   match n with
   | O => []
   | S n => x :: replicate n x
   end.
 
-Lemma replicate_unfold {A : Type} (n : nat) (x : A) :
+Lemma replicate_unfold (n : nat) (x : A) :
   replicate n x =
   match n with
   | O => []
@@ -1853,7 +1859,7 @@ Proof.
   destruct n; reflexivity.
 Defined.
 
-Lemma replicate_rev_unfold {A : Type} (n : nat) (x : A) :
+Lemma replicate_rev_unfold (n : nat) (x : A) :
   replicate n x =
   match n with
   | O => []
@@ -1863,6 +1869,8 @@ Proof.
   destruct n as [ | n]; simpl; trivial.
   induction n as [ | n IH]; simpl; congruence.
 Qed.
+
+End REPLICATE.
 
 Lemma list_rev_dual {A : Type} (phi : list A -> Prop)
   (H_rev : forall n, phi (L.rev n))
@@ -1945,13 +1953,17 @@ Proof.
     + erewrite IH with (x1 := x1). reflexivity.
 Qed.
 
-Fixpoint mk_edge_seq {V : Type} (v : V) (vs : list V) : list (V * V) :=
+Section EDGE_SEQUENCE.
+
+Context {V : Type}.
+
+Fixpoint mk_edge_seq (v : V) (vs : list V) : list (V * V) :=
   match vs with
   | [] => []
   | v' :: vs' => (v, v') :: mk_edge_seq v' vs'
   end.
 
-Lemma mk_edge_seq_last {V : Type} (v0 : V) (v' : V) (vs : list V)
+Lemma mk_edge_seq_last (v0 : V) (v' : V) (vs : list V)
   : mk_edge_seq v0 (vs ++ [v']) = mk_edge_seq v0 vs ++ [(last vs v0, v')].
 Proof.
   revert v0 v'. induction vs as [ | v vs IH]; i.
@@ -1959,7 +1971,7 @@ Proof.
   - erewrite -> last_cons. simpl. f_equal. eauto.
 Qed.
 
-Lemma in_mk_edge_seq_inv {V : Type} (v0 : V) (v1 : V) (vs : list V)
+Lemma in_mk_edge_seq_inv (v0 : V) (v1 : V) (vs : list V)
   (IN : In (v0, v1) (mk_edge_seq v1 vs))
   : In v1 vs.
 Proof.
@@ -1971,7 +1983,7 @@ Proof.
     + inv EQ. right. repeat constructor.
 Qed.
 
-Lemma no_dup_mk_edge_seq {V : Type} (v : V) (vs : list V)
+Lemma no_dup_mk_edge_seq (v : V) (vs : list V)
   (NO_DUP : NoDup vs)
   : NoDup (mk_edge_seq v vs).
 Proof.
@@ -1981,6 +1993,8 @@ Proof.
     + intros CONTRA. apply in_mk_edge_seq_inv in CONTRA. contradiction.
     + eapply IH.
 Qed.
+
+End EDGE_SEQUENCE.
 
 Definition lookup {A : Type} {B : Type} {EQ_DEC : hasEqDec A} (x : A) : list (A * B) -> option B :=
   fix go (zs : list (A * B)) {struct zs} : option B :=

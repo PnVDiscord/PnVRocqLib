@@ -12,10 +12,14 @@ Inductive t (A : Type) : Type :=
 #[global] Arguments Leaf {A}.
 #[global] Arguments Node {A} l o r.
 
-Definition empty {A : Type} : t A :=
+Section METHODS.
+
+Context {A : Type}.
+
+Definition empty : t A :=
   Leaf.
 
-Fixpoint find {A : Type} (i : positive) (m : t A) {struct i} : option A :=
+Fixpoint find (i : positive) (m : t A) {struct i} : option A :=
   match m with
   | Leaf => None
   | Node l o r =>
@@ -26,7 +30,7 @@ Fixpoint find {A : Type} (i : positive) (m : t A) {struct i} : option A :=
     end
   end.
 
-Fixpoint add {A : Type} (i : positive) (v : A) (m : t A) {struct i} : t A :=
+Fixpoint add (i : positive) (v : A) (m : t A) {struct i} : t A :=
   match m with
   | Leaf =>
     match i with
@@ -42,7 +46,7 @@ Fixpoint add {A : Type} (i : positive) (v : A) (m : t A) {struct i} : t A :=
     end
   end.
 
-Fixpoint remove {A : Type} (i : positive) (m : t A) {struct i} : t A :=
+Fixpoint remove (i : positive) (m : t A) {struct i} : t A :=
   match i with
   | xH =>
     match m with
@@ -79,15 +83,17 @@ Fixpoint append (i : positive) (j : positive) {struct i} : positive :=
   | xI i' => xI (append i' j)
   end.
 
-Fixpoint xelements {A : Type} (m : t A) (i : positive) {struct m} : list (positive * A) :=
+Fixpoint xelements (m : t A) (i : positive) {struct m} : list (positive * A) :=
   match m with
   | Leaf => []
   | Node l None r => xelements l (append i (xO xH)) ++ xelements r (append i (xI xH))
   | Node l (Some x) r => xelements l (append i (xO xH)) ++ (i, x) :: xelements r (append i (xI xH))
   end.
 
-Definition elements {A : Type} (m : t A) : list (positive * A) :=
+Definition elements (m : t A) : list (positive * A) :=
   xelements m xH.
+
+End METHODS.
 
 Lemma find_leaf {A : Type} (i : positive)
   : find i (@Leaf A) = None.
@@ -234,48 +240,52 @@ Definition t@{u | } (A : Type@{u}) : Type@{u} :=
 
 #[global] Typeclasses Opaque t.
 
-Definition empty {A : Type} : t A :=
+Section METHODS.
+
+Context {A : Type}.
+
+Definition empty : t A :=
   (None, PositiveMap.empty).
 
 #[global]
-Instance t_hasEmpty {A : Type} : hasEmpty (t A) :=
+Instance t_hasEmpty : hasEmpty (t A) :=
   empty.
 
-Definition lookup {A : Type} (key : N) (table : t A) : option A :=
+Definition lookup (key : N) (table : t A) : option A :=
   match key with
   | N0 => fst table
   | Npos key' => PositiveMap.find key' (snd table)
   end.
 
-Definition insert {A : Type} (key : N) (value : A) (table : t A) : t A :=
+Definition insert (key : N) (value : A) (table : t A) : t A :=
   match key with
   | N0 => (Some value, snd table)
   | Npos key' => (fst table, PositiveMap.add key' value (snd table))
   end.
 
-Definition remove {A : Type} (key : N) (table : t A) : t A :=
+Definition remove (key : N) (table : t A) : t A :=
   match key with
   | N0 => (None, snd table)
   | Npos key' => (fst table, PositiveMap.remove key' (snd table))
   end.
 
-Definition elements {A : Type} (table : t A) : list (N * A) :=
+Definition elements (table : t A) : list (N * A) :=
   let items := map (fun '(key, value) => (Npos key, value)) (PositiveMap.elements (snd table)) in
   maybe items (fun value => (0%N, value) :: items) (fst table).
 
-Corollary lookup_empty {A : Type} (key : N)
-  : lookup key (@empty A) = None.
+Corollary lookup_empty (key : N)
+  : lookup key empty = None.
 Proof.
   destruct key; simpl; [reflexivity | eapply PositiveMap.gempty].
 Qed.
 
-Corollary lookup_insert_eq {A : Type} (key : N) (value : A) (table : t A)
+Corollary lookup_insert_eq (key : N) (value : A) (table : t A)
   : lookup key (insert key value table) = Some value.
 Proof.
   destruct key; simpl; [reflexivity | eapply PositiveMap.gss].
 Qed.
 
-Lemma lookup_insert_ne {A : Type} (key : N) (value : A) (table : t A) (key' : N)
+Lemma lookup_insert_ne (key : N) (value : A) (table : t A) (key' : N)
   (NE : key' ≠ key)
   : lookup key' (insert key value table) = lookup key' table.
 Proof.
@@ -283,16 +293,16 @@ Proof.
   eapply PositiveMap.gso. congruence.
 Qed.
 
-Corollary lookup_remove_eq {A : Type} (key : N) (table : t A)
+Corollary lookup_remove_eq (key : N) (table : t A)
   : lookup key (remove key table) = None.
 Proof.
   destruct key; simpl; [reflexivity | eapply PositiveMap.grs].
 Qed.
 
-Definition of_list {A : Type} : list (N * A) -> t A :=
+Definition of_list : list (N * A) -> t A :=
   L.fold_right (fun entry : N * A => insert (fst entry) (snd entry)) empty.
 
-Lemma lookup_of_list {A : Type} (entries : list (N * A)) (key : N)
+Lemma lookup_of_list (entries : list (N * A)) (key : N)
   : lookup key (of_list entries) = option_map snd (L.find (fun entry : N * A => N.eqb (fst entry) key) entries).
 Proof.
   induction entries as [ | [key' value] entries IH]; simpl.
@@ -302,10 +312,10 @@ Proof.
     + rewrite lookup_insert_ne by congruence. exact IH.
 Qed.
 
-Definition indexed {A : Type} (xs : list A) : t A :=
+Definition indexed (xs : list A) : t A :=
   of_list (L.mapi_from (fun q : nat => fun x : A => (N.of_nat q, x)) 0 xs).
 
-Lemma lookup_mapi_from {A : Type} (xs : list A) (start : nat) (q : nat)
+Lemma lookup_mapi_from (xs : list A) (start : nat) (q : nat)
   : lookup (N.of_nat (start + q)) (of_list (L.mapi_from (fun q' : nat => fun x : A => (N.of_nat q', x)) start xs)) = L.nth_error xs q.
 Proof.
   revert start q. induction xs as [ | x xs IH]; intros start q.
@@ -317,13 +327,13 @@ Proof.
       replace (start + S q) with (S start + q) by lia. eapply IH.
 Qed.
 
-Corollary lookup_indexed {A : Type} (xs : list A) (q : nat)
+Corollary lookup_indexed (xs : list A) (q : nat)
   : lookup (N.of_nat q) (indexed xs) = L.nth_error xs q.
 Proof.
   exact (lookup_mapi_from xs 0 q).
 Qed.
 
-Lemma lookup_remove_ne {A : Type} (key : N) (table : t A) (key' : N)
+Lemma lookup_remove_ne (key : N) (table : t A) (key' : N)
   (NE : key' ≠ key)
   : lookup key' (remove key table) = lookup key' table.
 Proof.
@@ -331,7 +341,7 @@ Proof.
   eapply PositiveMap.gro. congruence.
 Qed.
 
-Lemma elements_spec {A : Type} (table : t A) (key : N) (value : A)
+Lemma elements_spec (table : t A) (key : N) (value : A)
   : L.In (key, value) (elements table) <-> lookup key table = Some value.
 Proof.
   destruct table as [zero positive]. unfold elements, lookup. cbn [fst snd]. split.
@@ -349,6 +359,8 @@ Proof.
       { rewrite L.in_map_iff. exists (key, value). now split. }
       destruct zero; simpl; [now right | exact MEMBER'].
 Qed.
+
+End METHODS.
 
 End NMap.
 
@@ -458,25 +470,31 @@ Definition t@{u | } (A : Type@{u}) : Type@{u} :=
 
 #[global] Typeclasses Opaque t.
 
-Definition empty {A : Type} : t A :=
+Section METHODS.
+
+Context {A : Type}.
+
+Definition empty : t A :=
   NMap.empty.
 
 #[global]
-Instance t_hasEmpty {A : Type} : hasEmpty (t A) :=
+Instance t_hasEmpty : hasEmpty (t A) :=
   empty.
 
-Definition lookup {A : Type} (key : N * N) (table : t A) : option A :=
+Definition lookup (key : N * N) (table : t A) : option A :=
   maybe None (NMap.lookup (snd key)) (NMap.lookup (fst key) table).
 
-Definition insert {A : Type} (key : N * N) (value : A) (table : t A) : t A :=
+Definition insert (key : N * N) (value : A) (table : t A) : t A :=
   let row := maybe NMap.empty id (NMap.lookup (fst key) table) in
   NMap.insert (fst key) (NMap.insert (snd key) value row) table.
 
-Definition remove {A : Type} (key : N * N) (table : t A) : t A :=
+Definition remove (key : N * N) (table : t A) : t A :=
   maybe table (fun row => NMap.insert (fst key) (NMap.remove (snd key) row) table) (NMap.lookup (fst key) table).
 
-Definition elements {A : Type} (table : t A) : list ((N * N) * A) :=
+Definition elements (table : t A) : list ((N * N) * A) :=
   flat_map (fun '(key, row) => map (fun '(key', value) => ((key, key'), value)) (NMap.elements row)) (NMap.elements table).
+
+End METHODS.
 
 Corollary lookup_empty {A : Type} (key : N * N)
   : lookup key (@empty A) = None.
@@ -703,30 +721,34 @@ Inductive tree (A : Type) : Type :=
 #[global] Arguments Leaf {A}.
 #[global] Arguments Fork {A}.
 
-Definition cat {A : Type} (left : option (tree A)) (right : option (tree A)) : option (tree A) :=
+Section METHODS.
+
+Context {A : Type}.
+
+Definition cat (left : option (tree A)) (right : option (tree A)) : option (tree A) :=
   match left, right with
   | None, _ => right
   | _, None => left
   | Some left', Some right' => Some (Fork left' right')
   end.
 
-Fixpoint emit {A : Type} (xs : tree A) (rest : list A) : list A :=
+Fixpoint emit (xs : tree A) (rest : list A) : list A :=
   match xs with
   | Leaf x => x :: rest
   | Fork left' right' => emit left' (emit right' rest)
   end.
 
-Definition materialize {A : Type} : option (tree A) -> list A :=
+Definition materialize : option (tree A) -> list A :=
   maybe [] (fun xs => emit xs []).
 
-Lemma emit_app {A : Type} (xs : tree A) (rest : list A)
+Lemma emit_app (xs : tree A) (rest : list A)
   : emit xs rest = emit xs [] ++ rest.
 Proof.
   revert rest. induction xs as [x | left IH right IH']; intros rest; [reflexivity | ].
   simpl. rewrite IH, IH'. now rewrite IH with (rest := emit right []), L.app_assoc.
 Qed.
 
-Lemma materialize_cat {A : Type} (left : option (tree A)) (right : option (tree A))
+Lemma materialize_cat (left : option (tree A)) (right : option (tree A))
   : materialize (cat left right) = materialize left ++ materialize right.
 Proof.
   destruct left as [left | ], right as [right | ]; simpl; try reflexivity.
@@ -734,16 +756,16 @@ Proof.
   - now rewrite L.app_nil_r.
 Qed.
 
-Definition resolve {A : Type} (table : BinaryTrie.NMap.t (option (tree A))) (s : symbol A) : option (tree A) :=
+Definition resolve (table : BinaryTrie.NMap.t (option (tree A))) (s : symbol A) : option (tree A) :=
   match s with
   | Literal x => Some (Leaf x)
   | Reference i => maybe None id (BinaryTrie.NMap.lookup i table)
   end.
 
-Definition sequence {A : Type} (table : BinaryTrie.NMap.t (option (tree A))) : list (symbol A) -> option (tree A) :=
+Definition sequence (table : BinaryTrie.NMap.t (option (tree A))) : list (symbol A) -> option (tree A) :=
   L.fold_right (fun s => cat (resolve table s)) None.
 
-Lemma sequence_app {A : Type} (table : BinaryTrie.NMap.t (option (tree A))) (xs : list (symbol A)) (ys : list (symbol A))
+Lemma sequence_app (table : BinaryTrie.NMap.t (option (tree A))) (xs : list (symbol A)) (ys : list (symbol A))
   : materialize (sequence table (xs ++ ys)) = materialize (sequence table xs) ++ materialize (sequence table ys).
 Proof.
   induction xs as [ | x xs IH]; [reflexivity | ].
@@ -751,15 +773,17 @@ Proof.
   now rewrite !materialize_cat, IH, L.app_assoc.
 Qed.
 
-Fixpoint evaluate {A : Type} (rules : list (list (symbol A))) (next : N) (table : BinaryTrie.NMap.t (option (tree A))) : BinaryTrie.NMap.t (option (tree A)) :=
+Fixpoint evaluate (rules : list (list (symbol A))) (next : N) (table : BinaryTrie.NMap.t (option (tree A))) : BinaryTrie.NMap.t (option (tree A)) :=
   match rules with
   | [] => table
   | rhs :: rules' => evaluate rules' (N.succ next) (BinaryTrie.NMap.insert next (sequence table rhs) table)
   end.
 
-Definition contents {A : Type} (word : t A) : list A :=
+Definition contents (word : t A) : list A :=
   let table := evaluate word.(productions) 0%N BinaryTrie.NMap.empty in
   materialize (sequence table word.(root)).
+
+End METHODS.
 
 Module Access.
 

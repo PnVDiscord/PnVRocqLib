@@ -1021,46 +1021,48 @@ Qed.
 
 (** End RANK_COMPARISON. *)
 
-Fixpoint fromAcc {A : Type@{Set_u}} {R : A -> A -> Prop} (x : A) (H_Acc : Acc R x) {struct H_Acc} : Tree :=
+Section FROM_ACC.
+
+Context {A : Type@{Set_u}}.
+
+Fixpoint fromAcc {R : A -> A -> Prop} (x : A) (H_Acc : Acc R x) {struct H_Acc} : Tree :=
   match H_Acc with
-  | Acc_intro _ H_Acc_inv => mkNode { y : A | R y x } (fun c => @fromAcc A R (proj1_sig c) (H_Acc_inv (proj1_sig c) (proj2_sig c)))
+  | Acc_intro _ H_Acc_inv => mkNode { y : A | R y x } (fun c => @fromAcc R (proj1_sig c) (H_Acc_inv (proj1_sig c) (proj2_sig c)))
   end.
 
-Lemma fromAcc_unfold (A : Type@{Set_u}) (R : A -> A -> Prop) (x : A) (H_Acc : Acc R x)
-  : forall z, z \in @fromAcc A R x H_Acc <-> (exists c : { y : A | R y x }, z == fromAcc (proj1_sig c) (Acc_inv H_Acc (proj2_sig c))).
+Lemma fromAcc_unfold (R : A -> A -> Prop) (x : A) (H_Acc : Acc R x)
+  : forall z, z \in @fromAcc R x H_Acc <-> (exists c : { y : A | R y x }, z == fromAcc (proj1_sig c) (Acc_inv H_Acc (proj2_sig c))).
 Proof.
   intros z. destruct H_Acc as [H_Acc_inv]; simpl in *. reflexivity.
 Qed.
 
-#[global] Hint Rewrite fromAcc_unfold : simplication_hints.
-
-Fixpoint fromAcc_pirrel (A : Type@{Set_u}) (R : A -> A -> Prop) (x : A) (H_Acc : Acc R x) (H_Acc' : Acc R x) {struct H_Acc}
+Fixpoint fromAcc_pirrel (R : A -> A -> Prop) (x : A) (H_Acc : Acc R x) (H_Acc' : Acc R x) {struct H_Acc}
   : fromAcc x H_Acc == fromAcc x H_Acc'.
 Proof.
   destruct H_Acc as [H_Acc_inv], H_Acc' as [H_Acc_inv']. eapply eqTree_intro.
   - intros z H_in. rewrite fromAcc_unfold in *. destruct H_in as [c EQ].
-    pose proof (fromAcc_pirrel A R (proj1_sig c) (H_Acc_inv (proj1_sig c) (proj2_sig c)) (H_Acc_inv' (proj1_sig c) (proj2_sig c))) as claim.
+    pose proof (fromAcc_pirrel R (proj1_sig c) (H_Acc_inv (proj1_sig c) (proj2_sig c)) (H_Acc_inv' (proj1_sig c) (proj2_sig c))) as claim.
     exists c. rewrite <- claim. exact EQ.
   - intros z H_in. rewrite fromAcc_unfold in *. destruct H_in as [c EQ].
-    pose proof (fromAcc_pirrel A R (proj1_sig c) (H_Acc_inv (proj1_sig c) (proj2_sig c)) (H_Acc_inv' (proj1_sig c) (proj2_sig c))) as claim.
+    pose proof (fromAcc_pirrel R (proj1_sig c) (H_Acc_inv (proj1_sig c) (proj2_sig c)) (H_Acc_inv' (proj1_sig c) (proj2_sig c))) as claim.
     exists c. rewrite -> claim. exact EQ.
 Qed.
 
-Lemma fromAcc_member_fromAcc_intro (A : Type@{Set_u}) (R : A -> A -> Prop) (x : A) (x' : A) (H_Acc : Acc R x) (H_Acc' : Acc R x')
+Lemma fromAcc_member_fromAcc_intro (R : A -> A -> Prop) (x : A) (x' : A) (H_Acc : Acc R x) (H_Acc' : Acc R x')
   (R_x_x' : R x x')
   : fromAcc x H_Acc \in fromAcc x' H_Acc'.
 Proof.
   rewrite fromAcc_unfold. exists (@exist _ _ x R_x_x'). simpl. eapply fromAcc_pirrel.
 Qed.
 
-Fixpoint fromAcc_isMonotonic (A : Type) (R1 : A -> A -> Prop) (R2 : A -> A -> Prop) (x : A) (INCL : forall x : A, forall x' : A, forall LE : R1 x x', R2 x x') (H_Acc : Acc R1 x) (H_Acc' : Acc R2 x) {struct H_Acc} : fromAcc x H_Acc ≦ᵣ fromAcc x H_Acc'.
+Fixpoint fromAcc_isMonotonic (R1 : A -> A -> Prop) (R2 : A -> A -> Prop) (x : A) (INCL : forall x : A, forall x' : A, forall LE : R1 x x', R2 x x') (H_Acc : Acc R1 x) (H_Acc' : Acc R2 x) {struct H_Acc} : fromAcc x H_Acc ≦ᵣ fromAcc x H_Acc'.
 Proof.
   destruct H_Acc as [H_Acc_inv], H_Acc' as [H_Acc_inv']; simpl. econs. simpl. intros [c R1_c_x]; simpl.
   econs. simpl. exists (@exist _ _ c (INCL c x R1_c_x)). simpl.
   eapply fromAcc_isMonotonic. exact INCL.
 Qed.
 
-Fixpoint fromAcc_eq_intro (A : Type) (R1 : A -> A -> Prop) (R2 : A -> A -> Prop) (x : A) (INCL : forall x : A, forall x' : A, R1 x x' <-> R2 x x') (H_Acc : Acc R1 x) (H_Acc' : Acc R2 x) {struct H_Acc} : fromAcc x H_Acc == fromAcc x H_Acc'.
+Fixpoint fromAcc_eq_intro (R1 : A -> A -> Prop) (R2 : A -> A -> Prop) (x : A) (INCL : forall x : A, forall x' : A, R1 x x' <-> R2 x x') (H_Acc : Acc R1 x) (H_Acc' : Acc R2 x) {struct H_Acc} : fromAcc x H_Acc == fromAcc x H_Acc'.
 Proof.
   destruct H_Acc as [H_Acc_inv], H_Acc' as [H_Acc_inv']; simpl. eapply extensionality; intros z.
   split; intros [[c R1_c_x] z_eq]; simpl in *.
@@ -1069,6 +1071,10 @@ Proof.
   - rewrite z_eq. exists (@exist _ _ c (proj2 (INCL c x) R1_c_x)). simpl.
     symmetry. eapply fromAcc_eq_intro. exact INCL.
 Qed.
+
+End FROM_ACC.
+
+#[global] Hint Rewrite @fromAcc_unfold : simplication_hints.
 
 Definition fromWf {A : Type@{Set_u}} (R : A -> A -> Prop) (R_wf : well_founded R) (x : A) : Tree :=
   @fromAcc A R x (R_wf x).
@@ -1137,7 +1143,7 @@ Proof.
   pose proof (IH _ RA_c_x) as H. unfold fromWf in *. econs.
   destruct (RB_wf (f x)) as [H_Acc_inv'']; simpl. exists (@exist _ _ (f c) (f_cong c x RA_c_x)). simpl.
   rewrite LE. rewrite fromAcc_pirrel with (H_Acc' := RA_wf c). rewrite H.
-  now rewrite fromAcc_pirrel with (A := B) (H_Acc := (H_Acc_inv'' (f c) (f_cong c x RA_c_x))) (H_Acc' := RB_wf (f c)).
+  now rewrite @fromAcc_pirrel with (A := B) (H_Acc := (H_Acc_inv'' (f c) (f_cong c x RA_c_x))) (H_Acc' := RB_wf (f c)).
 Qed.
 
 Lemma fromWf_eq_fromWf_intro {A : Type} {B : Type} (RA : A -> A -> Prop) (RB : B -> B -> Prop) (f : A -> B)

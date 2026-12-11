@@ -952,13 +952,17 @@ Proof.
   unfold cpInv. enough (0 <= sum_from_0_to (x + y)) by lia. induction (x + y); simpl; lia.
 Qed.
 
-Fixpoint encode_list {A : Type} (enc : A -> nat) (xs : list A) : nat :=
+Section LIST_CODING.
+
+Context {A : Type}.
+
+Fixpoint encode_list (enc : A -> nat) (xs : list A) : nat :=
   match xs with
   | [] => O
   | x :: xs => S (cpInv (enc x) (encode_list enc xs))
   end.
 
-Fixpoint decode_list_fuel {A : Type} (dec : nat -> option A) (fuel : nat) (n : nat) : option (list A) :=
+Fixpoint decode_list_fuel (dec : nat -> option A) (fuel : nat) (n : nat) : option (list A) :=
   match fuel with
   | O => None
   | S fuel' =>
@@ -970,10 +974,10 @@ Fixpoint decode_list_fuel {A : Type} (dec : nat -> option A) (fuel : nat) (n : n
     end
   end.
 
-Definition decode_list {A : Type} (dec : nat -> option A) (n : nat) : option (list A) :=
+Definition decode_list (dec : nat -> option A) (n : nat) : option (list A) :=
   decode_list_fuel dec (S n) n.
 
-Lemma decode_encode_list_fuel {A : Type} (enc : A -> nat) (dec : nat -> option A)
+Lemma decode_encode_list_fuel (enc : A -> nat) (dec : nat -> option A)
   (DEC_ENC : forall x : A, dec (enc x) = Some x)
   : forall xs : list A, forall fuel : nat, encode_list enc xs < fuel -> decode_list_fuel dec fuel (encode_list enc xs) = Some xs.
 Proof.
@@ -985,7 +989,7 @@ Proof.
     now rewrite TAIL.
 Qed.
 
-Lemma decode_encode_list {A : Type} (enc : A -> nat) (dec : nat -> option A)
+Lemma decode_encode_list (enc : A -> nat) (dec : nat -> option A)
   (DEC_ENC : forall x : A, dec (enc x) = Some x)
   : forall xs : list A, decode_list dec (encode_list enc xs) = Some xs.
 Proof.
@@ -993,6 +997,8 @@ Proof.
   - exact DEC_ENC.
   - lia.
 Qed.
+
+End LIST_CODING.
 
 #[global]
 Instance list_isCountable {A : Type}

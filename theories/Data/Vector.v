@@ -737,12 +737,18 @@ Qed.
 
 End HEQ.
 
-Fixpoint vec_sim_vec {A : Type} {A' : Type} {SIM : Similarity A A'} {n : nat} {m : nat} (xs : Vector.t A n) (ys : Vector.t A' m) {struct xs} : Prop :=
+Section VECTOR_SIMILARITY.
+
+Context {A : Type} {A' : Type}.
+
+Fixpoint vec_sim_vec {SIM : Similarity A A'} {n : nat} {m : nat} (xs : Vector.t A n) (ys : Vector.t A' m) {struct xs} : Prop :=
   match xs, ys with
   | [], [] => True
   | x :: xs, y :: ys => is_similar_to x y /\ vec_sim_vec xs ys
   | _, _ => False
   end.
+
+End VECTOR_SIMILARITY.
 
 Theorem vec_heq_iff {A : Type} (n : nat) (m : nat) (xs : Vector.t A n) (ys : Vector.t A m)
   : vec_heq n xs m ys <-> vec_sim_vec (SIM := eq) xs ys.

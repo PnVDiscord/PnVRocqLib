@@ -114,13 +114,17 @@ Proof.
   - intros [x y] [x' y'] EQ. change ((x, y) = (x', y')). eapply pair_inj. change (pair (x, y) = pair (x', y')). exact EQ.
 Qed.
 
-Fixpoint encode_list_by_pair {A : Type@{Set_u}} (pair : A * A -> A) (pack : option A -> A) (xs : list A) : option A :=
+Section LIST_ENCODING.
+
+Context {A : Type@{Set_u}}.
+
+Fixpoint encode_list_by_pair (pair : A * A -> A) (pack : option A -> A) (xs : list A) : option A :=
   match xs with
   | [] => None
   | x :: xs => Some (pair (x, pack (encode_list_by_pair pair pack xs)))
   end.
 
-Lemma encode_list_by_pair_inj {A : Type@{Set_u}} (pair : A * A -> A) (pack : option A -> A)
+Lemma encode_list_by_pair_inj (pair : A * A -> A) (pack : option A -> A)
   (PAIR_INJ : forall p : A * A, forall q : A * A, pair p = pair q -> p = q)
   (PACK_INJ : forall x : option A, forall y : option A, pack x = pack y -> x = y)
   : forall xs : list A, forall ys : list A, encode_list_by_pair pair pack xs = encode_list_by_pair pair pack ys -> xs = ys.
@@ -132,6 +136,8 @@ Proof.
   - injection EQ as EQ_code. obtain EQ_pair with EQ_code by PAIR_INJ.
     injection EQ_pair as EQ_x EQ_pack. subst y. f_equal. eapply IH. eapply PACK_INJ. exact EQ_pack.
 Qed.
+
+End LIST_ENCODING.
 
 Lemma Cardinality_ofType_list_le_self_of_nat_le_square_le (A : Type@{Set_u})
   (NAT_LE : Cardinality.ofType nat =< Cardinality.ofType A)

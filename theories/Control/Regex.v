@@ -469,7 +469,11 @@ End REGULAR_LANGUAGE.
 
 (* Reversal and nullability for prepared right-context matchers. *)
 
-Fixpoint reverse_regex {Sigma : Type} (e : regex Sigma) : regex Sigma :=
+Section REVERSAL_AND_NULLABILITY.
+
+Context {Sigma : Type}.
+
+Fixpoint reverse_regex (e : regex Sigma) : regex Sigma :=
   match e with
   | Re.Null => Re.Null
   | Re.Empty => Re.Empty
@@ -479,7 +483,7 @@ Fixpoint reverse_regex {Sigma : Type} (e : regex Sigma) : regex Sigma :=
   | Re.Star e => Re.Star (reverse_regex e)
   end.
 
-Fixpoint nullable_regex {Sigma : Type} (e : regex Sigma) : bool :=
+Fixpoint nullable_regex (e : regex Sigma) : bool :=
   match e with
   | Re.Null => false
   | Re.Empty => true
@@ -489,7 +493,7 @@ Fixpoint nullable_regex {Sigma : Type} (e : regex Sigma) : bool :=
   | Re.Star _ => true
   end.
 
-Lemma in_regex_star_append {Sigma : Type} (e : regex Sigma) (cs : list Sigma) (cs' : list Sigma)
+Lemma in_regex_star_append (e : regex Sigma) (cs : list Sigma) (cs' : list Sigma)
   (IN : Re.in_regex eq cs (Re.Star e))
   (IN' : Re.in_regex eq cs' (Re.Star e))
   : Re.in_regex eq (cs ++ cs') (Re.Star e).
@@ -502,13 +506,13 @@ Proof.
     + now apply IHIN0.
 Qed.
 
-Corollary reverse_regex_involutive {Sigma : Type} (e : regex Sigma)
+Corollary reverse_regex_involutive (e : regex Sigma)
   : reverse_regex (reverse_regex e) = e.
 Proof.
   induction e; simpl; congruence.
 Qed.
 
-Lemma reverse_regex_sound {Sigma : Type} (e : regex Sigma) (cs : list Sigma)
+Lemma reverse_regex_sound (e : regex Sigma) (cs : list Sigma)
   (IN : Re.in_regex eq cs e)
   : Re.in_regex eq (L.rev cs) (reverse_regex e).
 Proof.
@@ -524,7 +528,7 @@ Proof.
     + eapply star_intro1. exact IH.
 Qed.
 
-Theorem reverse_regex_spec {Sigma : Type} (e : regex Sigma) (cs : list Sigma)
+Theorem reverse_regex_spec (e : regex Sigma) (cs : list Sigma)
   : Re.in_regex eq (L.rev cs) (reverse_regex e) <-> Re.in_regex eq cs e.
 Proof.
   split.
@@ -533,7 +537,7 @@ Proof.
   - intros IN. now eapply reverse_regex_sound.
 Qed.
 
-Theorem nullable_regex_spec {Sigma : Type} (e : regex Sigma)
+Theorem nullable_regex_spec (e : regex Sigma)
   : nullable_regex e = true <-> Re.in_regex eq [] e.
 Proof.
   induction e as [ | | c | e IH e' IH' | e IH e' IH' | e IH]; simpl.
@@ -553,6 +557,8 @@ Proof.
       now split.
   - split; intros H; [econs | reflexivity].
 Qed.
+
+End REVERSAL_AND_NULLABILITY.
 
 (** Structural equality and language algebra for regular expressions. *)
 

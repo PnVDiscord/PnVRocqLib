@@ -346,7 +346,11 @@ Proof.
     + exact (proj1 H).
 Qed.
 
-Fixpoint fromAcc_complete (A : Type) (R : A -> A -> Prop) (x : A) (H_Acc : Acc R x) (o : Tree) (LT : o <ᵣ @fromAcc A R x H_Acc) {struct H_Acc} : exists x' : A, exists H_Acc' : Acc R x', o =ᵣ @fromAcc A R x' H_Acc'.
+Section FROM_ACC_COMPLETENESS.
+
+Context (A : Type).
+
+Fixpoint fromAcc_complete (R : A -> A -> Prop) (x : A) (H_Acc : Acc R x) (o : Tree) (LT : o <ᵣ @fromAcc A R x H_Acc) {struct H_Acc} : exists x' : A, exists H_Acc' : Acc R x', o =ᵣ @fromAcc A R x' H_Acc'.
 Proof.
   destruct H_Acc as [H_Acc_inv]; simpl in *. destruct LT as [[[c R_c_x] LE]]; simpl in *.
   rewrite rLe_iff_rLt_or_rEq in LE. destruct LE as [LT | EQ].
@@ -354,14 +358,16 @@ Proof.
   - exists c. exists (H_Acc_inv c R_c_x). exact EQ.
 Qed.
 
-Fixpoint fromAcc_complete1 (A : Type) (R : A -> A -> Prop) (R_trans : Transitive R) (x : A) (H_Acc : Acc R x) (o : Tree) (LT : o <ᵣ @fromAcc A R x H_Acc) {struct H_Acc} : exists x' : A, exists H_Acc' : Acc R x', o =ᵣ @fromAcc A R x' H_Acc' /\ R x' x.
+Fixpoint fromAcc_complete1 (R : A -> A -> Prop) (R_trans : Transitive R) (x : A) (H_Acc : Acc R x) (o : Tree) (LT : o <ᵣ @fromAcc A R x H_Acc) {struct H_Acc} : exists x' : A, exists H_Acc' : Acc R x', o =ᵣ @fromAcc A R x' H_Acc' /\ R x' x.
 Proof.
   destruct H_Acc as [H_Acc_inv]; simpl in *. destruct LT as [[[c R_c_x] LE]]; simpl in *.
   rewrite rLe_iff_rLt_or_rEq in LE. destruct LE as [LT | EQ].
-  - find* (x' & H_Acc' & H_EQ & R_c_x') by (fromAcc_complete1 A R R_trans _ (H_Acc_inv c R_c_x) o LT).
+  - find* (x' & H_Acc' & H_EQ & R_c_x') by (fromAcc_complete1 R R_trans _ (H_Acc_inv c R_c_x) o LT).
     exists x'. exists H_Acc'. split; [exact H_EQ | now transitivity c].
   - exists c. exists (H_Acc_inv c R_c_x). split; [exact EQ | exact R_c_x].
 Qed.
+
+End FROM_ACC_COMPLETENESS.
 
 Lemma fromWf_complete {A : Type} (R : A -> A -> Prop) (R_wf : well_founded R) (x : A) (o : Tree)
   (LT : o <ᵣ @fromWf A R R_wf x)
@@ -5814,31 +5820,26 @@ Definition rose_in {A : Type} (s : A + list (B.rose A)) : B.rose A :=
   | inr ts => B.node ts
   end.
 
-Fixpoint encode_rose {A : Type} (t : B.rose A) {struct t} : list (A + nat) :=
-  match t with
-  | B.leaf x => [inl x]
-  | B.node ts => inr (length ts) :: concat (map encode_rose ts)
-  end.
+Section ROSE_SIZE.
 
-Let encode_roses {A : Type} (ts : list (B.rose A)) : list (A + nat) :=
-  concat (map encode_rose ts).
+Context {A : Type}.
 
-Fixpoint rose_size {A : Type} (t : B.rose A) : nat :=
+Fixpoint rose_size (t : B.rose A) : nat :=
   match t with
   | B.leaf _ => S O
   | B.node ts => S (fold_right (fun t : B.rose A => fun n : nat => rose_size t + n) 0 ts)
   end.
 
-Definition roses_size {A : Type} (ts : list (B.rose A)) : nat :=
+Definition roses_size (ts : list (B.rose A)) : nat :=
   fold_right (fun t : B.rose A => fun n : nat => rose_size t + n) O ts.
 
-Lemma rose_size_pos {A : Type} (t : B.rose A)
+Lemma rose_size_pos (t : B.rose A)
   : 0 < rose_size t.
 Proof.
   destruct t; simpl; lia.
 Qed.
 
-Lemma rose_size_in_roses_size_le {A : Type} (t : B.rose A) (ts : list (B.rose A))
+Lemma rose_size_in_roses_size_le (t : B.rose A) (ts : list (B.rose A))
   (IN : L.In t ts)
   : rose_size t <= roses_size ts.
 Proof.
@@ -5848,6 +5849,8 @@ Proof.
     + lia.
     + obtain LE with IN by IH. lia.
 Qed.
+
+End ROSE_SIZE.
 
 Lemma eval_rose_map {A : Type} {B : Type} {C : Type} (merge : list C -> C) (seedA : A -> C) (seedB : B -> C) (f : A -> B)
   (SEED : forall x : A, seedA x = seedB (f x))
@@ -5876,7 +5879,20 @@ Proof.
   - exact LT.
 Qed.
 
-Lemma encode_rose_prefix {A : Type} (t1 : B.rose A) (t2 : B.rose A) (rest1 : list (A + nat)) (rest2 : list (A + nat))
+Section ROSE_ENCODING.
+
+Context {A : Type}.
+
+Fixpoint encode_rose (t : B.rose A) {struct t} : list (A + nat) :=
+  match t with
+  | B.leaf x => [inl x]
+  | B.node ts => inr (length ts) :: concat (map encode_rose ts)
+  end.
+
+Let encode_roses (ts : list (B.rose A)) : list (A + nat) :=
+  concat (map encode_rose ts).
+
+Lemma encode_rose_prefix (t1 : B.rose A) (t2 : B.rose A) (rest1 : list (A + nat)) (rest2 : list (A + nat))
   (EQ : encode_rose t1 ++ rest1 = encode_rose t2 ++ rest2)
   : t1 = t2 /\ rest1 = rest2.
 Proof.
@@ -5893,7 +5909,7 @@ Proof.
       - split; [reflexivity | exact EQ'].
       - discriminate EQ_length.
       - discriminate EQ_length.
-      - inv EQ_length. unfold encode_roses in EQ'. simpl in EQ'. do 2 rewrite <- app_assoc in EQ'. fold (@encode_roses A) in EQ'.
+      - inv EQ_length. unfold encode_roses in EQ'. simpl in EQ'. do 2 rewrite <- app_assoc in EQ'. fold encode_roses in EQ'.
         unfold roses_size in BOUND. simpl in BOUND. fold (@roses_size A) in BOUND.
         assert (LT_head : rose_size t1' < S (fold_right (fun t : B.rose A => fun n : nat => rose_size t + n) 0 ts1)) by lia.
         obtain [EQ_t EQ_rest] with (rose_size t1') LT_head t1' eq_refl t2' (encode_roses ts1' ++ rest1') (encode_roses ts2' ++ rest2') EQ' by IH.
@@ -5905,7 +5921,7 @@ Proof.
     obtain [EQ_ts EQ_rest] with ts1 ts2 rest1 rest2 BOUND_all H0 H1 by LIST. split; now subst ts2.
 Qed.
 
-Lemma encode_rose_inj {A : Type} (t1 : B.rose A) (t2 : B.rose A)
+Lemma encode_rose_inj (t1 : B.rose A) (t2 : B.rose A)
   (EQ : encode_rose t1 = encode_rose t2)
   : t1 = t2.
 Proof.
@@ -5913,6 +5929,8 @@ Proof.
   { now do 2 rewrite app_nil_r. }
   obtain [EQ_t _] with [] [] EQ_app by @encode_rose_prefix. exact EQ_t.
 Qed.
+
+End ROSE_ENCODING.
 
 Lemma Cardinality_ofType_rose_le_list_sum_nat (A : Type@{Set_u})
   : Cardinality.ofType (B.rose A) =< Cardinality.ofType (list (A + nat)).

@@ -560,14 +560,14 @@ Section WEAK_RUN.
 Context {V : Type} {Sigma : Type}.
 Variable edge : V -> option Sigma -> V -> Prop.
 
-Inductive weak_run : V -> list Sigma -> V -> Prop :=
-  | weak_nil (v : V)
+Inductive weak_run (v : V) : list Sigma -> V -> Prop :=
+  | weak_nil
     : weak_run v [] v
-  | weak_silent (v : V) (v' : V) (word : list Sigma) (v'' : V)
+  | weak_silent (v' : V) (word : list Sigma) (v'' : V)
     (EDGE : edge v None v')
     (REST : weak_run v' word v'')
     : weak_run v word v''
-  | weak_step (v : V) (label : Sigma) (v' : V) (word : list Sigma) (v'' : V)
+  | weak_step (label : Sigma) (v' : V) (word : list Sigma) (v'' : V)
     (EDGE : edge v (Some label) v')
     (REST : weak_run v' word v'')
     : weak_run v (label :: word) v''.

@@ -638,13 +638,17 @@ Proof.
       destruct (list_index k ks) as [i | ]; simpl; [now rewrite Nat.add_succ_r | reflexivity].
 Qed.
 
-Fixpoint tabulate {V : Type} (f : K -> V) (ks : list K) : fpmap K V :=
+Section WITH_VALUES.
+
+Context {V : Type}.
+
+Fixpoint tabulate (f : K -> V) (ks : list K) : fpmap K V :=
   match ks with
   | [] => empty
   | k :: ks' => insert k (f k) (tabulate f ks')
   end.
 
-Theorem lookup_tabulate {V : Type} (f : K -> V) (ks : list K) (k : K)
+Theorem lookup_tabulate (f : K -> V) (ks : list K) (k : K)
   : lookup k (tabulate f ks) = if L.in_dec (HsOrd_implies_EqDec ORD) k ks then Some (f k) else None.
 Proof.
   induction ks as [ | k' ks IH]; cbn [tabulate].
@@ -658,13 +662,13 @@ Proof.
       destruct (L.in_dec (HsOrd_implies_EqDec ORD) k ks) as [IN | _]; [ | reflexivity]. contradiction NOT_IN. now right.
 Qed.
 
-Fixpoint group {V : Type} (kvs : list (K * V)) : fpmap K (list V) :=
+Fixpoint group (kvs : list (K * V)) : fpmap K (list V) :=
   match kvs with
   | [] => empty
   | (k, v) :: kvs' => let m := group kvs' in insert k (v :: maybe [] id (lookup k m)) m
   end.
 
-Theorem in_lookup_group {V : Type} (kvs : list (K * V)) (k : K) (v : V)
+Theorem in_lookup_group (kvs : list (K * V)) (k : K) (v : V)
   : L.In v (maybe [] id (lookup k (group kvs))) <-> L.In (k, v) kvs.
 Proof.
   induction kvs as [ | [k' v'] kvs IH]; cbn [group].
@@ -682,13 +686,13 @@ Proof.
         { exact IN. }
 Qed.
 
-Fixpoint of_list {V : Type} (kvs : list (K * V)) : fpmap K V :=
+Fixpoint of_list (kvs : list (K * V)) : fpmap K V :=
   match kvs with
   | [] => empty
   | (k, v) :: kvs' => insert k v (of_list kvs')
   end.
 
-Theorem lookup_of_list_sound {V : Type} (kvs : list (K * V)) (k : K) (v : V)
+Theorem lookup_of_list_sound (kvs : list (K * V)) (k : K) (v : V)
   (LOOKUP : lookup k (of_list kvs) = Some v)
   : L.In (k, v) kvs.
 Proof.
@@ -699,7 +703,7 @@ Proof.
     + rewrite lookup_insert_ne_eq in LOOKUP by exact NE. right. now eapply IH.
 Qed.
 
-Theorem lookup_of_list_complete {V : Type} (kvs : list (K * V)) (k : K) (v : V)
+Theorem lookup_of_list_complete (kvs : list (K * V)) (k : K) (v : V)
   (IN : L.In (k, v) kvs)
   : exists v', lookup k (of_list kvs) = Some v'.
 Proof.
@@ -710,6 +714,8 @@ Proof.
     + inv EQ. contradiction.
     + now eapply IH.
 Qed.
+
+End WITH_VALUES.
 
 End INDEX_MAP.
 

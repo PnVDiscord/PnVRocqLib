@@ -2406,9 +2406,13 @@ Record RunState' (Q : Type) : Type :=
 Definition RunState : Type :=
   RunState' nat.
 
+Section POP_COUNT.
+
+Context {Q : Type}.
+
 (** Each stack entry stores the state before its tree was pushed. Children
     are accumulated in grammar order while the stack is popped once. *)
-Fixpoint pop_count {Q : Type} (arity : nat) (q : Q) (stack : list (Q * raw_parse_tree N T)) (taus : list (raw_parse_tree N T)) : option (Q * list (raw_parse_tree N T) * list (Q * raw_parse_tree N T)) :=
+Fixpoint pop_count (arity : nat) (q : Q) (stack : list (Q * raw_parse_tree N T)) (taus : list (raw_parse_tree N T)) : option (Q * list (raw_parse_tree N T) * list (Q * raw_parse_tree N T)) :=
   match arity with
   | O => Some (q, taus, stack)
   | S arity' =>
@@ -2417,6 +2421,8 @@ Fixpoint pop_count {Q : Type} (arity : nat) (q : Q) (stack : list (Q * raw_parse
     | (q', tau) :: stack' => pop_count arity' q' stack' (tau :: taus)
     end
   end.
+
+End POP_COUNT.
 
 Definition pop_trees (omega : list (N_aug N + T_aug T)) : nat -> list (nat * raw_parse_tree N T) -> list (raw_parse_tree N T) -> option (nat * list (raw_parse_tree N T) * list (nat * raw_parse_tree N T)) :=
   pop_count (length omega).
