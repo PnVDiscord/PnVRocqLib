@@ -8681,7 +8681,1131 @@ Defined.
 
 End GENERATION.
 
+Module Compressed.
+
+Import BinaryTrie.
+
+Variant node : Type :=
+  | Pop (i : N)
+  | Replace (i : N) (j : N)
+  | Push (i : N) (j : N) (j' : N).
+
+Variant hop : Type :=
+  | ReplaceHead (i : N)
+  | PushFirst (i : N)
+  | PushSecond (i : N) (j : N).
+
+#[projections(primitive)]
+Record t : Type :=
+  mk
+  { pops : list node
+  ; stem : list hop
+  ; loop : list hop
+  } as cert.
+
+Section FOLD.
+
+Context {A : Type} (atom : N -> A) (join : A -> A -> A) (empty : A).
+
+Definition value (table : NMap.t A) (j : N) : A :=
+  maybe empty id (NMap.lookup j table).
+
+Definition node_value (table : NMap.t A) (d : node) : A :=
+  match d with
+  | Pop i => atom i
+  | Replace i j => join (atom i) (value table j)
+  | Push i j j' => join (atom i) (join (value table j) (value table j'))
+  end.
+
+Fixpoint fold_nodes (nodes : list node) (next : N) (table : NMap.t A) {struct nodes} : NMap.t A :=
+  match nodes with
+  | [] => table
+  | d :: nodes' => fold_nodes nodes' (N.succ next) (NMap.insert next (node_value table d) table)
+  end.
+
+Definition hop_value (table : NMap.t A) (e : hop) : A :=
+  match e with
+  | ReplaceHead i | PushFirst i => atom i
+  | PushSecond i j => join (atom i) (value table j)
+  end.
+
+Definition fold_path (table : NMap.t A) : list hop -> A :=
+  L.fold_right (fun e => join (hop_value table e)) empty.
+
+End FOLD.
+
+Section FUSION.
+
+Context {A : Type} {A' : Type} (R : A -> A' -> Prop).
+Context (atom : N -> A) (join : A -> A -> A) (empty : A).
+Context (atom' : N -> A') (join' : A' -> A' -> A') (empty' : A').
+Hypothesis ATOM : forall i, R (atom i) (atom' i).
+Hypothesis JOIN : forall x, forall x', forall y, forall y', R x y -> R x' y' -> R (join x x') (join' y y').
+Hypothesis EMPTY : R empty empty'.
+
+Definition related (table : NMap.t A) (table' : NMap.t A') : Prop :=
+  forall i, R (value empty table i) (value empty' table' i).
+
+Lemma related_empty
+  : related NMap.empty NMap.empty.
+Proof.
+  intros i. unfold value. now rewrite !NMap.lookup_empty.
+Qed.
+
+Lemma fold_nodes_fusion (nodes : list node) (next : N) (table : NMap.t A) (table' : NMap.t A')
+  (REL : related table table')
+  : related (fold_nodes atom join empty nodes next table) (fold_nodes atom' join' empty' nodes next table').
+Proof.
+  revert next table table' REL. induction nodes as [ | d nodes IH]; intros next table table' REL; [exact REL | ].
+  simpl. apply IH. intros i. unfold value. destruct (N.eq_dec next i) as [-> | NE].
+  - rewrite !NMap.lookup_insert_eq. simpl. destruct d; simpl; eauto.
+  - rewrite !NMap.lookup_insert_ne by congruence. exact (REL i).
+Qed.
+
+Lemma fold_path_fusion (table : NMap.t A) (table' : NMap.t A') (path : list hop)
+  (REL : related table table')
+  : R (fold_path atom join empty table path) (fold_path atom' join' empty' table' path).
+Proof.
+  induction path as [ | e path IH]; simpl; [exact EMPTY | ]. apply JOIN; [ | exact IH].
+  destruct e; simpl; eauto.
+Qed.
+
+End FUSION.
+
+Definition ordinal (i : N) : list nat :=
+  [N.to_nat i].
+
+Definition expand (cert : t) : PushdownCertificate.t :=
+  let table := fold_nodes ordinal (@app nat) [] cert.(pops) 0%N NMap.empty in
+  PushdownCertificate.mk (fold_path ordinal (@app nat) [] table cert.(stem)) (fold_path ordinal (@app nat) [] table cert.(loop)).
+
+Section CHECK.
+
+Context {Q : Type} {Sigma : Type} {Q_hasEqDec : hasEqDec Q} {Sigma_hasEqDec : hasEqDec Sigma}.
+#[local] Abbreviation Head := (Q * Sigma)%type.
+#[local] Abbreviation Fact := (Head * Q)%type.
+#[local] Abbreviation Index := (NMap.t (Pushdown.rule Q Sigma)).
+Import DoNotations.
+#[local] Open Scope monad_scope.
+
+Definition pop_target (table : NMap.t Fact) (j : N) (head : Head) : option Q := do
+  '(head', q) <- NMap.lookup j table;
+  if Prelude.eqb head head' then ret q else None.
+
+Definition infer_node (index : Index) (table : NMap.t Fact) (d : node) : option Fact := do
+  let i := match d with Pop i | Replace i _ | Push i _ _ => i end;
+  'rho <- NMap.lookup i index;
+  match d, rho with
+  | Pop _, Pushdown.Pop q X q' => ret ((q, X), q')
+  | Replace _ j, Pushdown.Replace q X q' Y => do
+    'q'' <- pop_target table j (q', Y);
+    ret ((q, X), q'')
+  | Push _ j j', Pushdown.Push q X q' Y Y' => do
+    'q'' <- pop_target table j (q', Y);
+    'q''' <- pop_target table j' (q'', Y');
+    ret ((q, X), q''')
+  | _, _ => None
+  end.
+
+Definition infer_hop (index : Index) (table : NMap.t Fact) (e : hop) : option (Head * Head) := do
+  let i := match e with ReplaceHead i | PushFirst i | PushSecond i _ => i end;
+  'rho <- NMap.lookup i index;
+  match e, rho with
+  | ReplaceHead _, Pushdown.Replace q X q' Y => ret ((q, X), (q', Y))
+  | PushFirst _, Pushdown.Push q X q' Y _ => ret ((q, X), (q', Y))
+  | PushSecond _ j, Pushdown.Push q X q' Y Y' => do
+    'q'' <- pop_target table j (q', Y);
+    ret ((q, X), (q'', Y'))
+  | _, _ => None
+  end.
+
+Definition build_table (index : Index) : list node -> N -> NMap.t Fact -> option (NMap.t Fact) :=
+  fix go (nodes : list node) (next : N) (table : NMap.t Fact) {struct nodes} : option (NMap.t Fact) :=
+  match nodes with
+  | [] => Some table
+  | d :: nodes' => do
+    'fact <- infer_node index table d;
+    go nodes' (N.succ next) (NMap.insert next fact table)
+  end.
+
+Definition walk (index : Index) (table : NMap.t Fact) : list hop -> Head -> option Head :=
+  fix go (path : list hop) (head : Head) {struct path} : option Head :=
+  match path with
+  | [] => Some head
+  | e :: path' => do
+    '(head', head'') <- infer_hop index table e;
+    if Prelude.eqb head head' then go path' head'' else None
+  end.
+
+Definition check (rules : list (Pushdown.rule Q Sigma)) (initial : Head) (head : Head) (cert : t) : bool :=
+  if L.null cert.(loop) then
+    false
+  else
+    let index := NMap.indexed rules in
+    match build_table index cert.(pops) 0%N NMap.empty with
+    | Some table =>
+      if Prelude.eqb (walk index table cert.(stem) initial) (Some head) then
+        Prelude.eqb (walk index table cert.(loop) head) (Some head)
+      else
+        false
+    | None => false
+    end.
+
+Lemma check_intro (rules : list (Pushdown.rule Q Sigma)) (initial : Head) (head : Head) (cert : t) (table : NMap.t Fact)
+  (TABLE : build_table (NMap.indexed rules) cert.(pops) 0%N NMap.empty = Some table)
+  (STEM : walk (NMap.indexed rules) table cert.(stem) initial = Some head)
+  (LOOP : walk (NMap.indexed rules) table cert.(loop) head = Some head)
+  (NONEMPTY : cert.(loop) ≠ [])
+  : check rules initial head cert = true.
+Proof.
+  unfold check. destruct (L.null cert.(loop)) eqn: NULL.
+  - destruct cert.(loop); [contradiction | discriminate].
+  - rewrite TABLE, STEM, LOOP. assert (EQ : Prelude.eqb (Some head) (Some head) = true) by now rewrite eqb_eq.
+    now rewrite EQ.
+Qed.
+
+Lemma pop_target_spec (table : NMap.t Fact) (j : N) (head : Head) (q : Q)
+  : pop_target table j head = Some q <-> NMap.lookup j table = Some (head, q).
+Proof.
+  unfold pop_target. destruct (NMap.lookup j table) as [[head' q'] | ]; simpl.
+  - destruct (Prelude.eqb head head') eqn: EQ.
+    + rewrite eqb_eq in EQ. subst head'. split; intros SOME; now inv SOME.
+    + split; [discriminate | ]. intros SOME. injection SOME as -> ->.
+      assert (SAME : Prelude.eqb head head = true) by now rewrite eqb_eq. congruence.
+  - split; discriminate.
+Qed.
+
+Variable rules : list (Pushdown.rule Q Sigma).
+#[local] Abbreviation index := (NMap.indexed rules).
+#[local] Abbreviation trace := (node_value ordinal (@app nat) []).
+#[local] Abbreviation edge_trace := (hop_value ordinal (@app nat) []).
+#[local] Abbreviation traces := (fold_nodes ordinal (@app nat) []).
+#[local] Abbreviation path_trace := (fold_path ordinal (@app nat) []).
+
+Lemma indexed_rule (i : N) (rho : Pushdown.rule Q Sigma)
+  (FOUND : NMap.lookup i index = Some rho)
+  : L.nth_error rules (N.to_nat i) = Some rho.
+Proof.
+  rewrite <- NMap.lookup_indexed, N2Nat.id. exact FOUND.
+Qed.
+
+Lemma replay_cat (u : list nat) (v : list nat) (state : Q * list Sigma) (state' : Q * list Sigma)
+  (RUN : PushdownCertificate.replay rules u state = Some state')
+  : PushdownCertificate.replay rules (u ++ v) state = PushdownCertificate.replay rules v state'.
+Proof.
+  revert state RUN. induction u as [ | i u IH]; intros state RUN; simpl in RUN |- *.
+  - injection RUN as ->. reflexivity.
+  - destruct (PushdownCertificate.transition rules i state); [now apply IH | discriminate].
+Qed.
+
+Definition table_replays (table : NMap.t Fact) (words : NMap.t (list nat)) : Prop :=
+  forall j, forall q, forall X, forall q', NMap.lookup j table = Some ((q, X), q') -> forall omega, PushdownCertificate.replay rules (value [] words j) (q, X :: omega) = Some (q', omega).
+
+Lemma apply_index (i : N) (rho : Pushdown.rule Q Sigma) (omega : list Sigma)
+  (FOUND : NMap.lookup i index = Some rho)
+  : PushdownCertificate.transition rules (N.to_nat i) (fst (Pushdown.rule_source rho), snd (Pushdown.rule_source rho) :: omega) = Some (Pushdown.rule_target rho, match rho with Pushdown.Pop _ _ _ => omega | Pushdown.Replace _ _ _ Y => Y :: omega | Pushdown.Push _ _ _ Y Y' => Y :: Y' :: omega end).
+Proof.
+  obtain RULE with FOUND by indexed_rule. unfold PushdownCertificate.transition. rewrite RULE.
+  destruct rho; simpl; unfold PushdownCertificate.apply_rule; simpl.
+  all: assert (SAME : Prelude.eqb (q, X) (q, X) = true) by now rewrite eqb_eq.
+  all: now rewrite SAME.
+Qed.
+
+Lemma infer_node_replay (table : NMap.t Fact) (words : NMap.t (list nat)) (d : node) (q : Q) (X : Sigma) (q' : Q)
+  (WORDS : table_replays table words)
+  (CHECK : infer_node index table d = Some ((q, X), q'))
+  : forall omega, PushdownCertificate.replay rules (trace words d) (q, X :: omega) = Some (q', omega).
+Proof.
+  intros omega. destruct d as [i | i j | i j j']; unfold infer_node in CHECK.
+  all: destruct (NMap.lookup i index) as [rho | ] eqn: RULE; [ | discriminate].
+  all: pose proof (apply_index i rho omega RULE) as RUN.
+  all: destruct rho as [r Y r' | r Y r' Y' | r Y r' Y' Y'']; try discriminate;
+    cbn [Pushdown.rule_source Pushdown.rule_target fst snd] in RUN.
+  - injection CHECK as -> -> ->. cbn [node_value ordinal PushdownCertificate.replay]. now rewrite RUN.
+  - simpl in CHECK. destruct (pop_target table j (r', Y')) as [r'' | ] eqn: CHILD; [ | discriminate].
+    injection CHECK as -> -> ->. rewrite pop_target_spec in CHILD.
+    cbn [node_value ordinal app PushdownCertificate.replay]. rewrite RUN. exact (WORDS j _ _ _ CHILD omega).
+  - simpl in CHECK. destruct (pop_target table j (r', Y')) as [r'' | ] eqn: CHILD; [ | discriminate].
+    simpl in CHECK. destruct (pop_target table j' (r'', Y'')) as [r''' | ] eqn: CHILD'; [ | discriminate].
+    injection CHECK as -> -> ->. rewrite pop_target_spec in CHILD, CHILD'.
+    cbn [node_value ordinal app PushdownCertificate.replay]. rewrite RUN. simpl.
+    rewrite replay_cat with (state' := (r'', Y'' :: omega)); [exact (WORDS j' _ _ _ CHILD' omega) | exact (WORDS j _ _ _ CHILD (Y'' :: omega))].
+Qed.
+
+Lemma build_table_replays (nodes : list node) (next : N) (table : NMap.t Fact) (table' : NMap.t Fact) (words : NMap.t (list nat))
+  (WORDS : table_replays table words)
+  (BUILD : build_table index nodes next table = Some table')
+  : table_replays table' (traces nodes next words).
+Proof.
+  revert next table words WORDS BUILD. induction nodes as [ | d nodes IH]; intros next table words WORDS BUILD.
+  - injection BUILD as <-. exact WORDS.
+  - simpl in BUILD |- *. destruct (infer_node index table d) as [[[q X] q'] | ] eqn: CHECK; [ | discriminate].
+    eapply IH; [ | exact BUILD]. intros j r Y r' FOUND omega.
+    destruct (N.eq_dec next j) as [-> | NE].
+    + rewrite NMap.lookup_insert_eq in FOUND. injection FOUND as <- <- <-.
+      unfold value. rewrite NMap.lookup_insert_eq. exact (infer_node_replay table words d q X q' WORDS CHECK omega).
+    + rewrite NMap.lookup_insert_ne in FOUND by congruence. unfold value. rewrite NMap.lookup_insert_ne by congruence.
+      exact (WORDS j _ _ _ FOUND omega).
+Qed.
+
+Lemma infer_hop_replay (table : NMap.t Fact) (words : NMap.t (list nat)) (e : hop) (head : Head) (head' : Head)
+  (WORDS : table_replays table words)
+  (CHECK : infer_hop index table e = Some (head, head'))
+  : exists beta, forall omega, PushdownCertificate.replay rules (edge_trace words e) (fst head, snd head :: omega) = Some (fst head', snd head' :: (beta ++ omega)).
+Proof.
+  destruct e as [i | i | i j]; unfold infer_hop in CHECK.
+  all: destruct (NMap.lookup i index) as [rho | ] eqn: RULE; [ | discriminate].
+  all: pose proof (fun omega => apply_index i rho omega RULE) as RUN.
+  all: destruct rho as [q X q' | q X q' Y | q X q' Y Y']; try discriminate;
+    cbn [Pushdown.rule_source Pushdown.rule_target fst snd] in RUN.
+  - injection CHECK as <- <-. exists []. intros omega. cbn [fst snd hop_value ordinal PushdownCertificate.replay app]. now rewrite RUN.
+  - injection CHECK as <- <-. exists [Y']. intros omega. cbn [fst snd hop_value ordinal PushdownCertificate.replay app]. now rewrite RUN.
+  - simpl in CHECK. destruct (pop_target table j (q', Y)) as [q'' | ] eqn: CHILD; [ | discriminate].
+    injection CHECK as <- <-. rewrite pop_target_spec in CHILD. exists []. intros omega.
+    cbn [fst snd hop_value ordinal PushdownCertificate.replay app]. rewrite RUN. exact (WORDS j _ _ _ CHILD (Y' :: omega)).
+Qed.
+
+Lemma walk_replay (table : NMap.t Fact) (words : NMap.t (list nat)) (path : list hop) (head : Head) (head' : Head)
+  (WORDS : table_replays table words)
+  (WALK : walk index table path head = Some head')
+  : forall omega, exists omega', PushdownCertificate.replay rules (path_trace words path) (fst head, snd head :: omega) = Some (fst head', snd head' :: omega').
+Proof.
+  revert head WALK. induction path as [ | e path IH]; intros head WALK omega.
+  - injection WALK as ->. now exists omega.
+  - simpl in WALK. destruct (infer_hop index table e) as [[head'' head'''] | ] eqn: CHECK; [ | discriminate].
+    simpl in WALK. destruct (Prelude.eqb head head'') eqn: SAME; [ | discriminate].
+    rewrite eqb_eq in SAME. subst head''. obtain (beta & RUN) with WORDS CHECK by infer_hop_replay.
+    destruct (IH head''' WALK (beta ++ omega)) as (omega' & REST). exists omega'. simpl.
+    rewrite replay_cat with (state' := (fst head''', snd head''' :: (beta ++ omega))); [exact REST | exact (RUN omega)].
+Qed.
+
+Lemma path_trace_nonempty (words : NMap.t (list nat)) (path : list hop)
+  (NONEMPTY : path ≠ [])
+  : path_trace words path ≠ [].
+Proof.
+  destruct path as [ | [i | i | i j] path]; [contradiction | discriminate | discriminate | discriminate].
+Qed.
+
+Theorem check_expand (initial : Head) (head : Head) (cert : t)
+  (CHECK : check rules initial head cert = true)
+  : PushdownCertificate.check rules initial head (expand cert) = true.
+Proof.
+  unfold check in CHECK. destruct (L.null cert.(loop)) eqn: NULL; [discriminate | ].
+  destruct (build_table index cert.(pops) 0%N NMap.empty) as [table | ] eqn: BUILD; [ | discriminate].
+  destruct (Prelude.eqb (walk index table cert.(stem) initial) (Some head)) eqn: STEM; [ | discriminate].
+  rewrite eqb_eq in STEM, CHECK.
+  assert (WORDS : table_replays table (traces cert.(pops) 0%N NMap.empty)).
+  { eapply build_table_replays; [ | exact BUILD]. intros j q X q' FOUND. rewrite NMap.lookup_empty in FOUND. discriminate. }
+  rewrite PushdownCertificate.check_spec. unfold expand. cbn [PushdownCertificate.stem PushdownCertificate.loop]. splits.
+  - apply path_trace_nonempty. intros EMPTY. rewrite EMPTY in NULL. discriminate.
+  - rewrite PushdownCertificate.ends_at_spec. exact (walk_replay table _ cert.(stem) initial head WORDS STEM []).
+  - rewrite PushdownCertificate.ends_at_spec. exact (walk_replay table _ cert.(loop) head head WORDS CHECK []).
+Qed.
+
+End CHECK.
+
+Section ORDINALS.
+
+Context {Q : Type} {Sigma : Type} {Q_hasEqDec : hasEqDec Q} {Sigma_hasEqDec : hasEqDec Sigma}.
+Variable rules : list (Pushdown.rule Q Sigma).
+#[local] Abbreviation Head := (Q * Sigma)%type.
+#[local] Abbreviation Fact := (Head * Q)%type.
+#[local] Abbreviation index := (NMap.indexed rules).
+#[local] Abbreviation limit := (N.of_nat (length rules)).
+
+Definition node_ordinals (bound : N) (next : N) (d : node) : Prop :=
+  match d with
+  | Pop i => (i < bound)%N
+  | Replace i j => (i < bound /\ j < next)%N
+  | Push i j j' => (i < bound /\ j < next /\ j' < next)%N
+  end.
+
+Definition hop_ordinals (bound : N) (next : N) (e : hop) : Prop :=
+  match e with
+  | ReplaceHead i | PushFirst i => (i < bound)%N
+  | PushSecond i j => (i < bound /\ j < next)%N
+  end.
+
+Definition allocated (table : NMap.t Fact) (next : N) : Prop :=
+  forall j, forall fact, NMap.lookup j table = Some fact -> (j < next)%N.
+
+Lemma rule_ordinal (i : N) (rho : Pushdown.rule Q Sigma)
+  (INDEX : NMap.lookup i index = Some rho)
+  : (i < limit)%N.
+Proof.
+  obtain LOOK with INDEX by indexed_rule.
+  assert (BOUND : N.to_nat i < length rules) by now rewrite <- L.nth_error_Some, LOOK.
+  lia.
+Qed.
+
+Lemma node_ordinal (table : NMap.t Fact) (next : N) (d : node) (fact : Fact)
+  (ALLOCATED : allocated table next)
+  (CHECK : infer_node index table d = Some fact)
+  : node_ordinals limit next d.
+Proof.
+  destruct d as [i | i j | i j j']; unfold infer_node in CHECK.
+  all: destruct (NMap.lookup i index) as [rho | ] eqn: IDX; [ | discriminate].
+  all: obtain BOUND with IDX by rule_ordinal.
+  all: destruct rho as [q X q' | q X q' Y | q X q' Y Y']; simpl in CHECK |- *; try discriminate.
+  - exact BOUND.
+  - destruct (pop_target table j (q', Y)) as [q'' | ] eqn: CHILD; [ | discriminate].
+    rewrite pop_target_spec in CHILD. split; [exact BOUND | exact (ALLOCATED _ _ CHILD)].
+  - destruct (pop_target table j (q', Y)) as [q'' | ] eqn: CHILD; [ | discriminate].
+    simpl in CHECK. destruct (pop_target table j' (q'', Y')) eqn: CHILD'; [ | discriminate].
+    rewrite pop_target_spec in CHILD, CHILD'. splits; [exact BOUND | exact (ALLOCATED _ _ CHILD) | exact (ALLOCATED _ _ CHILD')].
+Qed.
+
+Lemma build_ordinals (nodes : list node) (next : N) (table : NMap.t Fact) (table' : NMap.t Fact)
+  (ALLOCATED : allocated table next)
+  (BUILD : build_table index nodes next table = Some table')
+  : (forall i, forall d, L.nth_error nodes i = Some d -> node_ordinals limit (next + N.of_nat i)%N d) /\ allocated table' (next + N.of_nat (length nodes))%N.
+Proof.
+  revert next table ALLOCATED BUILD. induction nodes as [ | d nodes IH]; intros next table ALLOCATED BUILD.
+  - injection BUILD as <-. split; [now intros [ | i] d BAD; discriminate | now rewrite N.add_0_r].
+  - simpl in BUILD. destruct (infer_node index table d) as [fact | ] eqn: CHECK; [ | discriminate].
+    assert (NEXT : allocated (NMap.insert next fact table) (N.succ next)).
+    { intros j fact' FOUND. destruct (N.eq_dec j next) as [-> | NE]; [lia | ].
+      rewrite NMap.lookup_insert_ne in FOUND by congruence. obtain BOUND with FOUND by ALLOCATED. lia.
+    }
+    obtain [NODES TABLE] with NEXT BUILD by IH. split.
+    + intros [ | i] d' LOOK.
+      * injection LOOK as <-. rewrite N.add_0_r. eapply node_ordinal; eassumption.
+      * replace (next + N.of_nat (S i))%N with (N.succ next + N.of_nat i)%N by lia. now eapply NODES.
+    + simpl length. replace (next + N.of_nat (S (length nodes)))%N with (N.succ next + N.of_nat (length nodes))%N by lia. exact TABLE.
+Qed.
+
+Lemma walk_ordinals (table : NMap.t Fact) (next : N) (path : list hop) (head : Head) (head' : Head)
+  (ALLOCATED : allocated table next)
+  (WALK : walk index table path head = Some head')
+  : L.Forall (hop_ordinals limit next) path.
+Proof.
+  revert head WALK. induction path as [ | e path IH]; intros head WALK; [econs | ].
+  simpl in WALK. destruct (infer_hop index table e) as [[h h'] | ] eqn: CHECK; [ | discriminate].
+  simpl in WALK. destruct (Prelude.eqb head h); [ | discriminate]. econs; [ | exact (IH h' WALK)].
+  destruct e as [i | i | i j]; unfold infer_hop in CHECK.
+  all: destruct (NMap.lookup i index) as [rho | ] eqn: IDX; [ | discriminate].
+  all: obtain BOUND with IDX by rule_ordinal.
+  all: destruct rho as [q X q' | q X q' Y | q X q' Y Y']; simpl in CHECK |- *; try discriminate; try exact BOUND.
+  destruct (pop_target table j (q', Y)) eqn: CHILD; [ | discriminate].
+  rewrite pop_target_spec in CHILD. split; [exact BOUND | exact (ALLOCATED _ _ CHILD)].
+Qed.
+
+(** Every rule ordinal belongs to the original table. In the i-th pop node all
+    child ordinals are strictly below i, including when both references agree. *)
+Theorem check_ordinals (initial : Head) (head : Head) (cert : t)
+  (CHECK : check rules initial head cert = true)
+  : (forall i, forall d, L.nth_error cert.(pops) i = Some d -> node_ordinals limit (N.of_nat i) d) /\ L.Forall (hop_ordinals limit (N.of_nat (length cert.(pops)))) cert.(stem) /\ L.Forall (hop_ordinals limit (N.of_nat (length cert.(pops)))) cert.(loop).
+Proof.
+  unfold check in CHECK. destruct (L.null cert.(loop)); [discriminate | ].
+  destruct (build_table index cert.(pops) 0%N NMap.empty) as [table | ] eqn: BUILD; [ | discriminate].
+  destruct (Prelude.eqb (walk index table cert.(stem) initial) (Some head)) eqn: STEM; [ | discriminate].
+  rewrite eqb_eq in STEM, CHECK.
+  assert (EMPTY : allocated NMap.empty 0%N).
+  { intros j fact FOUND. rewrite NMap.lookup_empty in FOUND. discriminate. }
+  obtain [NODES TABLE] with EMPTY BUILD by build_ordinals. splits; [exact NODES | | ].
+  - eapply walk_ordinals; [exact TABLE | exact STEM].
+  - eapply walk_ordinals; [exact TABLE | exact CHECK].
+Qed.
+
+End ORDINALS.
+
+End Compressed.
+
 End PushdownCertificate.
+
+Module PushdownCertificateDomain.
+
+Section DOMAIN.
+
+Context {Q : Type} {Sigma : Type} {Q_hasEqDec : hasEqDec Q} {Sigma_hasEqDec : hasEqDec Sigma}.
+Variable rules : list (Pushdown.rule Q Sigma).
+Variable initial head : Q * Sigma.
+
+Definition rule_controls (rho : Pushdown.rule Q Sigma) : list Q :=
+  [fst (Pushdown.rule_source rho); Pushdown.rule_target rho].
+
+Definition rule_symbols (rho : Pushdown.rule Q Sigma) : list Sigma :=
+  match rho with
+  | Pushdown.Pop _ X _ => [X]
+  | Pushdown.Replace _ X _ Y => [X; Y]
+  | Pushdown.Push _ X _ Y Y' => [X; Y; Y']
+  end.
+
+Definition controls : list Q :=
+  L.nodup Q_hasEqDec (fst initial :: fst head :: L.flat_map rule_controls rules).
+
+Definition symbols : list Sigma :=
+  L.nodup Sigma_hasEqDec (snd initial :: snd head :: L.flat_map rule_symbols rules).
+
+Definition heads : list (Q * Sigma) :=
+  L.list_prod controls symbols.
+
+Lemma heads_length
+  : length heads = length controls * length symbols.
+Proof.
+  apply L.length_prod.
+Qed.
+
+Lemma head_initial
+  : L.In initial heads.
+Proof.
+  unfold heads, controls, symbols. destruct initial as [q X]. rewrite L.in_prod_iff, !L.nodup_In. simpl. tauto.
+Qed.
+
+Lemma head_target
+  : L.In head heads.
+Proof.
+  unfold heads, controls, symbols. destruct head as [q X]. rewrite L.in_prod_iff, !L.nodup_In. simpl. tauto.
+Qed.
+
+Lemma rule_control_inside (rho : Pushdown.rule Q Sigma) (q : Q)
+  (RULE : L.In rho rules)
+  (CONTROL : L.In q (rule_controls rho))
+  : L.In q controls.
+Proof.
+  unfold controls. rewrite L.nodup_In. right; right. rewrite L.in_flat_map. now exists rho.
+Qed.
+
+Lemma rule_symbol_inside (rho : Pushdown.rule Q Sigma) (X : Sigma)
+  (RULE : L.In rho rules)
+  (SYMBOL : L.In X (rule_symbols rho))
+  : L.In X symbols.
+Proof.
+  unfold symbols. rewrite L.nodup_In. right; right. rewrite L.in_flat_map. now exists rho.
+Qed.
+
+Lemma rule_source_inside (rho : Pushdown.rule Q Sigma)
+  (RULE : L.In rho rules)
+  : L.In (Pushdown.rule_source rho) heads.
+Proof.
+  destruct rho; cbn [Pushdown.rule_source]; unfold heads; rewrite L.in_prod_iff; split.
+  all: first [eapply rule_control_inside; [exact RULE | now left] | eapply rule_symbol_inside; [exact RULE | now left]].
+Qed.
+
+Lemma pops_destination_inside (q : Q) (X : Sigma) (q' : Q)
+  (POP : Pushdown.pops rules q X q')
+  : L.In q' controls.
+Proof.
+  obtain TARGET with POP by Pushdown.pops_target. rewrite L.in_map_iff in TARGET. destruct TARGET as (rho & <- & RULE).
+  eapply rule_control_inside; [exact RULE | now right; left].
+Qed.
+
+Lemma head_source_inside (head' : Q * Sigma) (head'' : Q * Sigma)
+  (STEP : Pushdown.head_step rules head' head'')
+  : L.In head' heads.
+Proof.
+  destruct STEP.
+  - exact (rule_source_inside (Pushdown.Replace q X q' Y) RULE).
+  - exact (rule_source_inside (Pushdown.Push q X q' Y Y') RULE).
+  - exact (rule_source_inside (Pushdown.Push q X q' Y Y') RULE).
+Qed.
+
+Lemma head_target_inside (head' : Q * Sigma) (head'' : Q * Sigma)
+  (STEP : Pushdown.head_step rules head' head'')
+  : L.In head'' heads.
+Proof.
+  destruct STEP; unfold heads; rewrite L.in_prod_iff; split.
+  - eapply rule_control_inside; [exact RULE | now right; left].
+  - eapply rule_symbol_inside; [exact RULE | now right; left].
+  - eapply rule_control_inside; [exact RULE | now right; left].
+  - eapply rule_symbol_inside; [exact RULE | now right; left].
+  - eapply pops_destination_inside. exact POP.
+  - eapply rule_symbol_inside; [exact RULE | now right; right; left].
+Qed.
+
+(** A bound in terms of distinct symbols and controls, including the two
+    endpoints even when neither has an incident rule. *)
+Lemma facts_bound (facts : list ((Q * Sigma) * Q))
+  (UNIQUE : L.NoDup facts)
+  (POPS : forall q, forall X, forall q', L.In ((q, X), q') facts -> Pushdown.pops rules q X q')
+  : length facts <= length controls * length symbols * length controls.
+Proof.
+  rewrite <- heads_length, <- L.length_prod. eapply L.NoDup_incl_length; [exact UNIQUE | ].
+  intros [[q X] q'] IN. obtain POP with IN by POPS. rewrite L.in_prod_iff. split.
+  - obtain SOURCE with POP by Pushdown.pops_source. rewrite L.in_map_iff in SOURCE. destruct SOURCE as (rho & <- & RULE).
+    now eapply rule_source_inside.
+  - eapply pops_destination_inside. exact POP.
+Qed.
+
+End DOMAIN.
+
+End PushdownCertificateDomain.
+
+Module PushdownCertificateGen.
+
+Import PushdownCertificate.Compressed.
+Import BinaryTrie.
+Import DoNotations.
+#[local] Open Scope monad_scope.
+
+Section GENERATION.
+
+Context {Q : Type} {Sigma : Type} {Q_hasEqDec : hasEqDec Q} {Sigma_hasEqDec : hasEqDec Sigma}.
+Variable rules : list (Pushdown.rule Q Sigma).
+#[local] Abbreviation Head := (Q * Sigma)%type.
+#[local] Abbreviation Fact := (Head * Q)%type.
+#[local] Abbreviation index := (NMap.indexed rules).
+#[local] Abbreviation Table := (NMap.t Fact).
+#[local] Abbreviation Index := (NMap.t (Pushdown.rule Q Sigma)).
+
+(** List the destinations and their proof IDs once per source head. *)
+Definition destinations (facts : list (N * Fact)) (head : Head) : list (N * Q) :=
+  let HACK go := L.mapMaybe go facts in
+  HACK $ fun '(j, (head', q)) => if Prelude.eqb head head' then Some (j, q) else None.
+
+Lemma destinations_spec (facts : list (N * Fact)) (head : Head) (j : N) (q : Q)
+  : L.In (j, q) (destinations facts head) <-> L.In (j, (head, q)) facts.
+Proof.
+  unfold destinations, B.dollar. rewrite L.in_mapMaybe_iff. split.
+  - intros ([j' [head' q']] & MEMBER & EQ).
+    destruct (Prelude.eqb head head') eqn: SAME; [ | discriminate]. rewrite eqb_eq in SAME.
+    injection EQ as -> ->. now subst.
+  - intros MEMBER. exists (j, (head, q)). split; [exact MEMBER | ].
+    assert (EQ : Prelude.eqb head head = true) by now rewrite eqb_eq. now rewrite EQ.
+Qed.
+
+Definition roots (entries : list (N * Pushdown.rule Q Sigma)) : list node :=
+  let HACK go := L.mapMaybe go entries in
+  HACK $ fun '(i, rho) =>
+    match rho with
+    | Pushdown.Pop _ _ _ => Some (Pop i)
+    | _ => None
+    end.
+
+(** A new fact may discharge either premise of a push. The second premise
+    can be the new fact itself. *)
+Definition activate (facts : list (N * Fact)) (j : N) (fact : Fact) (entry : N * Pushdown.rule Q Sigma) : list node :=
+  let '(i, rho) := entry in
+  match rho with
+  | Pushdown.Pop _ _ _ => []
+  | Pushdown.Replace _ _ q X => if Prelude.eqb (fst fact) (q, X) then [Replace i j] else []
+  | Pushdown.Push _ _ q X X' =>
+    let lefts := if Prelude.eqb (fst fact) (q, X) then map (fun item => Push i j (fst item)) (destinations facts (snd fact, X')) else [] in
+    let rights := if Prelude.eqb (snd (fst fact)) X' then L.mapMaybe (fun item => if Prelude.eqb (snd item) (fst (fst fact)) then Some (Push i (fst item) j) else None) (destinations facts (q, X)) else [] in
+    lefts ++ rights
+  end.
+
+#[projections(primitive)]
+Record state : Type :=
+  mk_state
+  { known : list Fact
+  ; back : list node
+  ; next : N
+  ; conclusions : Table
+  ; agenda : list node
+  } as st.
+
+Definition fresh (rule_index : Index) (st : state) (d : node) : option Fact := do
+  'fact <- infer_node rule_index st.(conclusions) d;
+  if L.in_dec (fun x => fun y => B.decide (x = y)) fact st.(known) then None else Some fact.
+
+Definition pick (rule_index : Index) (st : state) : list node -> option (node * Fact * list node) :=
+  fix go (pending : list node) {struct pending} : option (node * Fact * list node) :=
+  match pending with
+  | [] => None
+  | d :: pending' =>
+    match fresh rule_index st d with
+    | Some fact => Some (d, fact, pending')
+    | None => go pending'
+    end
+  end.
+
+Lemma pick_some (st : state) (pending : list node) (d : node) (fact : Fact) (pending' : list node)
+  (PICK : pick index st pending = Some (d, fact, pending'))
+  : fresh index st d = Some fact /\ forall d', forall fact', L.In d' pending -> fresh index st d' = Some fact' -> d' = d \/ L.In d' pending'.
+Proof.
+  induction pending as [ | d' pending IH]; simpl in PICK; [discriminate | ].
+  destruct (fresh index st d') as [fact' | ] eqn: OBS.
+  - injection PICK as <- <- <-. split; [exact OBS | ]. intros d'' fact'' [<- | MEMBER] _; tauto.
+  - obtain [FOUND REST] with PICK by IH. split; [exact FOUND | ].
+    intros d'' fact'' [<- | MEMBER] FOUND'; [congruence | exact (REST d'' fact'' MEMBER FOUND')].
+Qed.
+
+Lemma pick_none (st : state) (pending : list node)
+  (NONE : pick index st pending = None)
+  : forall d, L.In d pending -> fresh index st d = None.
+Proof.
+  induction pending as [ | d pending IH]; simpl in NONE; [now intros d [] | ].
+  destruct (fresh index st d) eqn: OBS; [discriminate | ].
+  intros d' [<- | IN]; [exact OBS | now eapply IH].
+Qed.
+
+Lemma fresh_spec (st : state) (d : node) (fact : Fact)
+  : fresh index st d = Some fact <-> infer_node index st.(conclusions) d = Some fact /\ ~ L.In fact st.(known).
+Proof.
+  unfold fresh. destruct (infer_node index st.(conclusions) d) as [fact' | ]; simpl; [ | split; [discriminate | intuition discriminate]].
+  destruct (L.in_dec (fun x => fun y => B.decide (x = y)) fact' st.(known)) as [KNOWN | ABSENT].
+  - split; [discriminate | ]. intros [EQ MISSING]. injection EQ as ->. contradiction.
+  - split.
+    + intros EQ. injection EQ as ->. now split.
+    + intros [EQ _]. exact EQ.
+Qed.
+
+Definition extend (entries : list (N * Pushdown.rule Q Sigma)) (st : state) (d : node) (fact : Fact) (pending : list node) : state :=
+  let j := st.(next) in
+  let table := NMap.insert j fact st.(conclusions) in
+  let added := L.flat_map (activate (NMap.elements table) j fact) entries in
+  mk_state (fact :: st.(known)) (d :: st.(back)) (N.succ j) table (added ++ pending).
+
+Definition advance (rule_index : Index) (entries : list (N * Pushdown.rule Q Sigma)) (st : state) : state + state :=
+  match pick rule_index st st.(agenda) with
+  | Some (d, fact, pending) => inl (extend entries st d fact pending)
+  | None => inr st
+  end.
+
+Definition justified (fact : Fact) : Prop :=
+  Pushdown.pops rules (fst (fst fact)) (snd (fst fact)) (snd fact).
+
+Definition typed (table : Table) : Prop :=
+  forall j, forall fact, NMap.lookup j table = Some fact -> justified fact.
+
+Lemma indexed_member (i : N) (rho : Pushdown.rule Q Sigma)
+  (FOUND : NMap.lookup i index = Some rho)
+  : L.In rho rules.
+Proof.
+  eapply L.nth_error_In. eapply indexed_rule. exact FOUND.
+Qed.
+
+Lemma infer_typed (table : Table) (d : node) (fact : Fact)
+  (TYPED : typed table)
+  (INFER : infer_node index table d = Some fact)
+  : justified fact.
+Proof.
+  destruct d as [i | i j | i j j']; unfold infer_node in INFER;
+    destruct (NMap.lookup i index) as [rho | ] eqn: RULE; [ | discriminate | | discriminate | | discriminate];
+    obtain RULE' with RULE by indexed_member;
+    destruct rho as [q X q' | q X q' Y | q X q' Y Y']; simpl in INFER; try discriminate.
+  - injection INFER as <-. now econs.
+  - destruct (pop_target table j (q', Y)) as [q'' | ] eqn: POP; [ | discriminate].
+    injection INFER as <-. eapply Pushdown.pops_replace; [exact RULE' | ].
+    rewrite pop_target_spec in POP. exact (TYPED _ _ POP).
+  - destruct (pop_target table j (q', Y)) as [q'' | ] eqn: POP; [ | discriminate].
+    simpl in INFER.
+    destruct (pop_target table j' (q'', Y')) as [q''' | ] eqn: POP'; [ | discriminate].
+    injection INFER as <-. rewrite pop_target_spec in POP, POP'.
+    eapply Pushdown.pops_push; [exact RULE' | exact (TYPED _ _ POP) | exact (TYPED _ _ POP')].
+Qed.
+
+Lemma typed_extend (st : state) (fact : Fact)
+  (TYPED : typed st.(conclusions))
+  (FACT : justified fact)
+  : typed (NMap.insert st.(next) fact st.(conclusions)).
+Proof.
+  intros j fact' FOUND. destruct (N.eq_dec j st.(next)) as [-> | NE].
+  - rewrite NMap.lookup_insert_eq in FOUND. now injection FOUND as <-.
+  - rewrite NMap.lookup_insert_ne in FOUND by exact NE. exact (TYPED _ _ FOUND).
+Qed.
+
+Lemma advance_sn (entries : list (N * Pushdown.rule Q Sigma))
+  : forall st, typed st.(conclusions) -> SN.sn (SN.step_relation (advance index entries)) st.
+Proof.
+  intros st. pose proof (SN.finite_growth_hasSN (Pushdown.pop_domain rules) (fun fact => L.In fact st.(known))) as NORMAL.
+  remember (fun fact => L.In fact st.(known)) as seen eqn: SAME. revert st SAME.
+  induction NORMAL as [seen _ IH]. intros st -> TYPED. econs. intros st' STEP.
+  unfold SN.step_relation, advance in STEP. destruct (pick index st st.(agenda)) as [[[d fact] pending] | ] eqn: PICK; [ | discriminate].
+  injection STEP as <-. obtain [FOUND _] with PICK by pick_some. rewrite fresh_spec in FOUND. destruct FOUND as [INFER ABSENT].
+  obtain FACT with TYPED INFER by infer_typed. eapply IH with (x' := fun x => L.In x (fact :: st.(known))).
+  - eapply SN.finite_growth_intro with (x := fact).
+    + destruct fact as [[q X] q']. now eapply Pushdown.pops_inside.
+    + exact ABSENT.
+    + now left.
+    + intros x IN. now right.
+  - reflexivity.
+  - now eapply typed_extend.
+Defined.
+
+Definition initial (entries : list (N * Pushdown.rule Q Sigma)) : state :=
+  mk_state [] [] 0%N NMap.empty (roots entries).
+
+Lemma initial_typed (entries : list (N * Pushdown.rule Q Sigma))
+  : typed (initial entries).(conclusions).
+Proof.
+  intros j fact IN. change (NMap.lookup j NMap.empty = Some fact) in IN. rewrite NMap.lookup_empty in IN. discriminate.
+Qed.
+
+Definition saturate : state :=
+  let rule_index := index in
+  let entries := NMap.elements rule_index in
+  let st := initial entries in
+  SN.run (advance rule_index entries) st (SN.sn_intro_deferred 50 (fun _ : unit => advance_sn entries st (initial_typed entries))).
+
+Lemma saturate_eval
+  : SN.evaluates (advance index (NMap.elements index)) (initial (NMap.elements index)) saturate.
+Proof.
+  apply SN.run_sound.
+Qed.
+
+Lemma target_other (table : Table) (j : N) (fact : Fact) (j' : N) (head : Head)
+  (NE : j' ≠ j)
+  : pop_target (NMap.insert j fact table) j' head = pop_target table j' head.
+Proof.
+  unfold pop_target. now rewrite NMap.lookup_insert_ne.
+Qed.
+
+Lemma activate_left (facts : list (N * Fact)) (i : N) (j : N) (j' : N) (q : Q) (X : Sigma) (q' : Q) (Y : Sigma) (Y' : Sigma) (q'' : Q) (q''' : Q)
+  (CHILD : L.In (j', ((q'', Y'), q''')) facts)
+  : L.In (Push i j j') (activate facts j ((q', Y), q'') (i, Pushdown.Push q X q' Y Y')).
+Proof.
+  unfold activate. cbn [fst snd]. rewrite L.in_app_iff. left.
+  assert (EQ : Prelude.eqb (q', Y) (q', Y) = true) by now rewrite eqb_eq.
+  rewrite EQ, L.in_map_iff. exists (j', q'''). split; [reflexivity | now rewrite destinations_spec].
+Qed.
+
+Lemma activate_right (facts : list (N * Fact)) (i : N) (j : N) (j' : N) (q : Q) (X : Sigma) (q' : Q) (Y : Sigma) (Y' : Sigma) (q'' : Q) (q''' : Q)
+  (CHILD : L.In (j, ((q', Y), q'')) facts)
+  : L.In (Push i j j') (activate facts j' ((q'', Y'), q''') (i, Pushdown.Push q X q' Y Y')).
+Proof.
+  unfold activate. cbn [fst snd]. rewrite L.in_app_iff. right.
+  assert (EQ : Prelude.eqb Y' Y' = true) by now rewrite eqb_eq.
+  rewrite EQ, L.in_mapMaybe_iff. exists (j, q''). split; [now rewrite destinations_spec | ].
+  cbn [fst snd]. assert (EQ' : Prelude.eqb q'' q'' = true) by now rewrite eqb_eq. now rewrite EQ'.
+Qed.
+
+Lemma activate_covers (table : Table) (j : N) (fact : Fact) (d : node) (fact' : Fact)
+  (INFER : infer_node index (NMap.insert j fact table) d = Some fact')
+  : infer_node index table d = Some fact' \/ L.In d (L.flat_map (activate (NMap.elements (NMap.insert j fact table)) j fact) (NMap.elements index)).
+Proof.
+  destruct d as [i | i k | i k k']; unfold infer_node in INFER |- *;
+    destruct (NMap.lookup i index) as [rho | ] eqn: RULE; [ | discriminate | | discriminate | | discriminate].
+  all: assert (MEMBER : L.In (i, rho) (NMap.elements index)) by now rewrite NMap.elements_spec.
+  all: destruct rho as [q X q' | q X q' Y | q X q' Y Y']; simpl in INFER |- *; try discriminate.
+  - now left.
+  - destruct (N.eq_dec k j) as [-> | NE]; [ | left; now rewrite target_other in INFER].
+    destruct (pop_target (NMap.insert j fact table) j (q', Y)) as [q'' | ] eqn: POP; [ | discriminate].
+    rewrite pop_target_spec in POP. rewrite NMap.lookup_insert_eq in POP. injection POP as ->.
+    right. rewrite L.in_flat_map. eexists; split; [exact MEMBER | ].
+    unfold activate. cbn [fst snd]. assert (EQ : Prelude.eqb (q', Y) (q', Y) = true) by now rewrite eqb_eq. rewrite EQ. now left.
+  - destruct (pop_target (NMap.insert j fact table) k (q', Y)) as [q'' | ] eqn: POP; [ | discriminate]. simpl in INFER.
+    destruct (pop_target (NMap.insert j fact table) k' (q'', Y')) as [q''' | ] eqn: POP'; [ | discriminate].
+    destruct (N.eq_dec k j) as [-> | NE].
+    + right. rewrite L.in_flat_map. eexists; split; [exact MEMBER | ]. rewrite pop_target_spec in POP, POP'.
+      rewrite NMap.lookup_insert_eq in POP. injection POP as ->. apply activate_left with (q''' := q'''). now rewrite NMap.elements_spec.
+    + destruct (N.eq_dec k' j) as [-> | NE'].
+      * right. rewrite L.in_flat_map. eexists; split; [exact MEMBER | ]. rewrite pop_target_spec in POP, POP'.
+        rewrite NMap.lookup_insert_eq in POP'. injection POP' as ->. apply activate_right. now rewrite NMap.elements_spec.
+      * left. rewrite target_other in POP by exact NE. rewrite target_other in POP' by exact NE'.
+        rewrite POP. simpl. now rewrite POP'.
+Qed.
+
+Lemma build_snoc (nodes : list node) (start : N) (table : Table) (table' : Table) (d : node) (fact : Fact)
+  (BUILD : build_table index nodes start table = Some table')
+  (INFER : infer_node index table' d = Some fact)
+  : build_table index (nodes ++ [d]) start table = Some (NMap.insert (start + N.of_nat (length nodes))%N fact table').
+Proof.
+  revert start table BUILD. induction nodes as [ | d' nodes IH]; intros start table BUILD.
+  - injection BUILD as <-. cbn [app build_table length]. rewrite INFER, N.add_0_r. reflexivity.
+  - cbn [app build_table] in BUILD |- *. destruct (infer_node index table d') as [fact' | ] eqn: FIRST; [ | discriminate].
+    cbn [length]. replace (start + N.of_nat (S (length nodes)))%N with (N.succ start + N.of_nat (length nodes))%N by lia.
+    now apply IH.
+Qed.
+
+#[projections(primitive)]
+Record invariant (st : state) : Prop :=
+  { consistent : build_table index (rev st.(back)) 0%N NMap.empty = Some st.(conclusions)
+  ; numbered : st.(next) = N.of_nat (length st.(back))
+  ; aligned : length st.(back) = length st.(known)
+  ; unique : L.NoDup st.(known)
+  ; bounded : forall j, forall fact, NMap.lookup j st.(conclusions) = Some fact -> (j < st.(next))%N
+  ; represented : forall fact, L.In fact st.(known) -> exists j, NMap.lookup j st.(conclusions) = Some fact
+  ; sound : typed st.(conclusions)
+  ; scheduled : forall d, forall fact, infer_node index st.(conclusions) d = Some fact -> L.In fact st.(known) \/ L.In d st.(agenda)
+  }.
+
+Lemma initial_invariant
+  : invariant (initial (NMap.elements index)).
+Proof.
+  econs; cbn [initial conclusions known back next agenda].
+  - reflexivity.
+  - reflexivity.
+  - reflexivity.
+  - econs.
+  - intros j fact LOOK. rewrite NMap.lookup_empty in LOOK. discriminate.
+  - now intros fact [].
+  - exact (initial_typed (NMap.elements index)).
+  - intros d fact INFER. right.
+    destruct d as [i | i j | i j j']; unfold infer_node in INFER;
+      destruct (NMap.lookup i index) as [rho | ] eqn: RULE; [ | discriminate | | discriminate | | discriminate];
+      destruct rho as [q X q' | q X q' Y | q X q' Y Y']; simpl in INFER; try discriminate.
+    + unfold roots, B.dollar. rewrite L.in_mapMaybe_iff. exists (i, Pushdown.Pop q X q'). split; [now rewrite NMap.elements_spec | reflexivity].
+    + unfold pop_target in INFER. rewrite NMap.lookup_empty in INFER. discriminate.
+    + unfold pop_target in INFER. rewrite NMap.lookup_empty with (key := j) in INFER. discriminate.
+Qed.
+
+Lemma invariant_step (st : state) (st' : state)
+  (VALID : invariant st)
+  (STEP : advance index (NMap.elements index) st = inl st')
+  : invariant st'.
+Proof.
+  unfold advance in STEP. destruct (pick index st st.(agenda)) as [[[d fact] pending] | ] eqn: PICK; [ | discriminate].
+  injection STEP as <-. obtain [FOUND REST] with PICK by pick_some. rewrite fresh_spec in FOUND. destruct FOUND as [INFER ABSENT].
+  destruct VALID as [BUILD NUMBER LENGTH ND BOUND REPR TYPED COVER]. econs; cbn [extend known back next conclusions agenda].
+  - rewrite NUMBER, <- L.length_rev. eapply build_snoc; [exact BUILD | exact INFER].
+  - cbn [length]. lia.
+  - cbn [length]. lia.
+  - now econs.
+  - intros j fact' LOOK. destruct (N.eq_dec j st.(next)) as [-> | NE]; [lia | ].
+    rewrite NMap.lookup_insert_ne in LOOK by exact NE. obtain SMALL with LOOK by BOUND. lia.
+  - intros fact' [<- | MEMBER]; [exists st.(next); apply NMap.lookup_insert_eq | ].
+    obtain (j & LOOK) with MEMBER by REPR. exists j. obtain SMALL with LOOK by BOUND. now rewrite NMap.lookup_insert_ne by lia.
+  - eapply typed_extend; [exact TYPED | eapply infer_typed; eauto].
+  - intros d' fact' INFER'. obtain [OLD | ADDED] with INFER' by activate_covers; [ | right; apply L.in_or_app; now left].
+    destruct (COVER _ _ OLD) as [PRESENT | MEMBER]; [left; now right | ].
+    destruct (L.in_dec (fun x => fun y => B.decide (x = y)) fact' st.(known)) as [PRESENT | MISSING]; [left; now right | ].
+    assert (FRESH : fresh index st d' = Some fact') by now rewrite fresh_spec.
+    destruct (REST _ _ MEMBER FRESH) as [-> | KEPT]; [left; left; congruence | right; apply L.in_or_app; now right].
+Qed.
+
+Lemma saturated_invariant
+  : invariant saturate /\ pick index saturate saturate.(agenda) = None.
+Proof.
+  pose proof saturate_eval as EVAL.
+  remember (initial (NMap.elements index)) as st eqn: INIT in EVAL.
+  assert (VALID : invariant st) by now subst st; apply initial_invariant. clear INIT.
+  induction EVAL as [st result STOP | st st' result STEP EVAL IH].
+  - unfold advance in STOP. destruct (pick index st st.(agenda)) as [[[d fact] pending] | ] eqn: PICK; [discriminate | ].
+    now injection STOP as <-.
+  - apply IH. eapply invariant_step; eauto.
+Qed.
+
+Corollary saturated_table
+  : build_table index (rev saturate.(back)) 0%N NMap.empty = Some saturate.(conclusions).
+Proof.
+  apply consistent. exact (proj1 saturated_invariant).
+Qed.
+
+Lemma saturated_closed (d : node) (fact : Fact)
+  (INFER : infer_node index saturate.(conclusions) d = Some fact)
+  : exists j, NMap.lookup j saturate.(conclusions) = Some fact.
+Proof.
+  destruct saturated_invariant as [VALID DONE]. eapply represented; [exact VALID | ].
+  destruct (scheduled _ VALID _ _ INFER) as [KNOWN | TODO]; [exact KNOWN | ].
+  obtain DISABLED with DONE TODO by pick_none.
+  destruct (L.in_dec (fun x => fun y => B.decide (x = y)) fact saturate.(known)) as [KNOWN | ABSENT]; [exact KNOWN | ].
+  assert (FRESH : fresh index saturate d = Some fact) by now rewrite fresh_spec. congruence.
+Qed.
+
+Lemma original_index (rho : Pushdown.rule Q Sigma)
+  (MEMBER : L.In rho rules)
+  : exists i, NMap.lookup i index = Some rho.
+Proof.
+  obtain (n & LOOK) with MEMBER by L.In_nth_error. exists (N.of_nat n). now rewrite NMap.lookup_indexed.
+Qed.
+
+Theorem saturated_pop (q : Q) (X : Sigma) (q' : Q)
+  (POP : Pushdown.pops rules q X q')
+  : exists j, NMap.lookup j saturate.(conclusions) = Some ((q, X), q').
+Proof.
+  induction POP; obtain (i & INDEX) with RULE by original_index.
+  - eapply saturated_closed with (d := Pop i). unfold infer_node. now rewrite INDEX.
+  - destruct IHPOP as [j LOOK]. rewrite <- pop_target_spec in LOOK.
+    eapply saturated_closed with (d := Replace i j). unfold infer_node. rewrite INDEX. simpl. now rewrite LOOK.
+  - destruct IHPOP1 as [j LOOK]. destruct IHPOP2 as [j' LOOK']. rewrite <- pop_target_spec in LOOK, LOOK'.
+    eapply saturated_closed with (d := Push i j j'). unfold infer_node. rewrite INDEX. simpl. rewrite LOOK. simpl. now rewrite LOOK'.
+Qed.
+
+Corollary saturated_spec (q : Q) (X : Sigma) (q' : Q)
+  : (exists j, NMap.lookup j saturate.(conclusions) = Some ((q, X), q')) <-> Pushdown.pops rules q X q'.
+Proof.
+  split; [ | apply saturated_pop]. intros [j LOOK]. exact (sound _ (proj1 saturated_invariant) _ _ LOOK).
+Qed.
+
+Corollary saturated_bound (initial : Head) (head : Head)
+  : length (rev saturate.(back)) <= length (PushdownCertificateDomain.controls rules initial head) * length (PushdownCertificateDomain.symbols rules initial head) * length (PushdownCertificateDomain.controls rules initial head).
+Proof.
+  destruct saturated_invariant as [VALID DONE]. rewrite L.length_rev, aligned by exact VALID.
+  eapply PushdownCertificateDomain.facts_bound; [exact (unique _ VALID) | ].
+  intros q X q' IN. obtain (j & LOOK) with VALID IN by represented. now rewrite <- saturated_spec; exists j.
+Qed.
+
+End GENERATION.
+
+
+Section PATHS.
+
+Context {Q : Type} {Sigma : Type} {Q_hasEqDec : hasEqDec Q} {Sigma_hasEqDec : hasEqDec Sigma}.
+Variable rules : list (Pushdown.rule Q Sigma).
+#[local] Abbreviation Head := (Q * Sigma)%type.
+#[local] Abbreviation Edge := ((Head * hop) * Head)%type.
+#[local] Abbreviation Fact := (Head * Q)%type.
+#[local] Abbreviation index := (NMap.indexed rules).
+
+(** Keep rule positions, including distinct positions with equal rules. *)
+Definition rule_hops (facts : list (N * Fact)) (entry : N * Pushdown.rule Q Sigma) : list Edge :=
+  let '(i, rho) := entry in
+  match rho with
+  | Pushdown.Pop _ _ _ => []
+  | Pushdown.Replace q X q' Y => [((q, X), ReplaceHead i, (q', Y))]
+  | Pushdown.Push q X q' Y Y' =>
+    let HACK go := ((q, X), PushFirst i, (q', Y)) :: map go (destinations facts (q', Y)) in
+    HACK $ fun '(j, q'') => ((q, X), PushSecond i j, (q'', Y'))
+  end.
+
+Definition labeled_edges (table : NMap.t Fact) : list Edge :=
+  L.flat_map (rule_hops (NMap.elements table)) (NMap.elements index).
+
+Lemma rule_index_exists (rho : Pushdown.rule Q Sigma)
+  (RULE : L.In rho rules)
+  : exists i, L.In (i, rho) (NMap.elements index).
+Proof.
+  obtain (i & FOUND) with RULE by original_index. exists i. now rewrite NMap.elements_spec.
+Qed.
+
+Lemma labeled_edge_infer (table : NMap.t Fact) (head : Head) (e : hop) (head' : Head)
+  (EDGE : L.In (head, e, head') (labeled_edges table))
+  : infer_hop index table e = Some (head, head') /\ L.In head (map Pushdown.rule_source rules).
+Proof.
+  unfold labeled_edges in EDGE. rewrite L.in_flat_map in EDGE. destruct EDGE as ([i rho] & IN & EDGE).
+  rewrite NMap.elements_spec in IN. obtain AT with IN by indexed_rule. obtain RULE with AT by L.nth_error_In.
+  destruct rho as [q X q' | q X q' Y | q X q' Y Y']; simpl in EDGE; [contradiction | | ].
+  - destruct EDGE as [EQ | []]. injection EQ as <- <- <-. split.
+    + unfold infer_hop. now rewrite IN.
+    + exact (in_map Pushdown.rule_source _ _ RULE).
+  - destruct EDGE as [EQ | EDGE].
+    + injection EQ as <- <- <-. split; [unfold infer_hop; now rewrite IN | exact (in_map Pushdown.rule_source _ _ RULE)].
+    + rewrite in_map_iff in EDGE. destruct EDGE as ([j q''] & EQ & FOUND). injection EQ as <- <- <-.
+      rewrite destinations_spec, NMap.elements_spec in FOUND. rewrite <- pop_target_spec in FOUND.
+      split; [ | exact (in_map Pushdown.rule_source _ _ RULE)]. unfold infer_hop. rewrite IN. simpl. now rewrite FOUND.
+Qed.
+
+Lemma labeled_edges_complete (table : NMap.t Fact) (head : Head) (head' : Head)
+  (POPS : forall q, forall X, forall q', Pushdown.pops rules q X q' -> exists j, NMap.lookup j table = Some ((q, X), q'))
+  (STEP : Pushdown.head_step rules head head')
+  : LabeledSearch.edge (labeled_edges table) head head'.
+Proof.
+  destruct STEP as [q X q' Y RULE | q X q' Y Y' RULE | q X q' Y Y' q'' RULE POP].
+  - obtain (i & IN) with RULE by rule_index_exists. exists (ReplaceHead i). unfold labeled_edges. rewrite L.in_flat_map.
+    exists (i, Pushdown.Replace q X q' Y). split; [exact IN | now left].
+  - obtain (i & IN) with RULE by rule_index_exists. exists (PushFirst i). unfold labeled_edges. rewrite L.in_flat_map.
+    exists (i, Pushdown.Push q X q' Y Y'). split; [exact IN | now left].
+  - obtain (i & IN) with RULE by rule_index_exists. obtain (j & FOUND) with POP by POPS.
+    exists (PushSecond i j). unfold labeled_edges. rewrite L.in_flat_map. exists (i, Pushdown.Push q X q' Y Y').
+    split; [exact IN | ]. right. rewrite in_map_iff. exists (j, q''). split; [reflexivity | ]. now rewrite destinations_spec, NMap.elements_spec.
+Qed.
+
+Lemma check_walk (table : NMap.t Fact) (initial : Head) (path : list hop) (head : Head)
+  (PATH : LabeledSearch.walk (labeled_edges table) initial path head)
+  : walk index table path initial = Some head.
+Proof.
+  induction PATH as [v | v e v' labels v'' EDGE REST IH]; [reflexivity | ].
+  obtain [INFER _] with EDGE by labeled_edge_infer. simpl. rewrite INFER. simpl.
+  assert (SAME : Prelude.eqb v v = true) by now rewrite eqb_eq. now rewrite SAME.
+Qed.
+
+Definition assemble (nodes : list node) (table : NMap.t Fact) (initial : Head) (head : Head) : option t := do
+  '(stem, loop) <- LabeledSearch.paths (labeled_edges table) initial head;
+  ret (mk nodes stem loop).
+
+Lemma assemble_complete (nodes : list node) (table : NMap.t Fact) (initial : Head) (head : Head)
+  (POPS : forall q, forall X, forall q', Pushdown.pops rules q X q' -> exists j, NMap.lookup j table = Some ((q, X), q'))
+  (REACHED : rtc (Pushdown.head_step rules) initial head)
+  (CYCLE : positive_steps (Pushdown.head_step rules) head head)
+  : exists cert, assemble nodes table initial head = Some cert.
+Proof.
+  assert (STEP : forall h, forall h', Pushdown.head_step rules h h' -> LabeledSearch.edge (labeled_edges table) h h') by now intros; eapply labeled_edges_complete; eassumption.
+  assert (REACH' : rtc (LabeledSearch.edge (labeled_edges table)) initial head) by exact (rtc_map _ id _ _ STEP REACHED).
+  assert (CYCLE' : positive_steps (LabeledSearch.edge (labeled_edges table)) head head) by exact (positive_steps_map _ id _ _ STEP CYCLE).
+  obtain (u & v & FOUND & _) with REACH' CYCLE' by LabeledSearch.paths_complete.
+  exists (mk nodes u v). unfold assemble. now rewrite FOUND.
+Qed.
+
+Definition records (cert : t) : nat :=
+  length cert.(pops) + length cert.(stem) + length cert.(loop).
+
+Definition record_bound (initial : Head) (head : Head) : nat :=
+  let c := length (PushdownCertificateDomain.controls rules initial head) in
+  let g := length (PushdownCertificateDomain.symbols rules initial head) in
+  c * g * c + 2 * (c * g) - 1.
+
+Lemma assemble_sound (nodes : list node) (table : NMap.t Fact) (initial : Head) (head : Head) (cert : t)
+  (TABLE : build_table index nodes 0%N NMap.empty = Some table)
+  (FOUND : assemble nodes table initial head = Some cert)
+  : check rules initial head cert = true /\ records cert <= length nodes + 2 * length (PushdownCertificateDomain.heads rules initial head) - 1.
+Proof.
+  unfold assemble in FOUND. destruct (LabeledSearch.paths (labeled_edges table) initial head) as [[u v] | ] eqn: PATHS; [ | discriminate].
+  injection FOUND as <-. set (domain := PushdownCertificateDomain.heads rules initial head).
+  assert (ROOT : L.In head domain) by apply PushdownCertificateDomain.head_target.
+  assert (SOURCES : forall h, forall e, forall h', L.In (h, e, h') (labeled_edges table) -> L.In h domain).
+  { intros h e h' EDGE. obtain [_ IN] with EDGE by labeled_edge_infer. rewrite in_map_iff in IN.
+    destruct IN as (rho & <- & RULE). now apply PushdownCertificateDomain.rule_source_inside.
+  }
+  obtain (WALK & WALK' & NONEMPTY & LEN & LEN') with ROOT SOURCES PATHS by LabeledSearch.paths_bound. split.
+  - eapply check_intro with (table := table); [exact TABLE | now apply check_walk | now apply check_walk | exact NONEMPTY].
+  - unfold records. simpl. fold domain. lia.
+Qed.
+
+End PATHS.
+
+Section ISSUE.
+
+Context {Q : Type} {Sigma : Type} {Q_hasEqDec : hasEqDec Q} {Sigma_hasEqDec : hasEqDec Sigma}.
+Variable rules : list (Pushdown.rule Q Sigma).
+#[local] Abbreviation Head := (Q * Sigma)%type.
+
+(** Saturate once, then share the numbered pop facts between both paths. *)
+Definition issue (initial : Head) (head : Head) : option t :=
+  let st := saturate rules in
+  assemble rules (L.rev_append st.(back) []) st.(conclusions) initial head.
+
+Lemma issue_sound (initial : Head) (head : Head) (cert : t)
+  (ISSUED : issue initial head = Some cert)
+  : check rules initial head cert = true /\ records cert <= record_bound rules initial head.
+Proof.
+  unfold issue in ISSUED. rewrite L.rev_append_rev, L.app_nil_r in ISSUED.
+  pose proof (saturated_table rules) as TABLE. obtain [CHECK LEN] with TABLE ISSUED by assemble_sound.
+  split; [exact CHECK | ]. pose proof (saturated_bound rules initial head) as POPS.
+  unfold record_bound. rewrite PushdownCertificateDomain.heads_length in LEN. lia.
+Qed.
+
+Lemma issue_complete (initial : Head) (head : Head)
+  (REACHED : rtc (Pushdown.head_step rules) initial head)
+  (CYCLE : positive_steps (Pushdown.head_step rules) head head)
+  : exists cert, issue initial head = Some cert.
+Proof.
+  unfold issue. eapply assemble_complete; [apply saturated_pop | exact REACHED | exact CYCLE].
+Qed.
+
+Definition generate (initial : Head) (head : Head) (REACHED : rtc (Pushdown.head_step rules) initial head) (CYCLE : positive_steps (Pushdown.head_step rules) head head) : {cert : t | check rules initial head cert = true}.
+Proof.
+  destruct (issue initial head) as [cert | ] eqn: ISSUED.
+  - exists cert. exact (proj1 (issue_sound initial head cert ISSUED)).
+  - exfalso. obtain (cert & SOME) with REACHED CYCLE by issue_complete. congruence.
+Defined.
+
+Corollary generate_bound (initial : Head) (head : Head)
+  (REACHED : rtc (Pushdown.head_step rules) initial head)
+  (CYCLE : positive_steps (Pushdown.head_step rules) head head)
+  : records (proj1_sig (generate initial head REACHED CYCLE)) <= record_bound rules initial head.
+Proof.
+  unfold generate. generalize (issue_sound initial head), (issue_complete initial head REACHED CYCLE).
+  destruct (issue initial head) as [cert | ]; intros SOUND [cert' SOME]; [ | discriminate]. exact (proj2 (SOUND cert eq_refl)).
+Qed.
+
+Theorem bounded_check_heads_iff (initial : Head) (head : Head)
+  : (exists cert, check rules initial head cert = true /\ records cert <= record_bound rules initial head) <-> rtc (Pushdown.head_step rules) initial head /\ positive_steps (Pushdown.head_step rules) head head.
+Proof.
+  split.
+  - intros (cert & CHECK & _). obtain OLD with CHECK by check_expand. exact (PushdownCertificate.check_heads rules initial head _ OLD).
+  - intros [REACHED CYCLE]. obtain (cert & ISSUED) with REACHED CYCLE by issue_complete.
+    exists cert. now apply issue_sound.
+Qed.
+
+Corollary bounded_check_iff (initial : Head) (head : Head)
+  : (exists cert, check rules initial head cert = true /\ records cert <= record_bound rules initial head) <-> exists cert, PushdownCertificate.check rules initial head cert = true.
+Proof.
+  now rewrite bounded_check_heads_iff, PushdownCertificate.check_heads_iff.
+Qed.
+
+Theorem issue_iff (initial : Head) (head : Head)
+  : (exists cert, issue initial head = Some cert) <-> exists old, PushdownCertificate.check rules initial head old = true.
+Proof.
+  rewrite <- bounded_check_iff. split.
+  - intros (cert & ISSUED). exists cert. now apply issue_sound.
+  - rewrite bounded_check_heads_iff. intros [REACHED CYCLE]. now apply issue_complete.
+Qed.
+
+End ISSUE.
+
+End PushdownCertificateGen.
 
 Module DemandPop.
 

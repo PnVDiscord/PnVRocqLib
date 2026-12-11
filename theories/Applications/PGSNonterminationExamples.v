@@ -1,6 +1,8 @@
+Require Import Stdlib.NArith.NArith.
 Require Import PnV.Prelude.Prelude.
 Require Import PnV.Prelude.X.
 Require Import PnV.Control.CFGrammar.
+Require Import PnV.Data.BinaryTrie.
 Require Import PnV.Data.Automata.
 Require Import PnV.System.PGS.
 
@@ -156,5 +158,184 @@ Proof.
   destruct diagnose_unit_grammar as (cert & P & REPORT & _).
   rewrite <- build_prepared_diagnostic_erases, REPORT. reflexivity.
 Qed.
+
+Definition compressed_diagnosis (P : Parser nat nat) : option (list nat * bool) :=
+  match diagnose_termination_compressed P with
+  | inl _ => None
+  | inr (@exist _ _ cert _) => Some (SharedWord.contents (Negative.Compressed.input P cert), Negative.Compressed.check P cert)
+  end.
+
+Example compressed_eof_pump
+  : compressed_diagnosis eof_loop = Some ([], true).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example compressed_shifted_pump
+  : compressed_diagnosis shifted_loop = Some ([0; 1], true).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example compressed_unreachable_pump
+  : compressed_diagnosis unreachable_loop = None.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example compressed_shift_terminates
+  : compressed_diagnosis shifting_table = None.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example compressed_unit_grammar
+  : exists cert, exists P, build_prepared_diagnostic_compressed unit_grammar = inr (inl cert) /\ build unit_grammar = inr P /\ Negative.Compressed.check P cert = true /\ SharedWord.contents (Negative.Compressed.input P cert) = [0; 1].
+Proof.
+  eexists. eexists. splits; vm_compute; reflexivity.
+Qed.
+
+Module Doubling.
+
+Import PushdownCertificate.
+
+(** Each occurrence of symbol [S j] pushes two copies of [j]. The bottom
+    symbol is exposed only after both copies have been removed. *)
+Definition rules (n : nat) : list (Pushdown.rule nat nat) :=
+  let pushes := L.map (fun j => Pushdown.Push 0 (S j) 0 j j) (L.seq 0 n) in
+  Pushdown.Pop 0 0 0 :: pushes ++ [Pushdown.Push 0 (S n) 0 n (S (S n)); Pushdown.Replace 0 (S (S n)) 0 (S (S n))].
+
+Definition node (j : nat) : Compressed.node :=
+  let previous := N.of_nat j in Compressed.Push (N.succ previous) previous previous.
+
+Definition certificate (n : nat) : Compressed.t :=
+  let i := N.of_nat n in
+  Compressed.mk (Compressed.Pop 0%N :: L.map node (L.seq 0 n)) [Compressed.PushSecond (N.succ i) i] [Compressed.ReplaceHead (N.succ (N.succ i))].
+
+Definition checked (n : nat) : bool :=
+  Compressed.check (rules n) (0, S n) (0, S (S n)) (certificate n).
+
+Definition stem_length (cert : Compressed.t) : N :=
+  let one := fun _ : N => 1%N in
+  let table := Compressed.fold_nodes one N.add 0%N cert.(Compressed.pops) 0%N BinaryTrie.NMap.empty in
+  Compressed.fold_path one N.add 0%N table cert.(Compressed.stem).
+
+Lemma stem_length_spec (cert : Compressed.t)
+  : N.of_nat (length (PushdownCertificate.stem (Compressed.expand cert))) = stem_length cert.
+Proof.
+  set (R := fun xs : list nat => fun n : N => N.of_nat (length xs) = n).
+  assert (JOIN : forall x, forall x', forall n, forall n', R x n -> R x' n' -> R (x ++ x') (n + n')%N).
+  { unfold R. intros x x' n n' <- <-. now rewrite L.length_app, Nat2N.inj_add. }
+  unfold stem_length, Compressed.expand. cbn [PushdownCertificate.stem].
+  eapply Compressed.fold_path_fusion with (R := R); [reflexivity | exact JOIN | reflexivity | ].
+  eapply Compressed.fold_nodes_fusion; [reflexivity | exact JOIN | ]. apply Compressed.related_empty. reflexivity.
+Qed.
+
+Example trillion_step_stem
+  : checked 40 = true /\ length (certificate 40).(Compressed.pops) = 41 /\ N.of_nat (length (PushdownCertificate.stem (Compressed.expand (certificate 40)))) = 2199023255552%N.
+Proof.
+  rewrite stem_length_spec. vm_compute. now splits.
+Qed.
+
+Definition issued_lengths (n : nat) : option (nat * nat * nat * N) :=
+  fmap (fun cert => (length cert.(Compressed.pops), length cert.(Compressed.stem), length cert.(Compressed.loop), stem_length cert)) (PushdownCertificateGen.issue (rules n) (0, S n) (0, S (S n))).
+
+Example issue_trillion_step_stem
+  : issued_lengths 40 = Some (41, 1, 1, 2199023255552%N).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+(** All trillion steps are silent. Restoring the final lookahead needs only the
+    compressed node table and the singleton output. *)
+Example silent_stem_input
+  : SharedWord.contents (PushdownWord.project (fun _ => @None nat) (certificate 40) [0]) = [0].
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example shared_witness_replays
+  : PushdownCertificate.check (rules 6) (0, 7) (0, 8) (Compressed.expand (certificate 6)) = true.
+Proof.
+  apply Compressed.check_expand. vm_compute. reflexivity.
+Qed.
+
+Definition with_pops (nodes : list Compressed.node) : Compressed.t :=
+  Compressed.mk nodes (certificate 1).(Compressed.stem) (certificate 1).(Compressed.loop).
+
+Example forward_reference_rejected
+  : Compressed.check (rules 1) (0, 2) (0, 3) (with_pops [Compressed.Push 1 1 1; Compressed.Pop 0]) = false.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example wrong_pop_signature_rejected
+  : Compressed.check (rules 1) (0, 2) (0, 3) (Compressed.mk (certificate 1).(Compressed.pops) [Compressed.PushSecond 2 0] (certificate 1).(Compressed.loop)) = false.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example unknown_index_rejected
+  : Compressed.check (rules 1) (0, 2) (0, 3) (with_pops [Compressed.Pop 1000000000000]) = false.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example empty_loop_rejected
+  : Compressed.check (rules 1) (0, 2) (0, 3) (Compressed.mk (certificate 1).(Compressed.pops) (certificate 1).(Compressed.stem) []) = false.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example loop_starts_at_its_own_head
+  : Compressed.check (rules 1) (0, 2) (0, 3) (Compressed.mk (certificate 1).(Compressed.pops) (certificate 1).(Compressed.stem) (certificate 1).(Compressed.stem)) = false.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+End Doubling.
+
+Module SharedWordAccess.
+
+Import SharedWord.
+
+Variant letter : Type :=
+  | a
+  | b.
+
+Definition doubled : SharedWord.t letter :=
+  let copies := L.map (fun j => let r := Reference (N.of_nat j) in [r; r]) (L.seq 0 40) in
+  SharedWord.mk ([Literal a] :: copies) [Reference 40; Literal b].
+
+Example doubling_boundaries
+  : size doubled = 124 /\ expanded_length doubled = 1099511627777%N /\ L.map (SharedWord.nth doubled) [0%N; (2 ^ 40 - 1)%N; (2 ^ 40)%N; (2 ^ 40 + 1)%N] = [Some a; Some a; Some b; None].
+Proof.
+  vm_compute. now splits.
+Qed.
+
+Definition agrees_with_contents (word : SharedWord.t letter) : Prop :=
+  let xs := contents word in
+  let positions := L.seq 0 (S (length xs)) in
+  (expanded_length word, L.map (fun i => SharedWord.nth word (N.of_nat i)) positions) = (N.of_nat (length xs), L.map (L.nth_error xs) positions).
+
+Example self_reference
+  : agrees_with_contents (SharedWord.mk [[Reference 0; Literal a]; [Literal b; Reference 0]] [Reference 1]).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example forward_reference
+  : agrees_with_contents (SharedWord.mk [[Reference 1; Literal a]; [Literal b]] [Reference 0; Reference 1]).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example missing_root_reference
+  : agrees_with_contents (SharedWord.mk [[Literal a]] [Reference 1; Reference 0; Literal b]).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+End SharedWordAccess.
 
 End PGSNonterminationExamples.

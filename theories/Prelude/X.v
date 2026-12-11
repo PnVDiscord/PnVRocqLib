@@ -27,7 +27,26 @@ Infix "&" := MP (at level 90, left associativity).
 
 Notation "lhs ≠ rhs" := (~ (lhs = rhs)) : type_scope.
 
-Reserved Notation "↑ x" (at level 45, right associativity).
+#[universes(polymorphic=yes)]
+Class hasUnion@{u | } (A : Type@{u}) : Type@{u} :=
+  cup : A -> A -> A.
+
+#[global] Hint Mode hasUnion ! : typeclass_instances.
+#[global] Infix "∪" := cup.
+
+#[universes(polymorphic=yes)]
+Class hasIntersection@{u | } (A : Type@{u}) : Type@{u} :=
+  cap : A -> A -> A.
+
+#[global] Hint Mode hasIntersection ! : typeclass_instances.
+#[global] Infix "∩" := cap.
+
+#[universes(polymorphic=yes)]
+Class hasEmpty@{u | } (A : Type@{u}) : Type@{u} :=
+  emptyset : A.
+
+#[global] Hint Mode hasEmpty ! : typeclass_instances.
+#[global] Notation "∅" := emptyset.
 
 Ltac done :=
   des; subst; done!.

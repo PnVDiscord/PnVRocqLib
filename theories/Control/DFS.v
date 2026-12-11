@@ -4,6 +4,7 @@ Require Import PnV.Prelude.X.
 Require Import PnV.Prelude.PnVTacs.
 Require Import PnV.Data.BinaryTrie.
 Require Import PnV.Data.Graph.
+Require Import PnV.Control.Monad.
 
 Import BinaryTrie.
 
@@ -609,3 +610,388 @@ Proof.
 Qed.
 End GLOBAL.
 End BinaryFiniteDigraphGlobal.
+
+Module LabeledSearch.
+
+Import DoNotations.
+#[local] Open Scope monad_scope.
+
+Section SEARCH.
+
+Context {V : Type} {Label : Type} {V_hasEqDec : hasEqDec V}.
+#[local] Abbreviation Edge := ((V * Label) * V)%type.
+#[local] Abbreviation Row := (V * list Label)%type.
+Variable edges : list Edge.
+
+Variant edge (v : V) (v' : V) : Prop :=
+  | edge_intro (label : Label)
+    (EDGE : L.In ((v, label), v') edges).
+
+Inductive walk : V -> list Label -> V -> Prop :=
+  | walk_nil (v : V)
+    : walk v [] v
+  | walk_cons (v : V) (label : Label) (v' : V) (labels : list Label) (v'' : V)
+    (EDGE : L.In ((v, label), v') edges)
+    (REST : walk v' labels v'')
+    : walk v (label :: labels) v''.
+
+Lemma lookup_member (rows : list Row) (v : V) (labels : list Label)
+  (FOUND : L.lookup v rows = Some labels)
+  : L.In (v, labels) rows.
+Proof.
+  induction rows as [ | [v' labels'] rows IH]; simpl in FOUND; [discriminate | ].
+  destruct (B.decide (v = v')) as [-> | NE].
+  - injection FOUND as <-. now left.
+  - right. now eapply IH.
+Qed.
+
+Lemma lookup_absent (rows : list Row) (v : V)
+  : L.lookup v rows = None <-> ~ L.In v (map fst rows).
+Proof.
+  induction rows as [ | [v' labels] rows IH]; simpl; [tauto | ].
+  destruct (B.decide (v = v')) as [-> | NE]; [intuition discriminate | ].
+  rewrite IH. intuition congruence.
+Qed.
+
+Definition add_incoming (e : Edge) : list (V * list Edge) -> list (V * list Edge) :=
+  fix go (rows : list (V * list Edge)) {struct rows} : list (V * list Edge) :=
+  match rows with
+  | [] => [(snd e, [e])]
+  | (v, es) :: rows' => if V_hasEqDec (snd e) v then (v, e :: es) :: rows' else (v, es) :: go rows'
+  end.
+
+Definition incoming : list (V * list Edge) :=
+  L.fold_right add_incoming [] edges.
+
+Definition predecessors (rows : list (V * list Edge)) : list Row -> list Edge :=
+  L.flat_map (fun row : Row => maybe [] id (L.lookup (fst row) rows)).
+
+Lemma incoming_add (e : Edge) (rows : list (V * list Edge)) (v : V) (e' : Edge)
+  : L.In e' (maybe [] id (L.lookup v (add_incoming e rows))) <-> (v = snd e /\ e' = e) \/ L.In e' (maybe [] id (L.lookup v rows)).
+Proof.
+  induction rows as [ | [w es] rows IH]; simpl.
+  - destruct (B.decide (v = snd e)); simpl; intuition congruence.
+  - destruct (V_hasEqDec (snd e) w) as [EQ | NE]; simpl.
+    + destruct (B.decide (v = w)) as [-> | NE']; simpl; intuition congruence.
+    + destruct (B.decide (v = w)) as [-> | NE']; [intuition congruence | apply IH].
+Qed.
+
+Lemma incoming_spec (v : V) (e : Edge)
+  : L.In e (maybe [] id (L.lookup v incoming)) <-> L.In e edges /\ snd e = v.
+Proof.
+  unfold incoming. induction edges as [ | e' edges' IH]; [simpl; tauto | ].
+  cbn [L.fold_right]. rewrite incoming_add, IH. simpl. intuition congruence.
+Qed.
+
+Lemma predecessors_spec (front : list Row) (e : Edge)
+  : L.In e (predecessors incoming front) <-> L.In e edges /\ L.In (snd e) (map fst front).
+Proof.
+  unfold predecessors. rewrite L.in_flat_map, L.in_map_iff. split.
+  - intros ([v labels] & IN & EDGE). rewrite incoming_spec in EDGE. destruct EDGE as [EDGE ->].
+    split; [exact EDGE | ]. now exists (v, labels).
+  - intros (EDGE & [v labels] & EQ & IN). exists (v, labels). split; [exact IN | ].
+    rewrite incoming_spec. split; [exact EDGE | now symmetry].
+Qed.
+
+(** Every new word shares its tail with the previous layer. Equal sources are
+    inserted just once, even when several labeled edges lead to that layer. *)
+Definition extend (front : list Row) : list Edge -> list Row -> list Row :=
+  fix go (todo : list Edge) (seen : list Row) {struct todo} : list Row :=
+  match todo with
+  | [] => seen
+  | ((v, label), v') :: todo' =>
+    match L.lookup v' front with
+    | None => go todo' seen
+    | Some labels =>
+      match L.lookup v seen with
+      | Some _ => go todo' seen
+      | None => go todo' ((v, label :: labels) :: seen)
+      end
+    end
+  end.
+
+Lemma extend_keys (front : list Row) (todo : list Edge) (seen : list Row) (v : V)
+  : L.In v (map fst (extend front todo seen)) <-> L.In v (map fst seen) \/ exists label, exists v', L.In ((v, label), v') todo /\ L.In v' (map fst front).
+Proof.
+  revert seen. induction todo as [ | [[x label] y] todo IH]; intros seen; simpl.
+  - split; [now left | ]. intros [IN | (? & ? & BAD & _)]; tauto.
+  - destruct (L.lookup y front) as [labels | ] eqn: FOUND.
+    + assert (MEM : L.In y (map fst front)).
+      { obtain IN with FOUND by lookup_member. exact (in_map fst _ _ IN). }
+      destruct (L.lookup x seen) as [labels' | ] eqn: FOUND'.
+      * assert (MEM' : L.In x (map fst seen)).
+        { obtain IN with FOUND' by lookup_member. exact (in_map fst _ _ IN). }
+        rewrite IH. split.
+        { intros [IN | (l & w & IN & IN')]; [now left | ]. right. exists l, w. now splits; try right. }
+        { intros [IN | (l & w & [EQ | IN] & IN')]; [now left | | now right; exists l, w]. injection EQ as -> -> ->. now left. }
+      * rewrite IH. simpl. split.
+        { intros [[EQ | IN] | (l & w & IN & IN')].
+          - subst v. right. exists label, y. now splits; try left.
+          - now left.
+          - right. exists l, w. now splits; try right.
+        }
+        { intros [IN | (l & w & [EQ | IN] & IN')]; [now left; right | | now right; exists l, w]. injection EQ as -> -> ->. now left; left. }
+    + rewrite lookup_absent in FOUND. rewrite IH. split.
+      * intros [IN | (l & w & IN & IN')]; [now left | ]. right. exists l, w. now splits; try right.
+      * intros [IN | (l & w & [EQ | IN] & IN')]; [now left | | now right; exists l, w]. injection EQ as -> -> ->. contradiction.
+Qed.
+
+Lemma predecessor_keys (front : list Row) (seen : list Row) (v : V)
+  : L.In v (map fst (extend front (predecessors incoming front) seen)) <-> L.In v (map fst seen) \/ exists label, exists v', L.In ((v, label), v') edges /\ L.In v' (map fst front).
+Proof.
+  rewrite extend_keys. split.
+  - intros [IN | (label & v' & IN & FRONT)]; [now left | ]. right. exists label, v'.
+    rewrite predecessors_spec in IN. tauto.
+  - intros [IN | (label & v' & IN & FRONT)]; [now left | ]. right. exists label, v'.
+    rewrite predecessors_spec. simpl. tauto.
+Qed.
+
+Lemma extend_suffix (front : list Row) (todo : list Edge) (seen : list Row)
+  : exists added, extend front todo seen = added ++ seen /\ L.NoDup (map fst added) /\ (forall v, L.In v (map fst added) -> ~ L.In v (map fst seen)).
+Proof.
+  revert seen. induction todo as [ | [[v label] v'] todo IH]; intros seen; simpl.
+  - exists []. simpl. splits; [reflexivity | econs | tauto].
+  - destruct (L.lookup v' front) as [labels | ]; [ | apply IH].
+    destruct (L.lookup v seen) as [labels' | ] eqn: FOUND; [apply IH | ].
+    pose proof (IH ((v, label :: labels) :: seen)) as (added & EQ & UNIQUE & FRESH).
+    rewrite lookup_absent in FOUND. exists (added ++ [(v, label :: labels)]).
+    rewrite EQ, <- app_assoc, map_app. simpl. splits; [reflexivity | | ].
+    + apply NoDup_app; repeat split; auto using NoDup_nil, NoDup_cons.
+      intros w IN [EQ' | []]. subst w. eapply FRESH; [exact IN | now left].
+    + intros w IN IN'. rewrite in_app_iff in IN. destruct IN as [IN | [<- | []]].
+      * eapply FRESH; [exact IN | now right].
+      * contradiction.
+Qed.
+
+(** Each frontier vertex is new. Its incoming row is therefore visited once
+    throughout the search. The first word stored at a source is kept. *)
+Definition step : (list Row * list Row) -> (list Row * list Row) + list Row :=
+  let HACK go := go incoming in
+  HACK $ fun rows => fun '(seen, front) =>
+  let seen' := extend front (predecessors rows front) seen in
+  match seen' with
+  | [] => inr seen
+  | (v, _) :: _ =>
+    match L.lookup v seen with
+    | Some _ => inr seen
+    | None => inl (seen', firstn (length seen' - length seen) seen')
+    end
+  end.
+
+Lemma step_view (seen : list Row) (front : list Row)
+  : exists added, extend front (predecessors incoming front) seen = added ++ seen /\ L.NoDup (map fst added) /\ (forall v, L.In v (map fst added) -> ~ L.In v (map fst seen)) /\ step (seen, front) = match added with [] => inr seen | _ :: _ => inl (added ++ seen, added) end.
+Proof.
+  pose proof (extend_suffix front (predecessors incoming front) seen) as (added & EQ & UNIQUE & FRESH).
+  exists added. splits; try assumption. unfold step, B.dollar. rewrite EQ.
+  destruct added as [ | [v labels] added].
+  - simpl. destruct seen as [ | [v labels] seen]; simpl; [reflexivity | ].
+    destruct (B.decide (v = v)); congruence.
+  - assert (NONE : L.lookup v seen = None).
+    { rewrite lookup_absent. eapply FRESH. now left. }
+    cbn [app]. rewrite NONE.
+    assert (LEN : length ((v, labels) :: added ++ seen) - length seen = length ((v, labels) :: added)).
+    { simpl length. rewrite length_app. lia. }
+    rewrite LEN.
+    f_equal. f_equal. change (firstn (length ((v, labels) :: added)) (((v, labels) :: added) ++ seen) = (v, labels) :: added).
+    now rewrite firstn_app, Nat.sub_diag, firstn_all, app_nil_r.
+Qed.
+
+Lemma step_hasSN
+  : SN.hasSN (SN.step_relation step).
+Proof.
+  eapply SN.inverse_image_hasSN with (f := fun st : list Row * list Row => fun v => L.In v (map fst (fst st))) (R' := SN.finite_growth (map (fun e : Edge => fst (fst e)) edges)).
+  - intros [seen front] st' NEXT. pose proof (step_view seen front) as (added & EQ & UNIQUE & FRESH & STEP).
+    change (step (seen, front) = inl st') in NEXT. rewrite STEP in NEXT.
+    destruct added as [ | [v labels] added]; [discriminate | ]. injection NEXT as <-.
+    assert (IN : L.In v (map fst (extend front (predecessors incoming front) seen))) by now rewrite EQ; left.
+    rewrite predecessor_keys in IN. assert (NEW : ~ L.In v (map fst seen)) by now eapply FRESH; left.
+    destruct IN as [BAD | (label & v' & IN & _)]; [contradiction | ].
+    eapply SN.finite_growth_intro with (x := v).
+    + rewrite in_map_iff. now exists ((v, label), v').
+    + exact NEW.
+    + now left.
+    + simpl. intros w MEMBER. right. rewrite map_app, in_app_iff. now right.
+  - apply SN.finite_growth_hasSN.
+Defined.
+
+Definition table (target : V) : list Row :=
+  let seed := [(target, [])] in
+  SN.run step (seed, seed) (SN.sn_intro_generator 20 step_hasSN (seed, seed)).
+
+Lemma extend_preserves (front : list Row) (todo : list Edge) (seen : list Row) (P : Row -> Prop)
+  (KNOWN : forall row, L.In row seen -> P row)
+  (NEW : forall v, forall label, forall v', forall labels, L.In ((v, label), v') todo -> L.In (v', labels) front -> P (v, label :: labels))
+  : forall row, L.In row (extend front todo seen) -> P row.
+Proof.
+  revert seen KNOWN NEW. induction todo as [ | [[v label] v'] todo IH]; intros seen KNOWN NEW; simpl; [exact KNOWN | ].
+  destruct (L.lookup v' front) as [labels | ] eqn: FOUND.
+  - destruct (L.lookup v seen); eapply IH; try exact KNOWN; try now intros; eapply NEW; eauto using in_cons.
+    intros row [<- | IN]; [ | now eapply KNOWN]. eapply NEW; [now left | now eapply lookup_member].
+  - eapply IH; [exact KNOWN | ]. intros. eapply NEW; eauto using in_cons.
+Qed.
+
+Section PROPERTIES.
+
+Variable target : V.
+Variable domain : list V.
+Hypothesis ROOT : L.In target domain.
+Hypothesis SOURCES : forall v, forall label, forall v', L.In ((v, label), v') edges -> L.In v domain.
+
+Variant invariant (seen : list Row) (front : list Row) : Prop :=
+  | invariant_intro
+    (SEED : L.In target (map fst seen))
+    (UNIQUE : L.NoDup (map fst seen))
+    (INSIDE : L.incl (map fst seen) domain)
+    (WORDS : forall v, forall labels, L.In (v, labels) seen -> walk v labels target /\ length labels < length seen)
+    (FRONT : L.incl front seen)
+    (TODO : forall v, forall v', edge v v' -> L.In v' (map fst seen) -> L.In v (map fst seen) \/ L.In v' (map fst front)).
+
+Lemma invariant_extend (seen : list Row) (front : list Row) (added : list Row)
+  (VALID : invariant seen front)
+  (EXT : extend front (predecessors incoming front) seen = added ++ seen)
+  (UNIQUE' : L.NoDup (map fst added))
+  (FRESH : forall v, L.In v (map fst added) -> ~ L.In v (map fst seen))
+  (NEW : added ≠ [])
+  : invariant (added ++ seen) added.
+Proof.
+  destruct VALID as [SEED UNIQUE INSIDE WORDS FRONT TODO]. econs.
+  - rewrite map_app, in_app_iff. now right.
+  - rewrite map_app. now apply NoDup_app.
+  - intros v MEMBER. rewrite <- EXT, predecessor_keys in MEMBER.
+    destruct MEMBER as [MEMBER | (label & v' & MEMBER & _)]; [now apply INSIDE | exact (SOURCES v label v' MEMBER)].
+  - intros v labels MEMBER.
+    assert (GROW : length seen < length (added ++ seen)).
+    { rewrite length_app. destruct added; [contradiction | simpl; lia]. }
+    rewrite <- EXT in MEMBER. eapply extend_preserves with (P := fun row => walk (fst row) (snd row) target /\ length (snd row) < length (added ++ seen)) in MEMBER.
+    + exact MEMBER.
+    + intros [v' labels'] IN. obtain [PATH LEN] with IN by WORDS. split; [exact PATH | simpl; lia].
+    + intros v' label v'' labels' EDGE IN. obtain IN' with IN by FRONT. rewrite predecessors_spec in EDGE. destruct EDGE as [EDGE _].
+      obtain [PATH LEN] with IN' by WORDS. split; [now econs 2; eauto | simpl; lia].
+  - intros row IN. rewrite in_app_iff. now left.
+  - intros v v' [label EDGE] IN. rewrite map_app, in_app_iff in IN. destruct IN as [IN | IN]; [now right | ].
+    assert (STEP : edge v v') by now exists label.
+    obtain [OLD | ACTIVE] with STEP IN by TODO; left.
+    + rewrite map_app, in_app_iff. now right.
+    + rewrite <- EXT, predecessor_keys. right. now exists label, v'.
+Qed.
+
+Theorem table_spec
+  : L.NoDup (map fst (table target)) /\ L.incl (map fst (table target)) domain /\ (forall v, forall labels, L.In (v, labels) (table target) -> walk v labels target /\ length labels < length domain) /\ (forall v, rtc edge v target -> L.In v (map fst (table target))).
+Proof.
+  set (seed := [(target, @nil Label)]).
+  pose proof (SN.run_sound step (seed, seed) (SN.sn_intro_generator 20 step_hasSN (seed, seed))) as RUN.
+  change (SN.evaluates step (seed, seed) (table target)) in RUN.
+  assert (VALID : invariant seed seed).
+  { unfold seed. econs.
+    - now left.
+    - repeat econs. tauto.
+    - intros v [<- | []]. exact ROOT.
+    - intros v labels [EQ | []]. injection EQ as <- <-. split; [econs 1 | simpl; lia].
+    - intros row IN. exact IN.
+    - intros v v' EDGE IN. now right.
+  }
+  remember (seed, seed) as st. replace seed with (fst st) in VALID at 1 by now subst st.
+  replace seed with (snd st) in VALID at 1 by now subst st. clear Heqst.
+  induction RUN as [st result STOP | st st' result NEXT REST IH].
+  - destruct st as [seen front]. simpl in VALID. destruct VALID as [SEED UNIQUE INSIDE WORDS FRONT TODO].
+    pose proof (step_view seen front) as (added & EXT & _ & _ & STEP). rewrite STEP in STOP.
+    destruct added as [ | row added]; [ | discriminate]. injection STOP as <-. simpl in EXT.
+    assert (CLOSED : forall v, forall v', edge v v' -> L.In v' (map fst seen) -> L.In v (map fst seen)).
+    { intros v v' EDGE IN. obtain [OLD | ACTIVE] with EDGE IN by TODO; [exact OLD | ].
+      destruct EDGE as [label EDGE]. rewrite <- EXT at 1. rewrite predecessor_keys. right. now exists label, v'.
+    }
+    splits; try assumption.
+    + intros v labels IN. obtain [PATH LEN] with IN by WORDS.
+      split; [exact PATH | ]. obtain LE with UNIQUE INSIDE by NoDup_incl_length. now rewrite length_map in LE; lia.
+    + intros v REACH.
+      assert (BACK : forall x, forall y, rtc edge x y -> L.In y (map fst seen) -> L.In x (map fst seen)).
+      { intros x y PATH. induction PATH; intros IN; [exact IN | ]. eapply IHPATH. eapply CLOSED; eassumption. }
+      exact (BACK v target REACH SEED).
+  - destruct st as [seen front]. simpl in VALID.
+    pose proof (step_view seen front) as (added & EXT & UNIQUE & FRESH & STEP). rewrite STEP in NEXT.
+    destruct added as [ | row added]; [discriminate | ]. injection NEXT as <-. eapply IH.
+    eapply invariant_extend with (added := row :: added) (seen := seen); eauto. discriminate.
+Qed.
+
+End PROPERTIES.
+
+Definition cycle_from (target : V) (rows : list Row) : list Edge -> option (list Label) :=
+  fix go (todo : list Edge) {struct todo} : option (list Label) :=
+  match todo with
+  | [] => None
+  | ((v, label), v') :: todo' =>
+    if V_hasEqDec target v then
+      match L.lookup v' rows with
+      | Some labels => Some (label :: labels)
+      | None => go todo'
+      end
+    else
+      go todo'
+  end.
+
+Definition paths (initial : V) (target : V) : option (list Label * list Label) := do
+  let rows := table target;
+  'stem <- L.lookup initial rows;
+  'loop <- cycle_from target rows edges;
+  ret (stem, loop).
+
+Lemma cycle_from_some (target : V) (rows : list Row) (todo : list Edge) (loop : list Label)
+  (FOUND : cycle_from target rows todo = Some loop)
+  : exists label, exists v, exists labels, L.In ((target, label), v) todo /\ L.lookup v rows = Some labels /\ loop = label :: labels.
+Proof.
+  induction todo as [ | [[v label] v'] todo IH]; simpl in FOUND; [discriminate | ].
+  destruct (V_hasEqDec target v) as [<- | NE].
+  - destruct (L.lookup v' rows) as [labels | ] eqn: LOOK.
+    + injection FOUND as <-. exists label, v', labels. splits; [now left | exact LOOK | reflexivity].
+    + obtain (label' & w & labels & IN & EQ & ->) with FOUND by IH. exists label', w, labels. now splits; try right.
+  - obtain (label' & w & labels & IN & EQ & ->) with FOUND by IH. exists label', w, labels. now splits; try right.
+Qed.
+
+Lemma cycle_from_complete (target : V) (rows : list Row) (todo : list Edge) (label : Label) (v : V)
+  (EDGE : L.In ((target, label), v) todo)
+  (IN : L.In v (map fst rows))
+  : exists loop, cycle_from target rows todo = Some loop.
+Proof.
+  induction todo as [ | [[w l] w'] todo IH]; simpl in *; [contradiction | ].
+  destruct (V_hasEqDec target w) as [<- | NE].
+  - destruct (L.lookup w' rows) as [labels | ] eqn: LOOK; [now exists (l :: labels) | ].
+    destruct EDGE as [EQ | EDGE]; [ | now eapply IH]. injection EQ as -> ->. rewrite lookup_absent in LOOK. contradiction.
+  - destruct EDGE as [EQ | EDGE]; [ | now eapply IH]. injection EQ as -> -> ->. contradiction.
+Qed.
+
+Theorem paths_bound (initial : V) (target : V) (stem : list Label) (loop : list Label) (domain : list V)
+  (ROOT : L.In target domain)
+  (SOURCES : forall v, forall label, forall v', L.In ((v, label), v') edges -> L.In v domain)
+  (FOUND : paths initial target = Some (stem, loop))
+  : walk initial stem target /\ walk target loop target /\ loop ≠ [] /\ length stem < length domain /\ length loop <= length domain.
+Proof.
+  unfold paths in FOUND. destruct (L.lookup initial (table target)) as [labels | ] eqn: STEM; [ | discriminate].
+  destruct (cycle_from target (table target) edges) as [labels' | ] eqn: LOOP; [ | discriminate]. injection FOUND as <- <-.
+  pose proof (table_spec target domain ROOT SOURCES) as (_ & _ & WORDS & _).
+  obtain IN with STEM by lookup_member. obtain [PATH LEN] with IN by WORDS.
+  obtain (label & v & rest & EDGE & LOOK & ->) with LOOP by cycle_from_some.
+  obtain IN' with LOOK by lookup_member. obtain [PATH' LEN'] with IN' by WORDS.
+  splits; try assumption; try discriminate. econs 2; eassumption.
+Qed.
+
+Theorem paths_complete (initial : V) (target : V)
+  (REACH : rtc edge initial target)
+  (CYCLE : positive_steps edge target target)
+  : exists stem, exists loop, paths initial target = Some (stem, loop) /\ walk initial stem target /\ walk target loop target /\ loop ≠ [].
+Proof.
+  set (domain := target :: map (fun e : Edge => fst (fst e)) edges).
+  assert (ROOT : L.In target domain) by now left.
+  assert (SOURCES : forall v, forall label, forall v', L.In ((v, label), v') edges -> L.In v domain).
+  { intros v label v' IN. right. rewrite in_map_iff. now exists ((v, label), v'). }
+  pose proof (table_spec target domain ROOT SOURCES) as (_ & _ & _ & COMPLETE).
+  destruct CYCLE as [v [label EDGE] REST]. obtain IN with REST by COMPLETE.
+  obtain (loop & LOOP) with EDGE IN by cycle_from_complete. obtain IN' with REACH by COMPLETE.
+  destruct (L.lookup initial (table target)) as [stem | ] eqn: STEM.
+  - assert (FOUND : paths initial target = Some (stem, loop)) by now unfold paths; rewrite STEM, LOOP.
+    obtain [PATH [PATH' [POS _]]] with ROOT SOURCES FOUND by paths_bound. exists stem, loop. now splits.
+  - rewrite lookup_absent in STEM. contradiction.
+Qed.
+
+End SEARCH.
+
+End LabeledSearch.

@@ -155,6 +155,10 @@ Qed.
 Definition empty : fpmap K V :=
   FinitePartialMap.mk [] eq_refl.
 
+#[global]
+Instance fpmap_hasEmpty : hasEmpty (fpmap K V) :=
+  empty.
+
 Theorem lookup_empty (k : K)
   : lookup k empty = None.
 Proof.
@@ -220,6 +224,38 @@ Theorem lookup_remove_ne (k : K) (m : fpmap K V) (k0 : K)
 Proof.
   rewrite !lookup_data, data_remove. unfold lookup'.
   now rewrite OrderedList.lookup_remove_ne by (try exact NE; eapply FinitePartialMap.data_isSorted).
+Qed.
+
+Definition union (m : fpmap K V) : fpmap K V -> fpmap K V :=
+  L.fold_left (fun m' => fun p => insert (fst p) (snd p) m') (FinitePartialMap.data m).
+
+#[global]
+Instance fpmap_hasUnion : hasUnion (fpmap K V) :=
+  union.
+
+Lemma lookup_fold_left_insert (k : K) (xs : list (K * V)) (m' : fpmap K V)
+  (SORTED : isSorted compare (map fst xs) = true)
+  : lookup k (L.fold_left (fun m'' => fun p => insert (fst p) (snd p) m'') xs m') = maybe (lookup k m') Some (lookup' k xs).
+Proof.
+  revert m'. induction xs as [ | [k' v'] xs IH]; intros m'; [reflexivity | ].
+  rewrite OrderedList.sorted_cons_iff in SORTED. destruct SORTED as [HEAD TAIL].
+  cbn [L.fold_left fst snd]. rewrite IH by exact TAIL. unfold lookup'. cbn [OrderedList.lookup fst].
+  destruct (compare k k') eqn: OBS.
+  - rewrite OrderedList.lookup_lt_None.
+    + simpl. rewrite lookup_compat_key with (k' := k') by now rewrite <- compare_Eq_iff. eapply lookup_insert_eq.
+    + intros [k'' v''] IN. obtain LT with (k'', v'') IN by HEAD. simpl in *.
+      rewrite compare_compatWith_eqProp with (x' := k') (y' := k'') by (reflexivity || now rewrite <- compare_Eq_iff). exact LT.
+  - rewrite OrderedList.lookup_lt_None.
+    + simpl. rewrite lookup_insert_ne; [reflexivity | ]. rewrite <- compare_Eq_iff. congruence.
+    + intros [k'' v''] IN. obtain LT with (k'', v'') IN by HEAD. simpl in *. eapply compare_Lt_trans; [exact OBS | exact LT].
+  - rewrite lookup_insert_ne; [reflexivity | ]. rewrite <- compare_Eq_iff. congruence.
+Qed.
+
+Theorem lookup_union (k : K) (m : fpmap K V) (m' : fpmap K V)
+  : lookup k (m ∪ m') = maybe (lookup k m') Some (lookup k m).
+Proof.
+  unfold cup, fpmap_hasUnion, union. rewrite lookup_fold_left_insert by eapply FinitePartialMap.data_isSorted.
+  now rewrite lookup_data with (m := m).
 Qed.
 
 #[refine]

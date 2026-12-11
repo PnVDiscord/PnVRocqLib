@@ -1,16 +1,245 @@
 Require Import Stdlib.NArith.NArith.
-Require Import Stdlib.FSets.FMapPositive.
 Require Import PnV.Prelude.X.
+
+(** A copy of [Stdlib.FSets.FMapPositive.PositiveMap] whose [t] is the template-polymorphic inductive itself, so that [NMap.t] can be universe polymorphic; the functions are the same, so [elements] keeps its order. *)
+Module PositiveMap.
+
+#[universes(template)]
+Inductive t (A : Type) : Type :=
+  | Leaf
+  | Node (l : t A) (o : option A) (r : t A).
+
+#[global] Arguments Leaf {A}.
+#[global] Arguments Node {A} l o r.
+
+Definition empty {A : Type} : t A :=
+  Leaf.
+
+Fixpoint find {A : Type} (i : positive) (m : t A) {struct i} : option A :=
+  match m with
+  | Leaf => None
+  | Node l o r =>
+    match i with
+    | xH => o
+    | xO i' => find i' l
+    | xI i' => find i' r
+    end
+  end.
+
+Fixpoint add {A : Type} (i : positive) (v : A) (m : t A) {struct i} : t A :=
+  match m with
+  | Leaf =>
+    match i with
+    | xH => Node Leaf (Some v) Leaf
+    | xO i' => Node (add i' v Leaf) None Leaf
+    | xI i' => Node Leaf None (add i' v Leaf)
+    end
+  | Node l o r =>
+    match i with
+    | xH => Node l (Some v) r
+    | xO i' => Node (add i' v l) o r
+    | xI i' => Node l o (add i' v r)
+    end
+  end.
+
+Fixpoint remove {A : Type} (i : positive) (m : t A) {struct i} : t A :=
+  match i with
+  | xH =>
+    match m with
+    | Leaf => Leaf
+    | Node Leaf _ Leaf => Leaf
+    | Node l _ r => Node l None r
+    end
+  | xO i' =>
+    match m with
+    | Leaf => Leaf
+    | Node l None Leaf =>
+      match remove i' l with
+      | Leaf => Leaf
+      | m' => Node m' None Leaf
+      end
+    | Node l o r => Node (remove i' l) o r
+    end
+  | xI i' =>
+    match m with
+    | Leaf => Leaf
+    | Node Leaf None r =>
+      match remove i' r with
+      | Leaf => Leaf
+      | m' => Node Leaf None m'
+      end
+    | Node l o r => Node l o (remove i' r)
+    end
+  end.
+
+Fixpoint append (i : positive) (j : positive) {struct i} : positive :=
+  match i with
+  | xH => j
+  | xO i' => xO (append i' j)
+  | xI i' => xI (append i' j)
+  end.
+
+Fixpoint xelements {A : Type} (m : t A) (i : positive) {struct m} : list (positive * A) :=
+  match m with
+  | Leaf => []
+  | Node l None r => xelements l (append i (xO xH)) ++ xelements r (append i (xI xH))
+  | Node l (Some x) r => xelements l (append i (xO xH)) ++ (i, x) :: xelements r (append i (xI xH))
+  end.
+
+Definition elements {A : Type} (m : t A) : list (positive * A) :=
+  xelements m xH.
+
+Lemma find_leaf {A : Type} (i : positive)
+  : find i (@Leaf A) = None.
+Proof.
+  destruct i; reflexivity.
+Qed.
+
+Lemma gempty {A : Type} (i : positive)
+  : find i (@empty A) = None.
+Proof.
+  exact (find_leaf i).
+Qed.
+
+Lemma gss {A : Type} (i : positive) (x : A) (m : t A)
+  : find i (add i x m) = Some x.
+Proof.
+  revert m. induction i as [i IH | i IH | ]; intros [ | l o r]; simpl; eauto.
+Qed.
+
+Lemma gso {A : Type} (i : positive) (j : positive) (x : A) (m : t A)
+  (NE : i ≠ j)
+  : find i (add j x m) = find i m.
+Proof.
+  revert j m NE. induction i as [i IH | i IH | ]; intros [j | j | ] [ | l o r] NE; simpl; try reflexivity.
+  all: try (rewrite IH by congruence); try (eapply find_leaf); congruence.
+Qed.
+
+Lemma remove_leaf {A : Type} (i : positive)
+  : remove i (@Leaf A) = Leaf.
+Proof.
+  destruct i; reflexivity.
+Qed.
+
+Lemma find_remove_xH {A : Type} (i : positive) (l : t A) (o : option A) (r : t A)
+  : find i (remove xH (Node l o r)) = find i (Node l None r).
+Proof.
+  destruct l, r; simpl; try reflexivity.
+  destruct i; simpl; now rewrite ?find_leaf.
+Qed.
+
+Lemma find_remove_xO {A : Type} (i : positive) (j : positive) (l : t A) (o : option A) (r : t A)
+  : find i (remove (xO j) (Node l o r)) = find i (Node (remove j l) o r).
+Proof.
+  destruct o, r; simpl; try reflexivity.
+  destruct (remove j l); simpl; try reflexivity.
+  destruct i; simpl; now rewrite ?find_leaf.
+Qed.
+
+Lemma find_remove_xI {A : Type} (i : positive) (j : positive) (l : t A) (o : option A) (r : t A)
+  : find i (remove (xI j) (Node l o r)) = find i (Node l o (remove j r)).
+Proof.
+  destruct l, o; simpl; try reflexivity.
+  destruct (remove j r); simpl; try reflexivity.
+  destruct i; simpl; now rewrite ?find_leaf.
+Qed.
+
+Lemma grs {A : Type} (i : positive) (m : t A)
+  : find i (remove i m) = None.
+Proof.
+  revert m. induction i as [i IH | i IH | ]; intros [ | l o r].
+  - rewrite remove_leaf. eapply find_leaf.
+  - rewrite find_remove_xI. simpl. eapply IH.
+  - rewrite remove_leaf. eapply find_leaf.
+  - rewrite find_remove_xO. simpl. eapply IH.
+  - reflexivity.
+  - rewrite find_remove_xH. reflexivity.
+Qed.
+
+Lemma gro {A : Type} (i : positive) (j : positive) (m : t A)
+  (NE : i ≠ j)
+  : find i (remove j m) = find i m.
+Proof.
+  revert j m NE. induction i as [i IH | i IH | ]; intros j [ | l o r] NE; [rewrite remove_leaf; reflexivity | | rewrite remove_leaf; reflexivity | | rewrite remove_leaf; reflexivity | ].
+  all: destruct j as [j | j | ]; [rewrite find_remove_xI | rewrite find_remove_xO | rewrite find_remove_xH]; simpl; try reflexivity.
+  all: try (eapply IH; congruence); congruence.
+Qed.
+
+Lemma append_xO (i : positive) (j : positive)
+  : append i (xO j) = append (append i (xO xH)) j.
+Proof.
+  induction i as [i IH | i IH | ]; simpl; congruence.
+Qed.
+
+Lemma append_xI (i : positive) (j : positive)
+  : append i (xI j) = append (append i (xI xH)) j.
+Proof.
+  induction i as [i IH | i IH | ]; simpl; congruence.
+Qed.
+
+Lemma append_xH (i : positive)
+  : append i xH = i.
+Proof.
+  induction i as [i IH | i IH | ]; simpl; congruence.
+Qed.
+
+Lemma in_xelements_iff {A : Type} (m : t A) (i : positive) (k : positive) (v : A)
+  : L.In (k, v) (xelements m i) <-> (exists j, k = append i j /\ find j m = Some v).
+Proof.
+  revert i. induction m as [ | l IHl o r IHr]; intros i.
+  - simpl. split; [tauto | intros (j & _ & FIND)]. now rewrite find_leaf in FIND.
+  - assert (MIDDLE : (exists j, k = append i j /\ find j (Node l o r) = Some v) <-> ((exists j, k = append (append i (xO xH)) j /\ find j l = Some v) \/ (k = i /\ o = Some v) \/ (exists j, k = append (append i (xI xH)) j /\ find j r = Some v))).
+    { split.
+      - intros ([j | j | ] & -> & FIND); simpl in FIND.
+        + right. right. exists j. split; [eapply append_xI | exact FIND].
+        + left. exists j. split; [eapply append_xO | exact FIND].
+        + right. left. split; [eapply append_xH | exact FIND].
+      - intros [(j & -> & FIND) | [(-> & ->) | (j & -> & FIND)]].
+        + exists (xO j). split; [symmetry; eapply append_xO | exact FIND].
+        + exists xH. split; [symmetry; eapply append_xH | reflexivity].
+        + exists (xI j). split; [symmetry; eapply append_xI | exact FIND].
+    }
+    rewrite MIDDLE. destruct o as [x | ]; cbn [xelements]; rewrite L.in_app_iff, IHl.
+    + cbn [L.In]. rewrite IHr. split.
+      * intros [IN | [EQ | IN]]; [left; exact IN | right; left; split; congruence | right; right; exact IN].
+      * intros [IN | [[-> EQ] | IN]]; [left; exact IN | right; left; congruence | right; right; exact IN].
+    + rewrite IHr. split.
+      * intros [IN | IN]; [left; exact IN | right; right; exact IN].
+      * intros [IN | [[_ EQ] | IN]]; [left; exact IN | discriminate | right; exact IN].
+Qed.
+
+Lemma elements_correct {A : Type} (m : t A) (i : positive) (v : A)
+  (FIND : find i m = Some v)
+  : L.In (i, v) (elements m).
+Proof.
+  unfold elements. rewrite in_xelements_iff. now exists i.
+Qed.
+
+Lemma elements_complete {A : Type} (m : t A) (i : positive) (v : A)
+  (IN : L.In (i, v) (elements m))
+  : find i m = Some v.
+Proof.
+  unfold elements in IN. rewrite in_xelements_iff in IN. now destruct IN as (j & -> & FIND).
+Qed.
+
+End PositiveMap.
 
 Module BinaryTrie.
 
 Module NMap.
 
-Definition t (A : Type) : Type :=
+#[universes(polymorphic=yes)]
+Definition t@{u | } (A : Type@{u}) : Type@{u} :=
   (option A * PositiveMap.t A)%type.
 
+#[global] Typeclasses Opaque t.
+
 Definition empty {A : Type} : t A :=
-  (None, PositiveMap.empty A).
+  (None, PositiveMap.empty).
+
+#[global]
+Instance t_hasEmpty {A : Type} : hasEmpty (t A) :=
+  empty.
 
 Definition lookup {A : Type} (key : N) (table : t A) : option A :=
   match key with
@@ -125,11 +354,17 @@ End NMap.
 
 Module NSet.
 
-Definition t : Type :=
+Definition t : Set :=
   NMap.t unit.
+
+#[global] Typeclasses Opaque t.
 
 Definition empty : t :=
   NMap.empty.
+
+#[global]
+Instance t_hasEmpty : hasEmpty t :=
+  empty.
 
 Definition mem (key : N) (values : t) : bool :=
   maybe false (fun _ => true) (NMap.lookup key values).
@@ -217,11 +452,18 @@ End NSet.
 
 Module HMap.
 
-Definition t (A : Type) : Type :=
+#[universes(polymorphic=yes)]
+Definition t@{u | } (A : Type@{u}) : Type@{u} :=
   NMap.t (NMap.t A).
+
+#[global] Typeclasses Opaque t.
 
 Definition empty {A : Type} : t A :=
   NMap.empty.
+
+#[global]
+Instance t_hasEmpty {A : Type} : hasEmpty (t A) :=
+  empty.
 
 Definition lookup {A : Type} (key : N * N) (table : t A) : option A :=
   maybe None (NMap.lookup (snd key)) (NMap.lookup (fst key) table).
@@ -270,7 +512,7 @@ Lemma lookup_remove_eq {A : Type} (key : N * N) (table : t A)
 Proof.
   unfold remove. destruct (NMap.lookup (fst key) table) as [row | ] eqn: ROW; simpl.
   - unfold lookup. rewrite NMap.lookup_insert_eq. simpl. eapply NMap.lookup_remove_eq.
-  - unfold lookup. now rewrite ROW.
+  - unfold lookup. now rewrite* (NMap.lookup (fst key) table) by ROW.
 Qed.
 
 Lemma lookup_remove_ne {A : Type} (key : N * N) (table : t A) (key' : N * N)
@@ -289,7 +531,7 @@ Lemma elements_spec {A : Type} (table : t A) (key : N * N) (value : A)
 Proof.
   unfold elements. rewrite L.in_flat_map. split.
   - intros ([key' row] & ROW & MEMBER). rewrite L.in_map_iff in MEMBER. destruct MEMBER as ([key'' value'] & EQ & MEMBER).
-    injection EQ as <- <-. rewrite NMap.elements_spec in ROW. rewrite NMap.elements_spec in MEMBER. unfold lookup. cbn [fst snd]. now rewrite ROW.
+    injection EQ as <- <-. rewrite NMap.elements_spec in ROW. rewrite NMap.elements_spec in MEMBER. unfold lookup. cbn [fst snd]. now rewrite* (NMap.lookup key' table) by ROW.
   - destruct key as [key key']. unfold lookup. cbn [fst snd]. destruct (NMap.lookup key table) as [row | ] eqn: ROW; simpl; [ | discriminate].
     intros MEMBER. exists (key, row). split.
     + now rewrite NMap.elements_spec.
@@ -300,11 +542,17 @@ End HMap.
 
 Module HSet.
 
-Definition t : Type :=
+Definition t : Set :=
   HMap.t unit.
+
+#[global] Typeclasses Opaque t.
 
 Definition empty : t :=
   HMap.empty.
+
+#[global]
+Instance t_hasEmpty : hasEmpty t :=
+  empty.
 
 Definition mem (key : N * N) (values : t) : bool :=
   maybe false (fun _ => true) (HMap.lookup key values).
@@ -418,3 +666,241 @@ Qed.
 End HSet.
 
 End BinaryTrie.
+
+Module SharedWord.
+
+(** A production is a short sequence of literals and references to earlier
+    productions. References enumerate the productions from zero. *)
+#[universes(template)]
+Variant symbol (A : Type) : Type :=
+  | Literal (x : A)
+  | Reference (i : N).
+
+#[global] Arguments Literal {A}.
+#[global] Arguments Reference {A}.
+
+#[universes(template), projections(primitive)]
+Record t (A : Type) : Type :=
+  mk
+  { productions : list (list (symbol A))
+  ; root : list (symbol A)
+  } as word.
+
+#[global] Arguments mk {A}.
+#[global] Arguments productions {A}.
+#[global] Arguments root {A}.
+
+Definition size {A : Type} (word : t A) : nat :=
+  length word.(root) + L.fold_right (fun rhs => Nat.add (S (length rhs))) 0 word.(productions).
+
+(** Concatenation nodes always have two nonempty children. A reference to an
+    empty production therefore costs no traversal when materializing the root. *)
+#[universes(template)]
+Inductive tree (A : Type) : Type :=
+  | Leaf (x : A)
+  | Fork (left : tree A) (right : tree A).
+
+#[global] Arguments Leaf {A}.
+#[global] Arguments Fork {A}.
+
+Definition cat {A : Type} (left : option (tree A)) (right : option (tree A)) : option (tree A) :=
+  match left, right with
+  | None, _ => right
+  | _, None => left
+  | Some left', Some right' => Some (Fork left' right')
+  end.
+
+Fixpoint emit {A : Type} (xs : tree A) (rest : list A) : list A :=
+  match xs with
+  | Leaf x => x :: rest
+  | Fork left' right' => emit left' (emit right' rest)
+  end.
+
+Definition materialize {A : Type} : option (tree A) -> list A :=
+  maybe [] (fun xs => emit xs []).
+
+Lemma emit_app {A : Type} (xs : tree A) (rest : list A)
+  : emit xs rest = emit xs [] ++ rest.
+Proof.
+  revert rest. induction xs as [x | left IH right IH']; intros rest; [reflexivity | ].
+  simpl. rewrite IH, IH'. now rewrite IH with (rest := emit right []), L.app_assoc.
+Qed.
+
+Lemma materialize_cat {A : Type} (left : option (tree A)) (right : option (tree A))
+  : materialize (cat left right) = materialize left ++ materialize right.
+Proof.
+  destruct left as [left | ], right as [right | ]; simpl; try reflexivity.
+  - apply emit_app.
+  - now rewrite L.app_nil_r.
+Qed.
+
+Definition resolve {A : Type} (table : BinaryTrie.NMap.t (option (tree A))) (s : symbol A) : option (tree A) :=
+  match s with
+  | Literal x => Some (Leaf x)
+  | Reference i => maybe None id (BinaryTrie.NMap.lookup i table)
+  end.
+
+Definition sequence {A : Type} (table : BinaryTrie.NMap.t (option (tree A))) : list (symbol A) -> option (tree A) :=
+  L.fold_right (fun s => cat (resolve table s)) None.
+
+Lemma sequence_app {A : Type} (table : BinaryTrie.NMap.t (option (tree A))) (xs : list (symbol A)) (ys : list (symbol A))
+  : materialize (sequence table (xs ++ ys)) = materialize (sequence table xs) ++ materialize (sequence table ys).
+Proof.
+  induction xs as [ | x xs IH]; [reflexivity | ].
+  change (materialize (cat (resolve table x) (sequence table (xs ++ ys))) = materialize (cat (resolve table x) (sequence table xs)) ++ materialize (sequence table ys)).
+  now rewrite !materialize_cat, IH, L.app_assoc.
+Qed.
+
+Fixpoint evaluate {A : Type} (rules : list (list (symbol A))) (next : N) (table : BinaryTrie.NMap.t (option (tree A))) : BinaryTrie.NMap.t (option (tree A)) :=
+  match rules with
+  | [] => table
+  | rhs :: rules' => evaluate rules' (N.succ next) (BinaryTrie.NMap.insert next (sequence table rhs) table)
+  end.
+
+Definition contents {A : Type} (word : t A) : list A :=
+  let table := evaluate word.(productions) 0%N BinaryTrie.NMap.empty in
+  materialize (sequence table word.(root)).
+
+Module Access.
+
+Import BinaryTrie.
+
+Section FOLD.
+
+Context {A : Type} {B : Type}.
+Variable literal : A -> B.
+Variable join : B -> B -> B.
+Variable empty : B.
+
+Definition symbol_value (table : NMap.t B) (s : symbol A) : B :=
+  match s with
+  | Literal x => literal x
+  | Reference i => maybe empty id (NMap.lookup i table)
+  end.
+
+Definition fold_sequence (table : NMap.t B) : list (symbol A) -> B :=
+  L.fold_right (fun s => join (symbol_value table s)) empty.
+
+(** Resolve each reference against the prefix available at this production. *)
+Fixpoint fold_productions (rules : list (list (symbol A))) (next : N) (table : NMap.t B) {struct rules} : NMap.t B :=
+  match rules with
+  | [] => table
+  | rhs :: rules' => fold_productions rules' (N.succ next) (NMap.insert next (fold_sequence table rhs) table)
+  end.
+
+Definition fold_word (word : t A) : B :=
+  let table := fold_productions word.(productions) 0%N NMap.empty in
+  fold_sequence table word.(root).
+
+Variable R : B -> option (tree A) -> Prop.
+Hypothesis EMPTY : R empty None.
+Hypothesis LITERAL : forall x, R (literal x) (Some (Leaf x)).
+Hypothesis JOIN : forall x, forall xs, forall x', forall xs', R x xs -> R x' xs' -> R (join x x') (cat xs xs').
+
+Definition related (table : NMap.t B) (table' : NMap.t (option (tree A))) : Prop :=
+  forall i, R (maybe empty id (NMap.lookup i table)) (maybe None id (NMap.lookup i table')).
+
+Lemma fold_sequence_spec (table : NMap.t B) (table' : NMap.t (option (tree A))) (rhs : list (symbol A))
+  (REL : related table table')
+  : R (fold_sequence table rhs) (sequence table' rhs).
+Proof.
+  induction rhs as [ | s rhs IH]; [exact EMPTY | ]. simpl. apply JOIN; [ | exact IH].
+  destruct s as [x | i]; [apply LITERAL | apply REL].
+Qed.
+
+Lemma fold_productions_spec (rules : list (list (symbol A))) (next : N) (table : NMap.t B) (table' : NMap.t (option (tree A)))
+  (REL : related table table')
+  : related (fold_productions rules next table) (evaluate rules next table').
+Proof.
+  revert next table table' REL. induction rules as [ | rhs rules IH]; intros next table table' REL; [exact REL | ].
+  simpl. apply IH. intros i. destruct (N.eq_dec i next) as [-> | NE].
+  - rewrite !NMap.lookup_insert_eq. now apply fold_sequence_spec.
+  - rewrite !NMap.lookup_insert_ne by exact NE. apply REL.
+Qed.
+
+Lemma fold_word_spec (word : t A)
+  : R (fold_word word) (sequence (evaluate word.(productions) 0%N NMap.empty) word.(root)).
+Proof.
+  unfold fold_word. apply fold_sequence_spec. apply fold_productions_spec.
+  intros i. now rewrite !NMap.lookup_empty.
+Qed.
+
+End FOLD.
+
+(** Each segment caches its length. Its lookup closure descends into precisely
+    one child at each concatenation. *)
+#[universes(template), projections(primitive)]
+Record segment (A : Type) : Type :=
+  mk_segment
+  { width : N
+  ; access : N -> option A
+  } as span.
+
+#[global] Arguments mk_segment {A}.
+#[global] Arguments width {A}.
+#[global] Arguments access {A}.
+
+Definition empty_segment {A : Type} : segment A :=
+  mk_segment 0%N (fun _ => None).
+
+Definition literal_segment {A : Type} (x : A) : segment A :=
+  mk_segment 1%N (fun n => if N.eqb n 0 then Some x else None).
+
+Definition append_segment {A : Type} (span : segment A) (span' : segment A) : segment A :=
+  let k := span.(width) in
+  mk_segment (k + span'.(width))%N (fun n => if N.ltb n k then span.(access) n else span'.(access) (n - k)%N).
+
+#[projections(primitive)]
+Record measures {A : Type} (span : segment A) (xs : option (tree A)) : Prop :=
+  { measures_length : N.of_nat (length (materialize xs)) = span.(width)
+  ; measures_nth (n : N) : span.(access) n = L.nth_error (materialize xs) (N.to_nat n)
+  }.
+
+Corollary measures_empty {A : Type}
+  : measures (@empty_segment A) None.
+Proof.
+  split; [reflexivity | ]. intros n. symmetry. rewrite L.nth_error_None. simpl. lia.
+Qed.
+
+Lemma measures_leaf {A : Type} (x : A)
+  : measures (literal_segment x) (Some (Leaf x)).
+Proof.
+  split; [reflexivity | ]. intros [ | p]; [reflexivity | ].
+  change (None = L.nth_error [x] (N.to_nat (Npos p))). symmetry. rewrite L.nth_error_None. simpl length. lia.
+Qed.
+
+Lemma measures_cat {A : Type} (span : segment A) (xs : option (tree A)) (span' : segment A) (xs' : option (tree A))
+  (LEFT : measures span xs)
+  (RIGHT : measures span' xs')
+  : measures (append_segment span span') (cat xs xs').
+Proof.
+  destruct LEFT as [WIDTH LOOK]. destruct RIGHT as [WIDTH' LOOK']. split.
+  - now rewrite materialize_cat, L.length_app, Nat2N.inj_add, WIDTH, WIDTH'.
+  - intros n. rewrite materialize_cat. simpl. destruct (N.ltb_spec0 n span.(width)) as [LT | LE].
+    + rewrite L.nth_error_app1 by lia. apply LOOK.
+    + rewrite L.nth_error_app2 by lia. rewrite LOOK'. f_equal. lia.
+Qed.
+
+End Access.
+
+Definition expanded_length {A : Type} : t A -> N :=
+  Access.fold_word (fun _ : A => 1%N) N.add 0%N.
+
+Definition nth {A : Type} (word : t A) : N -> option A :=
+  (Access.fold_word Access.literal_segment Access.append_segment Access.empty_segment word).(Access.access).
+
+Theorem expanded_length_spec {A : Type} (word : t A)
+  : N.of_nat (length (contents word)) = expanded_length word.
+Proof.
+  unfold expanded_length, contents. eapply Access.fold_word_spec with (R := fun n => fun xs => N.of_nat (length (materialize xs)) = n); try reflexivity.
+  intros n xs n' xs' <- <-. now rewrite materialize_cat, L.length_app, Nat2N.inj_add.
+Qed.
+
+Theorem nth_spec {A : Type} (word : t A) (n : N)
+  : nth word n = L.nth_error (contents word) (N.to_nat n).
+Proof.
+  unfold nth, contents. apply Access.measures_nth.
+  apply Access.fold_word_spec; [apply Access.measures_empty | apply Access.measures_leaf | apply Access.measures_cat].
+Qed.
+
+End SharedWord.

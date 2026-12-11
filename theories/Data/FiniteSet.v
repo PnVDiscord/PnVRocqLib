@@ -19,6 +19,14 @@ Definition fin_ensemble@{u | } (A : Type@{u}) : Type@{u} :=
 #[global] Typeclasses Opaque fin_ensemble.
 
 #[global]
+Instance fin_ensemble_hasUnion {A : Type} : hasUnion (fin_ensemble A) :=
+  @L.app A.
+
+#[global]
+Instance fin_ensemble_hasEmpty {A : Type} : hasEmpty (fin_ensemble A) :=
+  [].
+
+#[global]
 Instance fin_ensemble_isMonad : isMonad fin_ensemble :=
   { pure {A} (x : A) := [x]
   ; bind {A} {B} (xs : list A) (k : A -> list B) := flat_map k xs
@@ -194,6 +202,10 @@ Definition isSubsetOf (X : fset A) (Y : fset A) : Prop :=
 Definition empty : fset A :=
   FSet.mk [] eq_refl.
 
+#[global]
+Instance fset_hasEmpty : hasEmpty (fset A) :=
+  empty.
+
 Theorem in_empty_iff (x : A)
   : In x empty <-> False.
 Proof.
@@ -311,6 +323,10 @@ Qed.
 
 Definition union (X : fset A) : fset A -> fset A :=
   L.fold_left (fun Y => fun x => add x Y) (L.rev_append (FSet.data X) []).
+
+#[global]
+Instance fset_hasUnion : hasUnion (fset A) :=
+  union.
 
 Lemma union_spec (X : fset A) (Y : fset A)
   : union X Y = L.fold_right add Y (FSet.data X).

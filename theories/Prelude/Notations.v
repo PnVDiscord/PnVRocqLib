@@ -106,6 +106,14 @@ Reserved Infix "'⇒rm*'" (at level 70, no associativity).
 
 Reserved Infix " ∈* " (at level 70, no associativity).
 
+Reserved Notation "↑ x" (at level 45, right associativity).
+
+Reserved Infix "∪" (at level 50, left associativity).
+Reserved Infix "∩" (at level 50, left associativity).
+Reserved Infix "⋃" (at level 50, left associativity).
+Reserved Infix "⋂" (at level 50, left associativity).
+Reserved Notation "∅" (at level 0, no associativity).
+
 Declare Custom Entry math_mode.
 Declare Scope math_scope.
 Delimit Scope math_scope with math.

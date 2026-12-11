@@ -4,9 +4,11 @@ Require Export PnV.Prelude.SfLib.
 
 Tactic Notation "rewrite*" uconstr( t ) "by" uconstr ( H_EQ ) :=
   let lhs := fresh "lhs" in
+  let EQ := fresh "EQ" in
   set (lhs := t) in |- *;
-  match type of H_EQ with
-  | ?X = ?Y => change (lhs = Y) in H_EQ; rewrite -> H_EQ; subst lhs
+  pose proof H_EQ as EQ;
+  match type of EQ with
+  | ?X = ?Y => change (lhs = Y) in EQ; rewrite -> EQ; clear EQ; subst lhs
   end.
 
 Tactic Notation "find" simple_intropattern( p ) "by" uconstr( H ) :=

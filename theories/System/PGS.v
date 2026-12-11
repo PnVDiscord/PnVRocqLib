@@ -11,6 +11,135 @@ Require Import Stdlib.NArith.NArith.
 
 #[local] Infix "\in" := E.In : type_scope.
 
+Module PushdownWord.
+
+Import BinaryTrie.
+Import PushdownCertificate.Compressed.
+Import SharedWord.
+
+Section WORD.
+
+Context {T : Type} (label : N -> option T).
+
+Definition prefix (i : N) (xs : list (symbol T)) : list (symbol T) :=
+  maybe xs (fun t => Literal t :: xs) (label i).
+
+Definition body (d : node) : list (symbol T) :=
+  match d with
+  | Pop i => prefix i []
+  | Replace i j => prefix i [Reference j]
+  | Push i j j' => prefix i [Reference j; Reference j']
+  end.
+
+Definition edge (e : hop) : list (symbol T) :=
+  match e with
+  | ReplaceHead i | PushFirst i => prefix i []
+  | PushSecond i j => prefix i [Reference j]
+  end.
+
+Definition project (cert : PushdownCertificate.Compressed.t) (suffix : list T) : SharedWord.t T :=
+  SharedWord.mk (L.map body cert.(pops)) (L.flat_map edge cert.(stem) ++ L.map Literal suffix).
+
+Corollary prefix_length (i : N) (xs : list (symbol T))
+  : length (prefix i xs) <= S (length xs).
+Proof.
+  unfold prefix. destruct (label i); simpl; lia.
+Qed.
+
+Lemma project_size (cert : PushdownCertificate.Compressed.t) (suffix : list T)
+  : SharedWord.size (project cert suffix) <= 4 * length cert.(pops) + 2 * length cert.(stem) + length suffix.
+Proof.
+  unfold SharedWord.size, project. cbn [root productions]. rewrite L.length_app, L.length_map.
+  assert (POPS : forall ds, L.fold_right (fun rhs : list (symbol T) => Nat.add (S (length rhs))) 0 (L.map body ds) <= 4 * length ds).
+  { induction ds as [ | d ds IH]; [reflexivity | ].
+    assert (SIZE : length (body d) <= 3).
+    { destruct d; (eapply Nat.le_trans; [apply prefix_length | simpl; lia]). }
+    cbn [L.fold_right L.map length]. lia.
+  }
+  assert (STEM : forall path, length (L.flat_map edge path) <= 2 * length path).
+  { induction path as [ | e path IH]; [reflexivity | ].
+    assert (SIZE : length (edge e) <= 2).
+    { destruct e; (eapply Nat.le_trans; [apply prefix_length | simpl; lia]). }
+    cbn [L.flat_map length]. rewrite L.length_app. lia.
+  }
+  pose proof (POPS cert.(pops)) as POPS'. pose proof (STEM cert.(stem)) as STEM'. lia.
+Qed.
+
+Definition leaf (i : N) : option (tree T) :=
+  fmap Leaf (label i).
+
+Corollary sequence_prefix (table : NMap.t (option (tree T))) (i : N) (xs : list (symbol T))
+  : sequence table (prefix i xs) = cat (leaf i) (sequence table xs).
+Proof.
+  unfold prefix, leaf. now destruct (label i).
+Qed.
+
+Corollary sequence_one_ref (table : NMap.t (option (tree T))) (j : N)
+  : sequence table [Reference j] = value None table j.
+Proof.
+  change (cat (value None table j) None = value None table j). now destruct (value None table j).
+Qed.
+
+Lemma sequence_body (table : NMap.t (option (tree T))) (d : node)
+  : sequence table (body d) = node_value leaf cat None table d.
+Proof.
+  destruct d as [i | i j | i j j']; cbn [body node_value]; rewrite sequence_prefix.
+  - now destruct (leaf i).
+  - now rewrite sequence_one_ref.
+  - change (cat (leaf i) (cat (value None table j) (sequence table [Reference j'])) = cat (leaf i) (cat (value None table j) (value None table j'))). now rewrite sequence_one_ref.
+Qed.
+
+Lemma evaluate_bodies (nodes : list node) (next : N) (table : NMap.t (option (tree T)))
+  : evaluate (L.map body nodes) next table = fold_nodes leaf cat None nodes next table.
+Proof.
+  revert next table. induction nodes as [ | d nodes IH]; intros next table; [reflexivity | ].
+  cbn [L.map evaluate fold_nodes]. now rewrite sequence_body, IH.
+Qed.
+
+Lemma sequence_edge (table : NMap.t (option (tree T))) (e : hop)
+  : sequence table (edge e) = hop_value leaf cat None table e.
+Proof.
+  destruct e as [i | i | i j]; cbn [edge hop_value]; rewrite sequence_prefix.
+  - now destruct (leaf i).
+  - now destruct (leaf i).
+  - now rewrite sequence_one_ref.
+Qed.
+
+Lemma path_contents (table : NMap.t (option (tree T))) (path : list hop)
+  : materialize (sequence table (L.flat_map edge path)) = materialize (fold_path leaf cat None table path).
+Proof.
+  induction path as [ | e path IH]; [reflexivity | ].
+  change (materialize (sequence table (edge e ++ L.flat_map edge path)) = materialize (cat (hop_value leaf cat None table e) (fold_path leaf cat None table path))).
+  now rewrite sequence_app, materialize_cat, sequence_edge, IH.
+Qed.
+
+Lemma literal_contents (table : NMap.t (option (tree T))) (xs : list T)
+  : materialize (sequence table (L.map Literal xs)) = xs.
+Proof.
+  induction xs as [ | x xs IH]; [reflexivity | ].
+  change (materialize (cat (Some (Leaf x)) (sequence table (L.map Literal xs))) = x :: xs).
+  now rewrite materialize_cat, IH.
+Qed.
+
+Lemma contents_project (cert : PushdownCertificate.Compressed.t) (suffix : list T) (f : nat -> option T)
+  (LABEL : forall i, label i = f (N.to_nat i))
+  : contents (project cert suffix) = L.mapMaybe f (PushdownCertificate.Compressed.expand cert).(PushdownCertificate.stem) ++ suffix.
+Proof.
+  unfold contents, project. cbn [productions root]. rewrite evaluate_bodies, sequence_app, path_contents, literal_contents.
+  f_equal. unfold PushdownCertificate.Compressed.expand. cbn [PushdownCertificate.stem].
+  set (R := fun xs : option (tree T) => fun is : list nat => materialize xs = L.mapMaybe f is).
+  assert (ATOM : forall i, R (leaf i) (ordinal i)).
+  { intros i. unfold R, leaf, ordinal. rewrite LABEL. simpl. now destruct (f (N.to_nat i)). }
+  assert (JOIN : forall x, forall x', forall y, forall y', R x y -> R x' y' -> R (cat x x') (y ++ y')).
+  { unfold R. intros x x' y y' EQ EQ'. now rewrite materialize_cat, L.mapMaybe_app, EQ, EQ'. }
+  eapply fold_path_fusion with (R := R); [exact ATOM | exact JOIN | reflexivity | ].
+  eapply fold_nodes_fusion; [exact ATOM | exact JOIN | ]. now apply related_empty.
+Qed.
+
+End WORD.
+
+End PushdownWord.
+
 Module PGS.
 
 Import FactsAboutCFG.
@@ -5378,6 +5507,94 @@ Qed.
 
 End CERTIFICATE.
 
+Module Compressed.
+
+#[projections(primitive)]
+Record certificate (N : Type) (T : Type) : Type :=
+  mk
+  { head : parser_control N T * nat
+  ; paths : PushdownCertificate.Compressed.t
+  } as cert.
+
+#[global] Arguments mk {N} {T}.
+#[global] Arguments head {N} {T}.
+#[global] Arguments paths {N} {T}.
+
+Section CERTIFICATE.
+
+Context {N : Type} {T : Type} (P : Parser N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+
+Definition check (cert : certificate N T) : bool :=
+  parser_control_frozen (fst cert.(head)) && PushdownCertificate.Compressed.check (parser_pushdown P) (PdsChoose, P.(start_state)) cert.(head) cert.(paths).
+
+Definition expand (cert : certificate N T) : Negative.certificate N T :=
+  Negative.mk cert.(head) (PushdownCertificate.Compressed.expand cert.(paths)).
+
+Lemma check_expand (cert : certificate N T)
+  (CHECK : check cert = true)
+  : Negative.check P (expand cert) = true.
+Proof.
+  unfold check in CHECK. rewrite andb_true_iff in CHECK. destruct CHECK as [FROZEN PATHS].
+  unfold Negative.check, expand. cbn [Negative.head Negative.paths]. rewrite FROZEN.
+  now apply PushdownCertificate.Compressed.check_expand.
+Qed.
+
+Definition rule_label (index : BinaryTrie.NMap.t (Pushdown.rule (parser_control N T) nat)) (i : BinNums.N) : option T := do
+  'rho <- BinaryTrie.NMap.lookup i index;
+  Negative.shift_label (fst (Pushdown.rule_source rho)) (Pushdown.rule_target rho).
+
+Definition input (cert : certificate N T) : SharedWord.t T :=
+  let index := BinaryTrie.NMap.indexed (parser_pushdown P) in
+  PushdownWord.project (rule_label index) cert.(paths) (frozen_word (fst cert.(head))).
+
+Lemma input_contents (cert : certificate N T)
+  : SharedWord.contents (input cert) = Negative.input P (expand cert).
+Proof.
+  unfold input, Negative.input, expand, Negative.stem_tokens. cbn [Negative.head Negative.paths].
+  apply PushdownWord.contents_project. intros i. unfold rule_label.
+  rewrite <- N2Nat.id with (a := i) at 1. now rewrite BinaryTrie.NMap.lookup_indexed.
+Qed.
+
+Lemma input_size (cert : certificate N T)
+  : SharedWord.size (input cert) <= 4 * length cert.(paths).(PushdownCertificate.Compressed.pops) + 2 * length cert.(paths).(PushdownCertificate.Compressed.stem) + 1.
+Proof.
+  unfold input. eapply Nat.le_trans; [apply PushdownWord.project_size | ].
+  assert (BOUND : length (frozen_word (fst cert.(head))) <= 1).
+  { destruct (fst cert.(head)) as [ | phase t | phase t A omega]; try destruct t; simpl; lia. }
+  lia.
+Qed.
+
+Theorem check_sound (cert : certificate N T)
+  (CHECK : check cert = true)
+  : SN.forever (SN.step_relation (run_step P)) (run_initial P (SharedWord.contents (input cert))).
+Proof.
+  rewrite input_contents. apply Negative.check_sound. now apply check_expand.
+Qed.
+
+Definition of_head (h : parser_control N T * nat) (FOUND : parser_head_check P = Some h) : {cert : certificate N T | check cert = true}.
+Proof.
+  obtain FACTS with FOUND by Exact.Check.compiled_check_some.
+  set (traces := PushdownCertificateGen.generate (parser_pushdown P) (PdsChoose, P.(start_state)) h (proj1 (proj2 FACTS)) (proj2 (proj2 FACTS))).
+  exists (mk h (proj1_sig traces)).
+  pose proof (proj2_sig traces) as CHECK. unfold check. cbn [head paths]. rewrite CHECK, andb_true_r. exact (proj1 FACTS).
+Defined.
+
+Corollary of_head_preserves_head (h : parser_control N T * nat) (FOUND : parser_head_check P = Some h)
+  : (proj1_sig (of_head h FOUND)).(head) = h.
+Proof.
+  reflexivity.
+Qed.
+
+Corollary of_head_bound (h : parser_control N T * nat) (FOUND : parser_head_check P = Some h)
+  : PushdownCertificateGen.records (proj1_sig (of_head h FOUND)).(paths) <= PushdownCertificateGen.record_bound (parser_pushdown P) (PdsChoose, P.(start_state)) h.
+Proof.
+  unfold of_head. apply PushdownCertificateGen.generate_bound.
+Qed.
+
+End CERTIFICATE.
+
+End Compressed.
+
 End Negative.
 
 Section OPERATIONAL_SEMANTICS.
@@ -5984,6 +6201,33 @@ Proof.
     exfalso. eapply SN.sn_not_forever; [apply NORMAL | exact INFINITE].
 Qed.
 
+Definition diagnose_termination_compressed (P : Parser N T) : initial_termination P + { cert : Negative.Compressed.certificate N T | Negative.Compressed.check P cert = true } :=
+  match classify_termination P with
+  | inl NORMAL => inl NORMAL
+  | inr (@exist _ _ h FOUND) => inr (Negative.Compressed.of_head P h FOUND)
+  end.
+
+Theorem compressed_negative_certificate_iff (P : Parser N T)
+  : (exists cert, Negative.Compressed.check P cert = true) <-> exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
+Proof.
+  split.
+  - intros (cert & CHECK). exists (SharedWord.contents (Negative.Compressed.input P cert)). now apply Negative.Compressed.check_sound.
+  - intros (x & INFINITE). destruct (diagnose_termination_compressed P) as [NORMAL | [cert CHECK]]; [ | now exists cert].
+    exfalso. eapply SN.sn_not_forever; [apply NORMAL | exact INFINITE].
+Qed.
+
+Theorem bounded_negative_certificate_iff (P : Parser N T)
+  : (exists cert, Negative.Compressed.check P cert = true /\ PushdownCertificateGen.records cert.(Negative.Compressed.paths) <= PushdownCertificateGen.record_bound (parser_pushdown P) (PdsChoose, P.(start_state)) cert.(Negative.Compressed.head)) <-> exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
+Proof.
+  split.
+  - intros (cert & CHECK & _). exists (SharedWord.contents (Negative.Compressed.input P cert)). now apply Negative.Compressed.check_sound.
+  - intros (x & INFINITE). destruct (classify_termination P) as [NORMAL | [h FOUND]].
+    + exfalso. eapply SN.sn_not_forever; [apply NORMAL | exact INFINITE].
+    + exists (proj1_sig (Negative.Compressed.of_head P h FOUND)). split.
+      * exact (proj2_sig (Negative.Compressed.of_head P h FOUND)).
+      * rewrite Negative.Compressed.of_head_preserves_head. exact (Negative.Compressed.of_head_bound P h FOUND).
+Qed.
+
 Lemma generate_initial_certificate_failure (P : Parser N T)
   (FAILED : generate_initial_certificate P = None)
   : exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
@@ -6155,6 +6399,31 @@ Proof.
   simpl. unfold diagnose_termination, prepare, generate_initial_certificate.
   destruct (classify_termination P) as [NORMAL | [h FOUND]]; [reflexivity | ].
   destruct (Negative.of_head P h FOUND). reflexivity.
+Qed.
+
+Definition build_prepared_diagnostic_compressed : BuildError N T + (Negative.Compressed.certificate N T + PreparedParser N T) := do
+  'P <- build G;
+  match diagnose_termination_compressed P with
+  | inl NORMAL => ret (inr (mk_prepared P NORMAL))
+  | inr (@exist _ _ cert _) => ret (inl cert)
+  end.
+
+Theorem build_prepared_diagnostic_compressed_counterexample (cert : Negative.Compressed.certificate N T)
+  (REPORT : build_prepared_diagnostic_compressed = inr (inl cert))
+  : exists P, build G = inr P /\ Negative.Compressed.check P cert = true /\ SN.forever (SN.step_relation (run_step P)) (run_initial P (SharedWord.contents (Negative.Compressed.input P cert))).
+Proof.
+  unfold build_prepared_diagnostic_compressed in REPORT. destruct (build G) as [error | P] eqn: BUILD; [discriminate | ].
+  simpl in REPORT. destruct (diagnose_termination_compressed P) as [NORMAL | [cert' CHECK]]; [discriminate | ].
+  injection REPORT as ->. exists P. splits; [reflexivity | exact CHECK | now apply Negative.Compressed.check_sound].
+Qed.
+
+Theorem build_prepared_diagnostic_compressed_erases
+  : either inl (either (fun _ => inl UncertifiedTermination) inr) build_prepared_diagnostic_compressed = build_prepared.
+Proof.
+  unfold build_prepared_diagnostic_compressed, build_prepared. destruct (build G) as [error | P]; [reflexivity | ].
+  simpl. unfold diagnose_termination_compressed, prepare, generate_initial_certificate.
+  destruct (classify_termination P) as [NORMAL | [h FOUND]]; [reflexivity | ].
+  destruct (Negative.Compressed.of_head P h FOUND). reflexivity.
 Qed.
 
 Lemma build_prepared_table (prepared : PreparedParser N T)

@@ -229,11 +229,16 @@
     "LGS2.scan_all_rejects": []
   },
   "PnV.System.PGS": {
+    "PGS.Negative.Compressed.check_sound": [],
     "PGS.Negative.check_sound": [],
     "PGS.Negative.frozen_transition": [],
+    "PGS.bounded_negative_certificate_iff": [],
+    "PGS.build_prepared_diagnostic_compressed_counterexample": [],
+    "PGS.build_prepared_diagnostic_compressed_erases": [],
     "PGS.build_prepared_diagnostic_counterexample": [],
     "PGS.build_prepared_diagnostic_erases": [],
     "PGS.build_spec": [],
+    "PGS.compressed_negative_certificate_iff": [],
     "PGS.negative_certificate_iff": []
   },
   "PnV.System.STLC": {
