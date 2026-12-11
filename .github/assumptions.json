@@ -1,254 +1,253 @@
-{
-  "PnV.Applications.C99": {
-    "C99.lexer_equiv": [],
-    "C99.parser_equiv": [],
-    "C99.parser_terminates": [],
-    "C99.run_equiv": [],
-    "C99.run_failure_iff": [],
-    "C99.run_parse_tree_iff": [],
-    "C99Tokens.run_correct": [],
-    "hello_world_parsed": []
-  },
-  "PnV.Applications.PGSNonterminationExamples": {
-    "PGSNonterminationExamples.unit_grammar_diverges": []
-  },
-  "PnV.Applications.PGSPriorityExamples": {
-    "PGSPriorityExamples.mixed_priority_offending_subtree": []
-  },
-  "PnV.Applications.ZfcFramework": {
-    "ZfcFramework.ordinary_proves": [],
-    "ZfcFramework.replacement_proves": [],
-    "ZfcFramework.separation_proves": []
-  },
-  "PnV.Control.CFGrammar": {
-    "FactsAboutCFG.LR0Item.goto_word_valid_prefix_iff": [],
-    "FactsAboutCFG.three_descriptions_of_language": []
-  },
-  "PnV.Control.DFS": {
-    "BinaryFiniteDigraphGlobal.cycle_none_iff": []
-  },
-  "PnV.Control.Regex": {
-    "KleeneDeduction.regex_sound": [],
-    "KleeneDeduction.sound": [],
-    "pumping_lemma": [],
-    "reduce_regex_size": [],
-    "reduce_regex_spec": []
-  },
-  "PnV.Data.Automata": {
-    "DFA.hopcroft_accepts": [],
-    "DFA.hopcroft_isMinimal": [],
-    "DFA.powerset_correct": [],
-    "DFA.regex_dfa_roundtrip": [],
-    "DFA.regular_iff_dfa": [],
-    "DFA.to_regex_partial": [],
-    "DFA.to_regex_total": [],
-    "FiniteKleeneCompleteness.interpret_inclusion": [],
-    "FiniteKleeneCompleteness.regex_complete": [],
-    "LALR1.construct_can_reduce_grammar_iff": [],
-    "Pushdown.head_positive_iff": [],
-    "PushdownCertificate.check_complete": [],
-    "PushdownCertificate.check_heads_iff": [],
-    "PushdownCertificate.check_initial_forever": [],
-    "PushdownCertificate.check_pump": [],
-    "PushdownCertificate.check_sound": [],
-    "PushdownCertificate.generate": [],
-    "eNFA.thompson_accepts": [],
-    "eNFA.thompson_rules_accepts": []
-  },
-  "PnV.Data.Graph": {
-    "Graph.cycleb_false_spec": [],
-    "Graph.cycleb_spec": [],
-    "RelationDigraph.sn_iff_no_reachable_cycle": [],
-    "SuccessorDigraph.forever_iff_reachable_cycle": []
-  },
-  "PnV.Godel.ClassicalGodel": {
-    "Godel2_PA_classical": ["Stdlib.Logic.Classical_Prop.classic"],
-    "GodelRosser_two_models": ["Stdlib.Logic.Classical_Prop.classic"],
-    "PA_two_models_classical": ["Stdlib.Logic.Classical_Prop.classic"],
-    "Tarski_classical": ["Stdlib.Logic.Classical_Prop.classic"],
-    "true_arithmetic_not_axiomatizable": ["Stdlib.Logic.Classical_Prop.classic"]
-  },
-  "PnV.Godel.Godel2": {
-    "Godel2_abstract": [],
-    "Lob": []
-  },
-  "PnV.Godel.GodelLanguageRosser": {
-    "GodelLanguageRosser.GodelRosser": []
-  },
-  "PnV.Godel.GodelRosser": {
-    "GodelRosser": []
-  },
-  "PnV.Godel.Kleene": {
-    "Church": [],
-    "Kleene_normal_form": [],
-    "halting_undecidable": [],
-    "univ_spec": []
-  },
-  "PnV.Godel.PeanoDerivability": {
-    "Godel2_PA_rec": [],
-    "PA_rec_Prov_frm_D2": [],
-    "PA_rec_Prov_frm_D3": [],
-    "PA_rec_Prov_frm_HBL": [],
-    "PA_rec_Sigma1_complete": []
-  },
-  "PnV.Godel.PeanoLanguage": {
-    "PeanoLanguageDerivability.Godel2": [],
-    "PeanoLanguageDerivability.HBL": []
-  },
-  "PnV.Godel.PeanoSchema": {
-    "Godel2_PA": [],
-    "PASolver.induction_rule": [],
-    "PASolver.ordinary_axiom": [],
-    "PA_Prov_frm_D2": [],
-    "PA_Prov_frm_D3": [],
-    "PA_Prov_frm_HBL": [],
-    "PA_Sigma1_complete": [],
-    "PA_iff": [],
-    "ind_instance_in_iff": []
-  },
-  "PnV.Godel.PeanoSchemaCoding": {
-    "PeanoSchemaCoding.AXM_check": [],
-    "PeanoSchemaCoding.ax_check_spec": [],
-    "PeanoSchemaCoding.encode_application_check": []
-  },
-  "PnV.Logic.ClassicalAdvancedFol": {
-    "AdvancedFol2.HilbertCalculus_complete": ["Stdlib.Logic.Classical_Prop.classic"],
-    "AdvancedFol2.consistent_has_model": ["Stdlib.Logic.Classical_Prop.classic"],
-    "FolCardinal.frm_card": ["Stdlib.Logic.Classical_Prop.classic"],
-    "FolStone.Stone_isStoneSpace": ["Stdlib.Logic.Classical_Prop.classic"],
-    "FolStone.clopen_iff_basic": ["Stdlib.Logic.Classical_Prop.classic"],
-    "LöwenheimSkolem.Thm": ["Stdlib.Logic.Classical_Prop.classic"],
-    "LöwenheimSkolem.downward_Löwenheim_Skolem": ["Stdlib.Logic.Classical_Prop.classic"],
-    "LöwenheimSkolem.first_order_compactness": ["Stdlib.Logic.Classical_Prop.classic"],
-    "LöwenheimSkolem.upward_Löwenheim_Skolem": ["Stdlib.Logic.Classical_Prop.classic"]
-  },
-  "PnV.Logic.ClassicalFol": {
-    "HilbertCalculus_countable_complete": ["Stdlib.Logic.Classical_Prop.classic"],
-    "HilbertCalculus_sound": ["Stdlib.Logic.Classical_Prop.classic"]
-  },
-  "PnV.Logic.ClassicalPropositionalLogic": {
-    "the_propositional_compactness_theorem": ["Stdlib.Logic.Classical_Prop.classic"],
-    "the_propositional_completeness_theorem": ["Stdlib.Logic.Classical_Prop.classic"],
-    "the_propositional_soundness_theorem": ["Stdlib.Logic.Classical_Prop.classic"]
-  },
-  "PnV.Logic.ExtraFol": {
-    "FolModel.isomorphism_elementarily_equivalent": [],
-    "FolModel.isomorphism_models": []
-  },
-  "PnV.Logic.PropositionalLogic": {
-    "weak_completeness": []
-  },
-  "PnV.Math.ClassicalCardinal": {
-    "Cardinal3.Cardinality_ofType_prod_self_le_of_nat_le": ["Stdlib.Logic.Classical_Prop.classic"]
-  },
-  "PnV.Math.ClassicalDomainTheory": {
-    "dcpo_iff_every_monotonic_function_has_lfp": ["Stdlib.Logic.Classical_Prop.classic"],
-    "ipo_iff_dcpo": ["Stdlib.Logic.Classical_Prop.classic"],
-    "lfp_returns_the_least_fixed_point": ["Stdlib.Logic.Classical_Prop.classic"]
-  },
-  "PnV.Math.ClassicalSetTheory": {
-    "Cardinal1.CantorSchröderBernstein": ["Stdlib.Logic.Classical_Prop.classic"],
-    "Cardinal1.Hartogs_spec": ["Stdlib.Logic.Classical_Prop.classic"],
-    "Cardinal1.Woset_iso_Ord": ["Stdlib.Logic.Classical_Prop.classic"],
-    "Cardinal1.aleph_hasCardinality": ["Stdlib.Logic.Classical_Prop.classic"],
-    "Cardinal1.aleph_le_beth": ["Stdlib.Logic.Classical_Prop.classic"],
-    "Cardinal1.beth_add": ["Stdlib.Logic.Classical_Prop.classic"],
-    "Cardinal1.beth_from": [],
-    "Cardinal1.beth_from_add": ["Stdlib.Logic.Classical_Prop.classic"],
-    "Cardinal1.beth_hasCardinality": ["Stdlib.Logic.Classical_Prop.classic"],
-    "Cardinal1.powerCard_gt": [],
-    "InducedOrdinal.BourbakiWittFixedpointTheorem": ["Stdlib.Logic.Classical_Prop.classic"],
-    "InducedOrdinal.generalised_Kleene_fixedpoint_theorem": ["Stdlib.Logic.Classical_Prop.classic"],
-    "Zorn's_lemma": ["Stdlib.Logic.Classical_Prop.classic"],
-    "well_ordering_thm": ["Stdlib.Logic.Classical_Prop.classic"]
-  },
-  "PnV.Math.DomainTheory": {
-    "KnasterTarski_1st": [],
-    "KnasterTarski_2nd": [],
-    "KnasterTarski_3rd": [],
-    "pcofix": []
-  },
-  "PnV.Math.SetTheory": {
-    "TypeTheoreticImplementation.OrdTrichotomy_implies_LEM": []
-  },
-  "PnV.System.AdvancedPGS": {
-    "AdvancedPGS.build_prepared_LALR1_initial_sn": [],
-    "AdvancedPGS.build_prepared_divergence_iff": [],
-    "AdvancedPGS.build_prepared_not_sn_iff": [],
-    "AdvancedPGS.build_prepared_priority_iff": [],
-    "AdvancedPGS.build_prepared_selected_failure_iff": [],
-    "AdvancedPGS.build_prepared_selected_iff": [],
-    "AdvancedPGS.build_prepared_totality_iff": [],
-    "AdvancedPGS.build_run_priority_iff": [],
-    "AdvancedPGS.grammar_LALR1_iff_conflict_free": [],
-    "AdvancedPGS.grammar_LALR1_isLR1": [],
-    "AdvancedPGS.lalr1_generator_correct": []
-  },
-  "PnV.System.BasicITreeTh": {
-    "EQIT.eutt": [],
-    "EQIT.itree_MonadIterSpec_eutt": [],
-    "EQIT.itree_MonadLaws_eutt": []
-  },
-  "PnV.System.Copy": {
-    "Copy.copy_subst_trm": []
-  },
-  "PnV.System.CopySolver": {
-    "CopySolver.copy_by_computation": [],
-    "CopySolver.run_diagnostic_erase": [],
-    "CopySolver.subst_by_computation": []
-  },
-  "PnV.System.FolFramework": {
-    "AxiomSchema.instance_of_dec": [],
-    "AxiomSchema.instance_of_iff_found": [],
-    "FolCopy.substitute_sound": [],
-    "FolCopy.substitute_total": []
-  },
-  "PnV.System.HOPUSolver": {
-    "HOPUSession.extend_anchored_complete": [],
-    "HOPUSession.extend_anchored_failure": [],
-    "HOPUSession.extend_anchored_no_invalid": [],
-    "HOPUSession.extend_complete": [],
-    "HOPUSession.extend_failure": [],
-    "HOPUSession.merge_mutual_factors": [],
-    "HOPUSession.merge_success_swap_supported": [],
-    "HOPUSession.solve_extend_solution_iff": [],
-    "HOPUSession.supported_anchoredb_spec": []
-  },
-  "PnV.System.LGS": {
-    "LGS.build_accepts": [],
-    "LGS.prepare_None": [],
-    "LGS.scan_all_correct": [],
-    "LGS.scan_all_rejects": [],
-    "LGS.scan_one_correct": [],
-    "LGS2.lexer_terminates": [],
-    "LGS2.prepare_None": [],
-    "LGS2.prepare_runtime_correct": [],
-    "LGS2.scan_all_consumes": [],
-    "LGS2.scan_all_correct": [],
-    "LGS2.scan_all_plain": [],
-    "LGS2.scan_all_rejects": []
-  },
-  "PnV.System.PGS": {
-    "PGS.Negative.Compressed.check_sound": [],
-    "PGS.Negative.check_sound": [],
-    "PGS.Negative.frozen_transition": [],
-    "PGS.bounded_negative_certificate_iff": [],
-    "PGS.build_prepared_diagnostic_compressed_counterexample": [],
-    "PGS.build_prepared_diagnostic_compressed_erases": [],
-    "PGS.build_prepared_diagnostic_counterexample": [],
-    "PGS.build_prepared_diagnostic_erases": [],
-    "PGS.build_spec": [],
-    "PGS.compressed_negative_certificate_iff": [],
-    "PGS.negative_certificate_iff": []
-  },
-  "PnV.System.STLC": {
-    "ChurchStyleStlc1.Normalisation_by_Evaluation": [],
-    "ChurchStyleStlc1.Typing_implies_StrongNormalisation": [],
-    "ChurchStyleStlc1.clNe_iff_typNe": [],
-    "ChurchStyleStlc1.clNf_iff_typNf": [],
-    "ChurchStyleStlc1.equality_iff_semantic_normalise_alpha": [],
-    "ChurchStyleStlc1.etaExpansion_fresh_alpha": [],
-    "ChurchStyleStlc1.etaExpansion_typNf": [],
-    "ChurchStyleStlc1.semantic_normalise_alpha": []
+{ "PnV.Applications.C99":
+  { "C99.lexer_equiv": []
+  , "C99.parser_equiv": []
+  , "C99.parser_terminates": []
+  , "C99.run_equiv": []
+  , "C99.run_failure_iff": []
+  , "C99.run_parse_tree_iff": []
+  , "C99Tokens.run_correct": []
+  , "hello_world_parsed": []
+  }
+, "PnV.Applications.PGSNonterminationExamples":
+  { "PGSNonterminationExamples.unit_grammar_diverges": []
+  }
+, "PnV.Applications.PGSPriorityExamples":
+  { "PGSPriorityExamples.mixed_priority_offending_subtree": []
+  }
+, "PnV.Applications.ZfcFramework":
+  { "ZfcFramework.ordinary_proves": []
+  , "ZfcFramework.replacement_proves": []
+  , "ZfcFramework.separation_proves": []
+  }
+, "PnV.Control.CFGrammar":
+  { "FactsAboutCFG.LR0Item.goto_word_valid_prefix_iff": []
+  , "FactsAboutCFG.three_descriptions_of_language": []
+  }
+, "PnV.Control.DFS":
+  { "BinaryFiniteDigraphGlobal.cycle_none_iff": []
+  }
+, "PnV.Control.Regex":
+  { "KleeneDeduction.regex_sound": []
+  , "KleeneDeduction.sound": []
+  , "pumping_lemma": []
+  , "reduce_regex_size": []
+  , "reduce_regex_spec": []
+  }
+, "PnV.Data.Automata":
+  { "DFA.hopcroft_accepts": []
+  , "DFA.hopcroft_isMinimal": []
+  , "DFA.powerset_correct": []
+  , "DFA.regex_dfa_roundtrip": []
+  , "DFA.regular_iff_dfa": []
+  , "DFA.to_regex_partial": []
+  , "DFA.to_regex_total": []
+  , "FiniteKleeneCompleteness.interpret_inclusion": []
+  , "FiniteKleeneCompleteness.regex_complete": []
+  , "LALR1.construct_can_reduce_grammar_iff": []
+  , "Pushdown.head_positive_iff": []
+  , "PushdownCertificate.check_complete": []
+  , "PushdownCertificate.check_heads_iff": []
+  , "PushdownCertificate.check_initial_forever": []
+  , "PushdownCertificate.check_pump": []
+  , "PushdownCertificate.check_sound": []
+  , "PushdownCertificate.generate": []
+  , "eNFA.thompson_accepts": []
+  , "eNFA.thompson_rules_accepts": []
+  }
+, "PnV.Data.Graph":
+  { "Graph.cycleb_false_spec": []
+  , "Graph.cycleb_spec": []
+  , "RelationDigraph.sn_iff_no_reachable_cycle": []
+  , "SuccessorDigraph.forever_iff_reachable_cycle": []
+  }
+, "PnV.Godel.ClassicalGodel":
+  { "Godel2_PA_classical": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "GodelRosser_two_models": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "PA_two_models_classical": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "Tarski_classical": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "true_arithmetic_not_axiomatizable": ["Stdlib.Logic.Classical_Prop.classic"]
+  }
+, "PnV.Godel.Godel2":
+  { "Godel2_abstract": []
+  , "Lob": []
+  }
+, "PnV.Godel.GodelLanguageRosser":
+  { "GodelLanguageRosser.GodelRosser": []
+  }
+, "PnV.Godel.GodelRosser":
+  { "GodelRosser": []
+  }
+, "PnV.Godel.Kleene":
+  { "Church": []
+  , "Kleene_normal_form": []
+  , "halting_undecidable": []
+  , "univ_spec": []
+  }
+, "PnV.Godel.PeanoDerivability":
+  { "Godel2_PA_rec": []
+  , "PA_rec_Prov_frm_D2": []
+  , "PA_rec_Prov_frm_D3": []
+  , "PA_rec_Prov_frm_HBL": []
+  , "PA_rec_Sigma1_complete": []
+  }
+, "PnV.Godel.PeanoLanguage":
+  { "PeanoLanguageDerivability.Godel2": []
+  , "PeanoLanguageDerivability.HBL": []
+  }
+, "PnV.Godel.PeanoSchema":
+  { "Godel2_PA": []
+  , "PASolver.induction_rule": []
+  , "PASolver.ordinary_axiom": []
+  , "PA_Prov_frm_D2": []
+  , "PA_Prov_frm_D3": []
+  , "PA_Prov_frm_HBL": []
+  , "PA_Sigma1_complete": []
+  , "PA_iff": []
+  , "ind_instance_in_iff": []
+  }
+, "PnV.Godel.PeanoSchemaCoding":
+  { "PeanoSchemaCoding.AXM_check": []
+  , "PeanoSchemaCoding.ax_check_spec": []
+  , "PeanoSchemaCoding.encode_application_check": []
+  }
+, "PnV.Logic.ClassicalAdvancedFol":
+  { "AdvancedFol2.HilbertCalculus_complete": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "AdvancedFol2.consistent_has_model": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolCardinal.frm_card": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolStone.Stone_isStoneSpace": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolStone.clopen_iff_basic": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "LöwenheimSkolem.Thm": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "LöwenheimSkolem.downward_Löwenheim_Skolem": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "LöwenheimSkolem.first_order_compactness": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "LöwenheimSkolem.upward_Löwenheim_Skolem": ["Stdlib.Logic.Classical_Prop.classic"]
+  }
+, "PnV.Logic.ClassicalFol":
+  { "HilbertCalculus_countable_complete": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "HilbertCalculus_sound": ["Stdlib.Logic.Classical_Prop.classic"]
+  }
+, "PnV.Logic.ClassicalPropositionalLogic":
+  { "the_propositional_compactness_theorem": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "the_propositional_completeness_theorem": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "the_propositional_soundness_theorem": ["Stdlib.Logic.Classical_Prop.classic"]
+  }
+, "PnV.Logic.ExtraFol":
+  { "FolModel.isomorphism_elementarily_equivalent": []
+  , "FolModel.isomorphism_models": []
+  }
+, "PnV.Logic.PropositionalLogic":
+  { "weak_completeness": []
+  }
+, "PnV.Math.ClassicalCardinal":
+  { "Cardinal3.Cardinality_ofType_prod_self_le_of_nat_le": ["Stdlib.Logic.Classical_Prop.classic"]
+  }
+, "PnV.Math.ClassicalDomainTheory":
+  { "dcpo_iff_every_monotonic_function_has_lfp": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "ipo_iff_dcpo": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "lfp_returns_the_least_fixed_point": ["Stdlib.Logic.Classical_Prop.classic"]
+  }
+, "PnV.Math.ClassicalSetTheory":
+  { "Cardinal1.CantorSchröderBernstein": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "Cardinal1.Hartogs_spec": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "Cardinal1.Woset_iso_Ord": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "Cardinal1.aleph_hasCardinality": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "Cardinal1.aleph_le_beth": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "Cardinal1.beth_add": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "Cardinal1.beth_from": []
+  , "Cardinal1.beth_from_add": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "Cardinal1.beth_hasCardinality": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "Cardinal1.powerCard_gt": []
+  , "InducedOrdinal.BourbakiWittFixedpointTheorem": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "InducedOrdinal.generalised_Kleene_fixedpoint_theorem": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "Zorn's_lemma": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "well_ordering_thm": ["Stdlib.Logic.Classical_Prop.classic"]
+  }
+, "PnV.Math.DomainTheory":
+  { "KnasterTarski_1st": []
+  , "KnasterTarski_2nd": []
+  , "KnasterTarski_3rd": []
+  , "pcofix": []
+  }
+, "PnV.Math.SetTheory":
+  { "TypeTheoreticImplementation.OrdTrichotomy_implies_LEM": []
+  }
+, "PnV.System.AdvancedPGS":
+  { "AdvancedPGS.build_prepared_LALR1_initial_sn": []
+  , "AdvancedPGS.build_prepared_divergence_iff": []
+  , "AdvancedPGS.build_prepared_not_sn_iff": []
+  , "AdvancedPGS.build_prepared_priority_iff": []
+  , "AdvancedPGS.build_prepared_selected_failure_iff": []
+  , "AdvancedPGS.build_prepared_selected_iff": []
+  , "AdvancedPGS.build_prepared_totality_iff": []
+  , "AdvancedPGS.build_run_priority_iff": []
+  , "AdvancedPGS.grammar_LALR1_iff_conflict_free": []
+  , "AdvancedPGS.grammar_LALR1_isLR1": []
+  , "AdvancedPGS.lalr1_generator_correct": []
+  }
+, "PnV.System.BasicITreeTh":
+  { "EQIT.eutt": []
+  , "EQIT.itree_MonadIterSpec_eutt": []
+  , "EQIT.itree_MonadLaws_eutt": []
+  }
+, "PnV.System.Copy":
+  { "Copy.copy_subst_trm": []
+  }
+, "PnV.System.CopySolver":
+  { "CopySolver.copy_by_computation": []
+  , "CopySolver.run_diagnostic_erase": []
+  , "CopySolver.subst_by_computation": []
+  }
+, "PnV.System.FolFramework":
+  { "AxiomSchema.instance_of_dec": []
+  , "AxiomSchema.instance_of_iff_found": []
+  , "FolCopy.substitute_sound": []
+  , "FolCopy.substitute_total": []
+  }
+, "PnV.System.HOPUSolver":
+  { "HOPUSession.extend_anchored_complete": []
+  , "HOPUSession.extend_anchored_failure": []
+  , "HOPUSession.extend_anchored_no_invalid": []
+  , "HOPUSession.extend_complete": []
+  , "HOPUSession.extend_failure": []
+  , "HOPUSession.merge_mutual_factors": []
+  , "HOPUSession.merge_success_swap_supported": []
+  , "HOPUSession.solve_extend_solution_iff": []
+  , "HOPUSession.supported_anchoredb_spec": []
+  }
+, "PnV.System.LGS":
+  { "LGS.build_accepts": []
+  , "LGS.prepare_None": []
+  , "LGS.scan_all_correct": []
+  , "LGS.scan_all_rejects": []
+  , "LGS.scan_one_correct": []
+  , "LGS2.lexer_terminates": []
+  , "LGS2.prepare_None": []
+  , "LGS2.prepare_runtime_correct": []
+  , "LGS2.scan_all_consumes": []
+  , "LGS2.scan_all_correct": []
+  , "LGS2.scan_all_plain": []
+  , "LGS2.scan_all_rejects": []
+  }
+, "PnV.System.PGS":
+  { "PGS.Negative.Compressed.check_sound": []
+  , "PGS.Negative.check_sound": []
+  , "PGS.Negative.frozen_transition": []
+  , "PGS.bounded_negative_certificate_iff": []
+  , "PGS.build_prepared_diagnostic_compressed_counterexample": []
+  , "PGS.build_prepared_diagnostic_compressed_erases": []
+  , "PGS.build_prepared_diagnostic_counterexample": []
+  , "PGS.build_prepared_diagnostic_erases": []
+  , "PGS.build_spec": []
+  , "PGS.compressed_negative_certificate_iff": []
+  , "PGS.negative_certificate_iff": []
+  }
+, "PnV.System.STLC":
+  { "ChurchStyleStlc1.Normalisation_by_Evaluation": []
+  , "ChurchStyleStlc1.Typing_implies_StrongNormalisation": []
+  , "ChurchStyleStlc1.clNe_iff_typNe": []
+  , "ChurchStyleStlc1.clNf_iff_typNf": []
+  , "ChurchStyleStlc1.equality_iff_semantic_normalise_alpha": []
+  , "ChurchStyleStlc1.etaExpansion_fresh_alpha": []
+  , "ChurchStyleStlc1.etaExpansion_typNf": []
+  , "ChurchStyleStlc1.semantic_normalise_alpha": []
   }
 }
