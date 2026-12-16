@@ -859,4 +859,12 @@ Ltac introVCons x' xs' :=
 
 Infix "!!" := V.nth.
 
+#[global]
+Instance vector_callable {A : Type@{Vector.t.u0}} {n : nat} : B.callable@{Vector.t.u0 Set Vector.t.u0} (Vector.t A n) (fun _ => Fin.t n) (fun _ => fun _ : Fin.t n => A) :=
+  { call := @V.nth A n }.
+
+(** In [rows .@ i .@ j] the first result type can be a beta redex.
+    Recover the element type before unifying the second result type. *)
+#[global] Hint Extern 10 (B.callable ?F ?Arg _) => has_evar Arg; lazymatch eval cbv beta in F with Vector.t ?A _ => autoapply (@vector_callable A) with typeclass_instances end : typeclass_instances.
+
 Abbreviation nth_list := V.nth_list.

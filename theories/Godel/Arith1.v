@@ -192,7 +192,7 @@ Qed.
 Lemma N_models_Q
   : N_model ⊧ Q.
 Proof.
-  intros env p IN. rewrite in_ofTheory_Q_iff in IN. simpl in IN.
+  intros env phi IN. rewrite in_ofTheory_Q_iff in IN. simpl in IN.
   repeat (destruct IN as [<- | IN]; [ | ]).
   - simpl. intros v. lia.
   - simpl. intros v v'. lia.
@@ -565,20 +565,20 @@ Proof.
   - contradiction NE. reflexivity.
 Qed.
 
-Lemma interpret_bounded_All (y : ivar) (t : trm L_arith) (p : frm L_arith) (env : ivar -> nat) (v : nat)
+Lemma interpret_bounded_All (y : ivar) (t : trm L_arith) (phi : frm L_arith) (env : ivar -> nat) (v : nat)
   (NOT_FREE : is_free_in_trm y t = false)
-  : interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) (Imp_frm (Lt (Var_trm y) t) p) <-> (v < interpret_trm N_structure env t -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) p).
+  : interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) (Imp_frm (Lt (Var_trm y) t) phi) <-> (v < interpret_trm N_structure env t -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) phi).
 Proof.
   pose proof (not_free_no_effect_on_interpret_trm N_structure env t y v NOT_FREE) as EQ.
   change (interpret_trm N_structure env t = interpret_trm N_structure (upd_env (STRUCTURE := N_structure) y v env) t) in EQ.
   simpl. unfold N_rel. simpl. rewrite upd_env_same. rewrite <- EQ. reflexivity.
 Qed.
 
-Lemma Delta0_dec (p : frm L_arith) (env : ivar -> nat)
-  (DELTA0 : Delta0 p)
-  : interpret_frm N_structure env p \/ ~ interpret_frm N_structure env p.
+Lemma Delta0_dec (phi : frm L_arith) (env : ivar -> nat)
+  (DELTA0 : Delta0 phi)
+  : interpret_frm N_structure env phi \/ ~ interpret_frm N_structure env phi.
 Proof.
-  revert env. induction DELTA0 as [R ts | t t' | p DELTA0 IH | p p' DELTA0 IH DELTA0' IH' | y t p NOT_FREE DELTA0 IH]; intros env.
+  revert env. induction DELTA0 as [R ts | t t' | phi DELTA0 IH | phi psi DELTA0 IH DELTA0' IH' | y t phi NOT_FREE DELTA0 IH]; intros env.
   - destruct R. revert ts. eapply trms_caseS. intros t ts. revert ts. eapply trms_caseS. intros t' ts. revert ts. eapply trms_case0.
     simpl. unfold N_rel. simpl. destruct (lt_dec (interpret_trm N_structure env t) (interpret_trm N_structure env t')) as [LT | GE].
     + left. exact LT.
@@ -594,8 +594,8 @@ Proof.
       * left. intros _. exact YES'.
       * right. intros IMP. contradiction NO'. eapply IMP. exact YES.
     + left. intros YES. contradiction NO.
-  - change (interpret_frm N_structure env (All_frm y (Imp_frm (Lt (Var_trm y) t) p))) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) (Imp_frm (Lt (Var_trm y) t) p)).
-    assert (DEC : forall i : nat, i < interpret_trm N_structure env t -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) p \/ ~ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) p).
+  - change (interpret_frm N_structure env (All_frm y (Imp_frm (Lt (Var_trm y) t) phi))) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) (Imp_frm (Lt (Var_trm y) t) phi)).
+    assert (DEC : forall i : nat, i < interpret_trm N_structure env t -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) phi \/ ~ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) phi).
     { intros i LT. eapply IH. }
     obtain [ALL | (i & LT & NOT)] with DEC by bounded_forall_dec.
     + left. intros v. rewrite interpret_bounded_All by exact NOT_FREE. intros LT. eapply ALL. exact LT.
@@ -635,11 +635,11 @@ Proof.
   - contradiction NE. reflexivity.
 Qed.
 
-Theorem Delta0_complete (p : frm L_arith)
-  (DELTA0 : Delta0 p)
-  : forall env : ivar -> nat, (interpret_frm N_structure env p -> FolTheory.ofTheory Q ⊢ subst_frm (numeral_subst env) p) /\ (~ interpret_frm N_structure env p -> FolTheory.ofTheory Q ⊢ Neg_frm (subst_frm (numeral_subst env) p)).
+Theorem Delta0_complete (phi : frm L_arith)
+  (DELTA0 : Delta0 phi)
+  : forall env : ivar -> nat, (interpret_frm N_structure env phi -> FolTheory.ofTheory Q ⊢ subst_frm (numeral_subst env) phi) /\ (~ interpret_frm N_structure env phi -> FolTheory.ofTheory Q ⊢ Neg_frm (subst_frm (numeral_subst env) phi)).
 Proof.
-  induction DELTA0 as [R ts | t t' | p DELTA0 IH | p p' DELTA0 IH DELTA0' IH' | y t p NOT_FREE DELTA0 IH]; intros env.
+  induction DELTA0 as [R ts | t t' | phi DELTA0 IH | phi psi DELTA0 IH DELTA0' IH' | y t phi NOT_FREE DELTA0 IH]; intros env.
   - destruct R. revert ts. eapply trms_caseS. intros t ts. revert ts. eapply trms_caseS. intros t' ts. revert ts. eapply trms_case0.
     simpl. unfold N_rel. simpl. rewrite subst_trms_unfold. rewrite subst_trms_unfold. rewrite subst_trms_unfold.
     pose proof (Q_trm_eval env t) as EQ. pose proof (Q_trm_eval env t') as EQ'. split.
@@ -667,33 +667,33 @@ Proof.
       * eapply proves_insert. eapply Q_numeral_neq. unfold ne. lia.
   - simpl. pose proof (IH env) as [IH_YES IH_NO]. split.
     + intros NO. eapply IH_NO. exact NO.
-    + intros NOT_NO. pose proof (Delta0_dec p env DELTA0) as [YES | NO].
-      * eapply NegationI. eapply ContradictionI with (A := subst_frm (numeral_subst env) p).
+    + intros NOT_NO. pose proof (Delta0_dec phi env DELTA0) as [YES | NO].
+      * eapply NegationI. eapply ContradictionI with (A := subst_frm (numeral_subst env) phi).
         { eapply proves_insert. eapply IH_YES. exact YES. }
         { eapply proves_insert_hyp. }
       * contradiction NOT_NO.
   - simpl. pose proof (IH env) as [IH_YES IH_NO]. pose proof (IH' env) as [IH_YES' IH_NO']. split.
-    + intros IMP. pose proof (Delta0_dec p env DELTA0) as [YES | NO].
+    + intros IMP. pose proof (Delta0_dec phi env DELTA0) as [YES | NO].
       * eapply for_Imp_I. eapply proves_insert. eapply IH_YES'. eapply IMP. exact YES.
-      * eapply for_Imp_I. eapply ContradictionE. eapply ContradictionI with (A := subst_frm (numeral_subst env) p).
+      * eapply for_Imp_I. eapply ContradictionE. eapply ContradictionI with (A := subst_frm (numeral_subst env) phi).
         { eapply proves_insert_hyp. }
         { eapply proves_insert. eapply IH_NO. exact NO. }
     + intros NOT_IMP.
-      assert (YES : interpret_frm N_structure env p).
-      { pose proof (Delta0_dec p env DELTA0) as [YES | NO].
+      assert (YES : interpret_frm N_structure env phi).
+      { pose proof (Delta0_dec phi env DELTA0) as [YES | NO].
         - exact YES.
         - contradiction NOT_IMP. intros YES. contradiction NO.
       }
-      assert (NO' : ~ interpret_frm N_structure env p').
+      assert (NO' : ~ interpret_frm N_structure env psi).
       { intros YES'. contradiction NOT_IMP. intros _. exact YES'. }
-      eapply NegationI. eapply ContradictionI with (A := subst_frm (numeral_subst env) p').
-      * eapply for_Imp_E with (p := subst_frm (numeral_subst env) p).
+      eapply NegationI. eapply ContradictionI with (A := subst_frm (numeral_subst env) psi).
+      * eapply for_Imp_E with (p := subst_frm (numeral_subst env) phi).
         { eapply proves_insert_hyp. }
         { eapply proves_insert. eapply IH_YES. exact YES. }
       * eapply proves_insert. eapply IH_NO'. exact NO'.
   - rewrite subst_frm_bounded_All by exact NOT_FREE.
-    change (interpret_frm N_structure env (All_frm y (Imp_frm (Lt (Var_trm y) t) p))) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) (Imp_frm (Lt (Var_trm y) t) p)).
-    set (chi := chi_frm (numeral_subst env) (All_frm y (Imp_frm (Lt (Var_trm y) t) p))).
+    change (interpret_frm N_structure env (All_frm y (Imp_frm (Lt (Var_trm y) t) phi))) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) (Imp_frm (Lt (Var_trm y) t) phi)).
+    set (chi := chi_frm (numeral_subst env) (All_frm y (Imp_frm (Lt (Var_trm y) t) phi))).
     set (n := interpret_trm N_structure env t).
     pose proof (Q_trm_eval env t) as EQ_t. fold n in EQ_t.
     split.
@@ -706,12 +706,12 @@ Proof.
         { eapply EquationI. }
         { exact EQ_t. }
     + intros NOT_ALL.
-      assert (DEC : forall i : nat, i < n -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) p \/ ~ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) p).
+      assert (DEC : forall i : nat, i < n -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) phi \/ ~ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) phi).
       { intros i LT. eapply Delta0_dec. exact DELTA0. }
       obtain [ALL | (i & LT & NOT)] with DEC by bounded_forall_dec.
       * contradiction NOT_ALL. intros v. rewrite interpret_bounded_All by exact NOT_FREE. intros LT. eapply ALL. exact LT.
-      * eapply NegationI. eapply ContradictionI with (A := subst_frm (numeral_subst (upd_env (STRUCTURE := N_structure) y i env)) p).
-        { pose proof (for_All_E chi (numeral i) _ _ (proves_insert_hyp (FolTheory.ofTheory Q) (All_frm chi (Imp_frm (Lt (Var_trm chi) (subst_trm (numeral_subst env) t)) (subst_frm (cons_subst y (Var_trm chi) (numeral_subst env)) p))))) as INST.
+      * eapply NegationI. eapply ContradictionI with (A := subst_frm (numeral_subst (upd_env (STRUCTURE := N_structure) y i env)) phi).
+        { pose proof (for_All_E chi (numeral i) _ _ (proves_insert_hyp (FolTheory.ofTheory Q) (All_frm chi (Imp_frm (Lt (Var_trm chi) (subst_trm (numeral_subst env) t)) (subst_frm (cons_subst y (Var_trm chi) (numeral_subst env)) phi))))) as INST.
           simpl in INST. rewrite subst_frm_cons_numeral in INST.
           rewrite subst_trms_unfold in INST. rewrite subst_trms_unfold in INST. rewrite subst_trms_unfold in INST.
           rewrite subst_trm_unfold with (t := Var_trm chi) in INST. simpl in INST.
@@ -726,14 +726,14 @@ Proof.
         { pose proof (IH (upd_env (STRUCTURE := N_structure) y i env)) as [_ IH_NO]. eapply proves_insert. eapply IH_NO. exact NOT. }
 Qed.
 
-Corollary Sigma1_complete (y : ivar) (p : frm L_arith) (env : ivar -> nat) (v : nat)
-  (DELTA0 : Delta0 p)
-  (TRUE : interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) p)
-  : FolTheory.ofTheory Q ⊢ subst_frm (numeral_subst env) (Exs_frm y p).
+Corollary Sigma1_complete (y : ivar) (phi : frm L_arith) (env : ivar -> nat) (v : nat)
+  (DELTA0 : Delta0 phi)
+  (TRUE : interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) phi)
+  : FolTheory.ofTheory Q ⊢ subst_frm (numeral_subst env) (Exs_frm y phi).
 Proof.
-  change (subst_frm (numeral_subst env) (Exs_frm y p)) with (Exs_frm (chi_frm (numeral_subst env) (All_frm y (Neg_frm p))) (subst_frm (cons_subst y (Var_trm (chi_frm (numeral_subst env) (All_frm y (Neg_frm p)))) (numeral_subst env)) p)).
+  change (subst_frm (numeral_subst env) (Exs_frm y phi)) with (Exs_frm (chi_frm (numeral_subst env) (All_frm y (Neg_frm phi))) (subst_frm (cons_subst y (Var_trm (chi_frm (numeral_subst env) (All_frm y (Neg_frm phi)))) (numeral_subst env)) phi)).
   eapply ExistentialI with (t := numeral v). rewrite subst_frm_cons_numeral.
-  pose proof (Delta0_complete p DELTA0 (upd_env (STRUCTURE := N_structure) y v env)) as [COMPLETE _]. eapply COMPLETE. exact TRUE.
+  pose proof (Delta0_complete phi DELTA0 (upd_env (STRUCTURE := N_structure) y v env)) as [COMPLETE _]. eapply COMPLETE. exact TRUE.
 Qed.
 
 (** ** Representability of μ-recursive functions (formerly [MuRec2.v]) *)
@@ -823,12 +823,12 @@ Qed.
 
 (** * Semantics of the connectives in the standard structure *)
 
-Corollary interpret_Con (p : frm L_arith) (p' : frm L_arith) (env : ivar -> nat)
-  (DELTA0 : Delta0 p)
-  (DELTA0' : Delta0 p')
-  : interpret_frm N_structure env (Con_frm p p') <-> (interpret_frm N_structure env p /\ interpret_frm N_structure env p').
+Corollary interpret_Con (phi : frm L_arith) (psi : frm L_arith) (env : ivar -> nat)
+  (DELTA0 : Delta0 phi)
+  (DELTA0' : Delta0 psi)
+  : interpret_frm N_structure env (Con_frm phi psi) <-> (interpret_frm N_structure env phi /\ interpret_frm N_structure env psi).
 Proof.
-  unfold Con_frm. simpl. pose proof (Delta0_dec p env DELTA0) as [YES | NO]; pose proof (Delta0_dec p' env DELTA0') as [YES' | NO']; tauto.
+  unfold Con_frm. simpl. pose proof (Delta0_dec phi env DELTA0) as [YES | NO]; pose proof (Delta0_dec psi env DELTA0') as [YES' | NO']; tauto.
 Qed.
 
 Corollary interpret_Lt (t : trm L_arith) (t' : trm L_arith) (env : ivar -> nat)
@@ -849,34 +849,34 @@ Proof.
   simpl. reflexivity.
 Qed.
 
-Lemma interpret_bounded_All' (y : ivar) (t : trm L_arith) (p : frm L_arith) (env : ivar -> nat)
+Lemma interpret_bounded_All' (y : ivar) (t : trm L_arith) (phi : frm L_arith) (env : ivar -> nat)
   (NOT_FREE : is_free_in_trm y t = false)
-  : interpret_frm N_structure env (bounded_All y t p) <-> (forall v : nat, v < interpret_trm N_structure env t -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) p).
+  : interpret_frm N_structure env (bounded_All y t phi) <-> (forall v : nat, v < interpret_trm N_structure env t -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) phi).
 Proof.
   unfold bounded_All.
-  change (interpret_frm N_structure env (All_frm y (Imp_frm (Lt (Var_trm y) t) p))) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) (Imp_frm (Lt (Var_trm y) t) p)).
+  change (interpret_frm N_structure env (All_frm y (Imp_frm (Lt (Var_trm y) t) phi))) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) (Imp_frm (Lt (Var_trm y) t) phi)).
   split.
   - intros ALL v LT. pose proof (ALL v) as H_v. rewrite interpret_bounded_All in H_v by exact NOT_FREE. exact (H_v LT).
   - intros ALL v. rewrite interpret_bounded_All by exact NOT_FREE. intros LT. exact (ALL v LT).
 Qed.
 
-Lemma interpret_bounded_Exs (y : ivar) (t : trm L_arith) (p : frm L_arith) (env : ivar -> nat)
+Lemma interpret_bounded_Exs (y : ivar) (t : trm L_arith) (phi : frm L_arith) (env : ivar -> nat)
   (NOT_FREE : is_free_in_trm y t = false)
-  (DELTA0 : Delta0 p)
-  : interpret_frm N_structure env (bounded_Exs y t p) <-> (exists v : nat, v < interpret_trm N_structure env t /\ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) p).
+  (DELTA0 : Delta0 phi)
+  : interpret_frm N_structure env (bounded_Exs y t phi) <-> (exists v : nat, v < interpret_trm N_structure env t /\ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) phi).
 Proof.
   unfold bounded_Exs.
-  change (interpret_frm N_structure env (Neg_frm (All_frm y (Imp_frm (Lt (Var_trm y) t) (Neg_frm p))))) with (~ forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) (Imp_frm (Lt (Var_trm y) t) (Neg_frm p))).
+  change (interpret_frm N_structure env (Neg_frm (All_frm y (Imp_frm (Lt (Var_trm y) t) (Neg_frm phi))))) with (~ forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) (Imp_frm (Lt (Var_trm y) t) (Neg_frm phi))).
   split.
   - intros NOT_ALL.
-    assert (DEC : forall i : nat, i < interpret_trm N_structure env t -> ~ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) p \/ ~ ~ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) p).
-    { intros i LT. pose proof (Delta0_dec p (upd_env (STRUCTURE := N_structure) y i env) DELTA0) as [YES | NO].
+    assert (DEC : forall i : nat, i < interpret_trm N_structure env t -> ~ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) phi \/ ~ ~ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y i env) phi).
+    { intros i LT. pose proof (Delta0_dec phi (upd_env (STRUCTURE := N_structure) y i env) DELTA0) as [YES | NO].
       - right. intros NO. contradiction NO.
       - left. exact NO.
     }
     obtain [ALL | (i & LT & NOTNOT)] with DEC by bounded_forall_dec.
     + contradiction NOT_ALL. intros v. rewrite interpret_bounded_All by exact NOT_FREE. intros LT. exact (ALL v LT).
-    + exists i. split; [exact LT | ]. pose proof (Delta0_dec p (upd_env (STRUCTURE := N_structure) y i env) DELTA0) as [YES | NO].
+    + exists i. split; [exact LT | ]. pose proof (Delta0_dec phi (upd_env (STRUCTURE := N_structure) y i env) DELTA0) as [YES | NO].
       * exact YES.
       * contradiction NOTNOT.
   - intros (v & LT & YES) ALL. pose proof (ALL v) as H_v. rewrite interpret_bounded_All in H_v by exact NOT_FREE. exact (H_v LT YES).
@@ -887,10 +887,10 @@ Qed.
 Definition list_subst (ts : list (trm L_arith)) : subst L_arith :=
   fun z : ivar => nth z ts (Var_trm z).
 
-Corollary interpret_subst (s : subst L_arith) (p : frm L_arith) (env : ivar -> nat)
-  : interpret_frm N_structure env (subst_frm s p) <-> interpret_frm N_structure (fun z : ivar => interpret_trm N_structure env (s z)) p.
+Corollary interpret_subst (s : subst L_arith) (phi : frm L_arith) (env : ivar -> nat)
+  : interpret_frm N_structure env (subst_frm s phi) <-> interpret_frm N_structure (fun z : ivar => interpret_trm N_structure env (s z)) phi.
 Proof.
-  symmetry. exact (substitution_lemma_frm N_structure env s p).
+  symmetry. exact (substitution_lemma_frm N_structure env s phi).
 Qed.
 
 Definition vars (from : nat) (count : nat) : list (trm L_arith) :=
@@ -1025,10 +1025,10 @@ Proof.
   exact (eq_sym EQ).
 Qed.
 
-Lemma interpret_bounded_Exs_many (ys : list ivar) (t : trm L_arith) (p : frm L_arith) (env : ivar -> nat)
+Lemma interpret_bounded_Exs_many (ys : list ivar) (t : trm L_arith) (phi : frm L_arith) (env : ivar -> nat)
   (FRESH : forall y : ivar, In y ys -> is_free_in_trm y t = false)
-  (DELTA0 : Delta0 p)
-  : interpret_frm N_structure env (bounded_Exs_many ys t p) <-> (exists vs : list nat, length vs = length ys /\ (forall v : nat, In v vs -> v < interpret_trm N_structure env t) /\ interpret_frm N_structure (upd_list ys vs env) p).
+  (DELTA0 : Delta0 phi)
+  : interpret_frm N_structure env (bounded_Exs_many ys t phi) <-> (exists vs : list nat, length vs = length ys /\ (forall v : nat, In v vs -> v < interpret_trm N_structure env t) /\ interpret_frm N_structure (upd_list ys vs env) phi).
 Proof.
   revert env. induction ys as [ | y ys IH]; intros env.
   - split.
@@ -1040,7 +1040,7 @@ Proof.
     { eapply FRESH. left. reflexivity. }
     assert (FRESH_ys : forall y' : ivar, In y' ys -> is_free_in_trm y' t = false).
     { intros y' IN. eapply FRESH. right. exact IN. }
-    change (bounded_Exs_many (y :: ys) t p) with (bounded_Exs y t (bounded_Exs_many ys t p)). rewrite interpret_bounded_Exs.
+    change (bounded_Exs_many (y :: ys) t phi) with (bounded_Exs y t (bounded_Exs_many ys t phi)). rewrite interpret_bounded_Exs.
     + split.
       * intros (v & LT & YES). rewrite IH in YES by exact FRESH_ys. destruct YES as (vs & LEN & BOUND & YES).
         exists (v :: vs). splits; [exact (f_equal S LEN) | | exact YES]. intros v' [EQ | IN].
@@ -1239,10 +1239,10 @@ Create HintDb delta0.
 #[local] Hint Extern 1 (is_free_in_trm _ Zero = false) => (eapply is_free_in_trm_Zero) : delta0.
 #[local] Hint Extern 1 (forall y : ivar, In y (seq _ _) -> is_free_in_trm y _ = false) => (intros ? IN; rewrite in_seq in IN; eapply is_free_in_trm_Succ_Var; lia) : delta0.
 
-Lemma interpret_bounded_Exs_Succ_Var (y : ivar) (s : ivar) (p : frm L_arith) (env : ivar -> nat)
+Lemma interpret_bounded_Exs_Succ_Var (y : ivar) (s : ivar) (phi : frm L_arith) (env : ivar -> nat)
   (NE : y <> s)
-  (DELTA0 : Delta0 p)
-  : interpret_frm N_structure env (bounded_Exs y (Succ (Var_trm s)) p) <-> (exists v : nat, v <= env s /\ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) p).
+  (DELTA0 : Delta0 phi)
+  : interpret_frm N_structure env (bounded_Exs y (Succ (Var_trm s)) phi) <-> (exists v : nat, v <= env s /\ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) phi).
 Proof.
   rewrite interpret_bounded_Exs; [ | exact (is_free_in_trm_Succ_Var y s NE) | exact DELTA0].
   rewrite interpret_Succ. rewrite interpret_Var. split.
@@ -1250,9 +1250,9 @@ Proof.
   - intros (v & LE & YES). exists v. split; [lia | exact YES].
 Qed.
 
-Corollary interpret_bounded_All_Var (y : ivar) (s : ivar) (p : frm L_arith) (env : ivar -> nat)
+Corollary interpret_bounded_All_Var (y : ivar) (s : ivar) (phi : frm L_arith) (env : ivar -> nat)
   (NE : y <> s)
-  : interpret_frm N_structure env (bounded_All y (Var_trm s) p) <-> (forall v : nat, v < env s -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) p).
+  : interpret_frm N_structure env (bounded_All y (Var_trm s) phi) <-> (forall v : nat, v < env s -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) y v env) phi).
 Proof.
   rewrite interpret_bounded_All'; [ | exact (is_free_in_trm_Var' y s NE)]. rewrite interpret_Var. reflexivity.
 Qed.
@@ -1260,8 +1260,8 @@ Qed.
 Definition reloc_env (env : ivar -> nat) (ins : list (trm L_arith)) (out : trm L_arith) (bnd : trm L_arith) : ivar -> nat :=
   fun z : ivar => interpret_trm N_structure env (nth z (ins ++ [out; bnd]) (Var_trm z)).
 
-Corollary interpret_reloc_frm (q : frm L_arith) (ins : list (trm L_arith)) (out : trm L_arith) (bnd : trm L_arith) (env : ivar -> nat)
-  : interpret_frm N_structure env (reloc_frm q ins out bnd) <-> interpret_frm N_structure (reloc_env env ins out bnd) q.
+Corollary interpret_reloc_frm (phi : frm L_arith) (ins : list (trm L_arith)) (out : trm L_arith) (bnd : trm L_arith) (env : ivar -> nat)
+  : interpret_frm N_structure env (reloc_frm phi ins out bnd) <-> interpret_frm N_structure (reloc_env env ins out bnd) phi.
 Proof.
   unfold reloc_frm, reloc_env. rewrite interpret_subst. reflexivity.
 Qed.
@@ -1770,7 +1770,7 @@ Proof.
     + rewrite upd_env_same. reflexivity.
   - unfold unique_frm. rewrite interpret_bounded_All' by auto with delta0. intros v _.
     rewrite interpret_bounded_All' by auto with delta0. intros v' _.
-    change (interpret_frm N_structure ?e (Imp_frm ?A ?B)) with (interpret_frm N_structure e A -> interpret_frm N_structure e B). intros RT.
+    change (interpret_frm N_structure ?e (Imp_frm ?phi ?psi)) with (interpret_frm N_structure e phi -> interpret_frm N_structure e psi). intros RT.
     rewrite interpret_Eqn. repeat rewrite interpret_Var. simpl_upd.
     rewrite interpret_reloc_frm in RT. obtain SPEC' with RT by cert_sound.
     rewrite reloc_env_vars in SPEC'. rewrite reloc_env_out in SPEC' by eapply length_vars. rewrite interpret_Var in SPEC'. simpl_upd_in SPEC'.

@@ -171,11 +171,11 @@ Qed.
 
 Section WITH_SOUNDNESS.
 
-Hypothesis SOUND : forall Gamma : ensemble (frm L_arith), forall C : frm L_arith, Gamma ⊢ C -> Gamma ⊨ C.
+Hypothesis SOUND : forall Gamma : ensemble (frm L_arith), forall phi : frm L_arith, Gamma ⊢ phi -> Gamma ⊨ phi.
 
-Corollary Q_sound (p : frm L_arith) (env : ivar -> nat)
-  (PROVE : FolTheory.ofTheory Q ⊢ p)
-  : interpret_frm N_structure env p.
+Corollary Q_sound (phi : frm L_arith) (env : ivar -> nat)
+  (PROVE : FolTheory.ofTheory Q ⊢ phi)
+  : interpret_frm N_structure env phi.
 Proof.
   exact (SOUND _ _ PROVE N_structure env (N_models_Q env)).
 Qed.
@@ -190,15 +190,15 @@ Proof.
   apply BOT. intros v. rewrite interpret_Eqn. reflexivity.
 Qed.
 
-Lemma Prov_refuted (T : FolTheory.Theory L_arith) (A : axiomatization T) (p : frm L_arith) (env : ivar -> nat)
-  (NOT_PROVE : FolTheory.ofTheory T ⊬ p)
-  : ~ interpret_frm N_structure env (subst_frm (one_subst 1 (numeral (code_frm p))) (Prov_frm A)).
+Lemma Prov_refuted (T : FolTheory.Theory L_arith) (A : axiomatization T) (phi : frm L_arith) (env : ivar -> nat)
+  (NOT_PROVE : FolTheory.ofTheory T ⊬ phi)
+  : ~ interpret_frm N_structure env (subst_frm (one_subst 1 (numeral (code_frm phi))) (Prov_frm A)).
 Proof.
   rewrite Prov_subst. unfold Exs_frm.
-  set (chi := prov_chi A (code_frm p)). set (body := prov_body A (code_frm p)).
+  set (chi := prov_chi A (code_frm phi)). set (body := prov_body A (code_frm phi)).
   change (interpret_frm N_structure env (Neg_frm (All_frm chi (Neg_frm body)))) with (~ forall v : nat, ~ interpret_frm N_structure (upd_env (STRUCTURE := N_structure) chi v env) body).
   intros H. apply H. intros v BODY.
-  pose proof (Q_sound _ env (Prov_false T A p v NOT_PROVE)) as NB. fold chi in NB. fold body in NB.
+  pose proof (Q_sound _ env (Prov_false T A phi v NOT_PROVE)) as NB. fold chi in NB. fold body in NB.
   change (interpret_frm N_structure env (Neg_frm (subst_frm (one_subst chi (numeral v)) body))) with (~ interpret_frm N_structure env (subst_frm (one_subst chi (numeral v)) body)) in NB.
   apply NB. rewrite interpret_subst. rewrite interpret_frm_ext with (env' := upd_env (STRUCTURE := N_structure) chi v env); [exact BODY | ].
   intros z _. destruct (Nat.eq_dec z chi) as [EQ | NE].
@@ -251,7 +251,7 @@ Qed.
 
 Theorem Tarski (Tr : frm L_arith)
   (FREE : forall z : ivar, is_free_in_frm z Tr = true -> z = 1)
-  (TRUTH : forall p : frm L_arith, (forall z : ivar, is_free_in_frm z p = false) -> forall env : ivar -> nat, interpret_frm N_structure env p <-> interpret_frm N_structure env (subst_frm (one_subst 1 (numeral (code_frm p))) Tr))
+  (TRUTH : forall phi : frm L_arith, (forall z : ivar, is_free_in_frm z phi = false) -> forall env : ivar -> nat, interpret_frm N_structure env phi <-> interpret_frm N_structure env (subst_frm (one_subst 1 (numeral (code_frm phi))) Tr))
   : False.
 Proof.
   assert (FREE' : forall z : ivar, is_free_in_frm z (Neg_frm Tr) = true -> z = 1).

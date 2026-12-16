@@ -385,7 +385,7 @@ Proof.
   obtain U' with TS' T' by TypingSubst_preserves_Typing'.
   set (sigma := sem_reflected_env Gamma' (fun x : name => x)).
   assert (SIGMA : sem_env_rel sigma sigma) by now apply sem_reflected_env_related.
-  set (rho := fun x : name => fun A' : typ L => fun LOOKUP : Lookup x A' Gamma => match Bool.bool_dec (is_free_in x M || is_free_in x M') true with | left FREE => sem_denote (TYPED x A' (proj1 (orb_true_iff _ _) FREE) LOOKUP) sigma | right _ => sem_reflect A' (fun _ : nat => Var_trm x) end).
+  set (rho := fun x : name => fun A' : typ L => fun LOOKUP : Lookup x A' Gamma => match Bool.bool_dec (is_free_in x M || is_free_in x M') true with left FREE => sem_denote (TYPED x A' (proj1 (orb_true_iff _ _) FREE) LOOKUP) sigma | right _ => sem_reflect A' (fun _ : nat => Var_trm x) end).
   assert (ENV : sem_env_rel rho rho).
   { intros x A' LOOKUP LOOKUP'. unfold rho. destruct (Bool.bool_dec (is_free_in x M || is_free_in x M') true) as [FREE | NOT_FREE].
     - rewrite sem_denote_proof with (T := TYPED x A' (proj1 (orb_true_iff _ _) FREE) LOOKUP') (T' := TYPED x A' (proj1 (orb_true_iff _ _) FREE) LOOKUP).

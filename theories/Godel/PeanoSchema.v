@@ -25,6 +25,8 @@ Require Import PnV.Godel.GodelRosser.
 Require Import PnV.Godel.Kleene.
 Require Import PnV.Godel.Godel2.
 Require Import PnV.Godel.PeanoDerivability.
+Require Import PnV.Logic.LinearArithmetic.
+Require Import PnV.Godel.PeanoLinearArithmetic.
 
 Import ListNotations.
 Import ChurchStyleStlc1.
@@ -797,13 +799,13 @@ Qed.
 Theorem N_models_PA
   : N_model ⊧ PA.
 Proof.
-  apply SchemaTheory.models_intro. intros ws S MEMBER q INSTANCE env.
-  destruct MEMBER as [q' IN | ws].
+  apply SchemaTheory.models_intro. intros ws S MEMBER phi INSTANCE env.
+  destruct MEMBER as [psi IN | ws].
   - obtain ALPHA with IN INSTANCE by Q_instance_elim.
-    unfold satisfies_frm. rewrite alpha_equiv_compat_interpret_frm with (p' := q') by exact ALPHA.
+    unfold satisfies_frm. rewrite alpha_equiv_compat_interpret_frm with (psi := psi) by exact ALPHA.
     apply N_models_Q. now rewrite in_ofTheory_Q_iff.
-  - obtain (p & SCOPE & ALPHA) with INSTANCE by ind_instance_in_elim.
-    unfold satisfies_frm. rewrite alpha_equiv_compat_interpret_frm with (p' := Ind_frm (ind_var ws) p) by exact ALPHA. apply interpret_Ind.
+  - obtain (psi & SCOPE & ALPHA) with INSTANCE by ind_instance_in_elim.
+    unfold satisfies_frm. rewrite alpha_equiv_compat_interpret_frm with (psi := Ind_frm (ind_var ws) psi) by exact ALPHA. apply interpret_Ind.
 Qed.
 
 Lemma PA_rec_proves_PA_axiom (p : frm L_arith)
@@ -1202,6 +1204,29 @@ Ltac pa_solve :=
       _pa_try_induction vs
     end
   ].
+
+Import PeanoLinearArithmetic.
+
+Corollary search_pa_refutes_PA (phi : frm L_arith) (vs : list BinNums.Z)
+  (FOUND : search_pa_full phi = Some (inl vs))
+  : ~ FolTheory.ofTheory PA ⊢ phi.
+Proof.
+  rewrite PA_iff. now apply search_pa_refutes with (vs := vs).
+Qed.
+
+Ltac _pa_lia_run full :=
+  lazymatch goal with
+  | |- proves (E.insert _ _) _ => rewrite <- Deduction_theorem; _pa_lia_run full
+  | |- proves ?G ?phi =>
+    tryif has_evar G then fail "pa_lia: unresolved base" else
+    (tryif unify G (FolTheory.ofTheory PA_rec) then idtac else
+     tryif unify G (FolTheory.ofTheory PA) then rewrite PA_iff else
+     fail "pa_lia: expected PA or PA_rec");
+    LinearArithmetic.solve_linear full true read_pa check_pa_proves check_pa_full_proves phi
+  end.
+
+Tactic Notation "pa_lia" := _pa_lia_run false.
+Tactic Notation "pa_lia" "complete" := _pa_lia_run true.
 
 End PASolver.
 

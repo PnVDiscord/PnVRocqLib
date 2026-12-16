@@ -4180,13 +4180,13 @@ Lemma prune_scan_restrict_info (Gamma : context) (M : term) (A : term_type)
 Proof.
   induction TYPING; intros xs Gamma' X xs' xs'' SCAN.
   - simpl in SCAN. destruct (name_member x xs); discriminate.
-  - assert (RIGID : (match prune_scan e1 Gamma xs with | pruning_done => prune_scan e2 Gamma xs | result => result end) = pruning_restrict Gamma' X xs' xs'' -> prune_restriction_info (App_trm e1 e2) Gamma' X xs' xs'').
+  - assert (RIGID : (match prune_scan e1 Gamma xs with pruning_done => prune_scan e2 Gamma xs | result => result end) = pruning_restrict Gamma' X xs' xs'' -> prune_restriction_info (App_trm e1 e2) Gamma' X xs' xs'').
     { intros SCAN'. destruct (prune_scan e1 Gamma xs) as [ | Gamma'' X' ys ys' | reason] eqn: SCAN1; [ | | discriminate].
       - obtain [TYPE DISTINCT SUBSET OCCURS] with SCAN' by IHTYPING2. econs; try assumption. simpl. apply in_or_app. now right.
       - inv SCAN'. obtain [TYPE DISTINCT SUBSET OCCURS] with SCAN1 by IHTYPING1. econs; try assumption. simpl. apply in_or_app. now left.
     }
     destruct (spine e1) as [M Ms] eqn: SPINE. unfold prune_scan at 1 in SCAN. simpl in SCAN. rewrite SPINE in SCAN.
-    change ((match M with | Con_trm (flexible _) => match flexible_view Gamma (App_trm e1 e2) with | Some (X', ys) => if Nat.eqb (length (filter (fun x : name => name_member x xs) ys)) (length ys) then pruning_done else pruning_restrict Gamma X' ys (filter (fun x : name => name_member x xs) ys) | None => pruning_failure invalid_problem end | _ => match prune_scan e1 Gamma xs with | pruning_done => prune_scan e2 Gamma xs | result => result end end) = pruning_restrict Gamma' X xs' xs'') in SCAN.
+    change ((match M with Con_trm (flexible _) => match flexible_view Gamma (App_trm e1 e2) with Some (X', ys) => if Nat.eqb (length (filter (fun x : name => name_member x xs) ys)) (length ys) then pruning_done else pruning_restrict Gamma X' ys (filter (fun x : name => name_member x xs) ys) | None => pruning_failure invalid_problem end | _ => match prune_scan e1 Gamma xs with pruning_done => prune_scan e2 Gamma xs | result => result end end) = pruning_restrict Gamma' X xs' xs'') in SCAN.
     destruct M as [x | M M' | x A M | [c | X']]; try now apply RIGID.
     destruct (flexible_view Gamma (App_trm e1 e2)) as [[X'' ys] | ] eqn: VIEW; [ | discriminate].
     destruct (Nat.eqb (length (filter (fun x : name => name_member x xs) ys)) (length ys)); [discriminate | ]. inv SCAN.
@@ -4194,7 +4194,7 @@ Proof.
   - change (prune_scan e1 ((y, ty1) :: Gamma) (y :: xs) = pruning_restrict Gamma' X xs' xs'') in SCAN.
     obtain [TYPE DISTINCT SUBSET OCCURS] with SCAN by IHTYPING. econs; assumption.
   - destruct c as [c | X']; [discriminate | ].
-    change ((match flexible_view Gamma (@Con_trm extended_language (flexible X')) with | Some (X'', ys) => if Nat.eqb (length (filter (fun x : name => name_member x xs) ys)) (length ys) then pruning_done else pruning_restrict Gamma X'' ys (filter (fun x : name => name_member x xs) ys) | None => pruning_failure invalid_problem end) = pruning_restrict Gamma' X xs' xs'') in SCAN.
+    change ((match flexible_view Gamma (@Con_trm extended_language (flexible X')) with Some (X'', ys) => if Nat.eqb (length (filter (fun x : name => name_member x xs) ys)) (length ys) then pruning_done else pruning_restrict Gamma X'' ys (filter (fun x : name => name_member x xs) ys) | None => pruning_failure invalid_problem end) = pruning_restrict Gamma' X xs' xs'') in SCAN.
     destruct (flexible_view Gamma (@Con_trm extended_language (flexible X'))) as [[X'' ys] | ] eqn: VIEW; [ | discriminate].
     destruct (Nat.eqb (length (filter (fun x : name => name_member x xs) ys)) (length ys)); [discriminate | ]. inv SCAN.
     eapply flexible_restriction_info; [ | exact VIEW]. exact (@Con_typ extended_language _ (flexible X')).
@@ -4232,7 +4232,7 @@ Proof.
   { intros E' IN. rewrite PENDING. now right. }
   assert (ALL : incl (E :: Es') s.(pending_equations)).
   { rewrite PENDING. intros E' IN. exact IN. }
-  assert (LOCAL : ~ In X (metas M) -> (match prune_scan M E.(equation_context) xs with | pruning_done => bind_meta s E.(equation_context) X xs M Es' | pruning_restrict Gamma X' xs' xs'' => restrict_meta s Gamma X' xs' xs'' (E :: Es') | pruning_failure reason => kernel_failed reason end) = kernel_next s' -> state_well_formed Es s').
+  assert (LOCAL : ~ In X (metas M) -> (match prune_scan M E.(equation_context) xs with pruning_done => bind_meta s E.(equation_context) X xs M Es' | pruning_restrict Gamma X' xs' xs'' => restrict_meta s Gamma X' xs' xs'' (E :: Es') | pruning_failure reason => kernel_failed reason end) = kernel_next s' -> state_well_formed Es s').
   { intros NOT_IN NEXT. destruct (prune_scan M E.(equation_context) xs) as [ | Gamma X' xs' xs'' | reason] eqn: SCAN; [ | | discriminate].
     - eapply bind_meta_well_formed; [exact WELL_FORMED | exact TAIL | exact T_SOURCE | exact T_TARGET | exact VIEW | | exact SUPPORT_TARGET | exact NOT_IN | exact NEXT].
       intros x FREE. eapply @prune_scan_done_scope with (L := L) (A := E.(equation_type)); [ | exact SCAN | exact FREE]. right. exact NORMAL_TARGET.

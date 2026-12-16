@@ -239,14 +239,14 @@ Proof.
 Qed.
 
 #[global]
-Instance eqProp_isCompatibleWith_eqProp_fst z
+Instance eqProp_isCompatibleWith_eqProp_fst (z : Tree)
   : isCompatibleWith_eqProp (fun w => w == z).
 Proof.
   ii; etransitivity; eauto.
 Qed.
 
 #[global]
-Instance eqProp_isCompatibleWith_eqProp_snd z
+Instance eqProp_isCompatibleWith_eqProp_snd (z : Tree)
   : isCompatibleWith_eqProp (fun w => z == w).
 Proof.
   ii; etransitivity; eauto.

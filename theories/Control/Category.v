@@ -25,11 +25,11 @@ Class isCovariantFunctor@{u1 v1 u2 v2 | } (Dom : isCategory@{u1 v1}) (Cod : isCa
   }.
 
 #[global, universes(polymorphic=yes)]
-Instance map_ob_callable@{u1 v1 u2 v2 | } {Dom : isCategory@{u1 v1}} {Cod : isCategory@{u2 v2}} : B.callable (isCovariantFunctor@{u1 v1 u2 v2} Dom Cod) (fun F => Dom.(ob)) (fun F => fun _ => Cod.(ob)) :=
+Instance map_ob_callable@{u1 v1 u2 v2 f | u1 <= f, v1 <= f, u2 <= f, v2 <= f} {Dom : isCategory@{u1 v1}} {Cod : isCategory@{u2 v2}} : B.callable@{f u1 u2} (isCovariantFunctor@{u1 v1 u2 v2} Dom Cod) (fun F => Dom.(ob)) (fun F => fun _ => Cod.(ob)) :=
   { call (F : isCovariantFunctor@{u1 v1 u2 v2} Dom Cod) := F.(map_ob) }.
 
 #[global, universes(polymorphic=yes)]
-Instance map_hom_callable@{u1 v1 u2 v2 | } {Dom : isCategory@{u1 v1}} {Cod : isCategory@{u2 v2}} {A : Dom.(ob)} {B : Dom.(ob)} : B.callable (isCovariantFunctor@{u1 v1 u2 v2} Dom Cod) (fun F => Dom.(hom) A B) (fun F => fun _ => Cod.(hom) (F.(map_ob) A) (F.(map_ob) B)) :=
+Instance map_hom_callable@{u1 v1 u2 v2 f | u1 <= f, v1 <= f, u2 <= f, v2 <= f} {Dom : isCategory@{u1 v1}} {Cod : isCategory@{u2 v2}} {A : Dom.(ob)} {B : Dom.(ob)} : B.callable@{f v1 v2} (isCovariantFunctor@{u1 v1 u2 v2} Dom Cod) (fun F => Dom.(hom) A B) (fun F => fun _ => Cod.(hom) (F.(map_ob) A) (F.(map_ob) B)) :=
   { call (F : isCovariantFunctor@{u1 v1 u2 v2} Dom Cod) := F.(map_hom) }.
 
 #[universes(polymorphic=yes), projections(primitive)]
@@ -161,8 +161,8 @@ Proof.
         rewrite -> fmap_f_EQ, <- fmap_f_EQ'; reflexivity || eauto with *.
   - split; i.
     + cbv; intros x1 x2 ->; reflexivity || eauto with *.
-    + unfold fmap. unfold CovariantFunctor_isFunctor. rewrite CAT.fmap_compose; reflexivity || eauto with *.
-    + unfold fmap. unfold CovariantFunctor_isFunctor. rewrite CAT.fmap_id; reflexivity || eauto with *.
+    + unfold fmap. unfold CovariantFunctor_isFunctor. exact (CAT.fmap_compose g f x).
+    + unfold fmap. unfold CovariantFunctor_isFunctor. exact (CAT.fmap_id x).
     + exploit (proj1 (CAT.fmap_comm f1 (fmap f2))).
       { exists f2; split; reflexivity || eauto with *. }
       intros (fmap_f&EQ1&EQ2). rewrite -> EQ1, <- EQ2; reflexivity || eauto with *.

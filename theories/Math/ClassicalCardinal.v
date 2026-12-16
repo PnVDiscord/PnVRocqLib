@@ -285,12 +285,12 @@ Proof.
   set (StrictIdx := { x : A | Aczel.isElemOf kappa (rank x) (rank a) }).
   set (Idx := { x : A | Aczel.isElemOf kappa (rank x) (rank a) \/ Aczel.eqTree (Aczel.childnodes kappa (rank x)) (Aczel.childnodes kappa (rank a)) }).
   assert (IDX_LE : Cardinality.ofType Idx =< Cardinality.ofType (option StrictIdx)).
-  { assert (Hchoice : forall i : Idx, exists oi : option StrictIdx, match oi with | Some j => proj1_sig j = proj1_sig i | None => rank (proj1_sig i) == rank a end).
+  { assert (Hchoice : forall i : Idx, exists oi : option StrictIdx, match oi with Some j => proj1_sig j = proj1_sig i | None => rank (proj1_sig i) == rank a end).
     { intros [x [LT | EQ]].
       - exists (Some (@exist A (fun z : A => Aczel.isElemOf kappa (rank z) (rank a)) x LT)). reflexivity.
       - exists None. exact EQ.
     }
-    obtain [pick PICK] with (fun i : Idx => fun oi : option StrictIdx => match oi with | Some j => proj1_sig j = proj1_sig i | None => rank (proj1_sig i) == rank a end) Hchoice by Axiom_of_Choice.
+    obtain [pick PICK] with (fun i : Idx => fun oi : option StrictIdx => match oi with Some j => proj1_sig j = proj1_sig i | None => rank (proj1_sig i) == rank a end) Hchoice by Axiom_of_Choice.
     exists pick.
     - intros i j EQ. change (i = j) in EQ. subst j. reflexivity.
     - intros [x Hx] [y Hy] EQ. unfold Idx in *. simpl in *.

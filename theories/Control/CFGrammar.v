@@ -300,31 +300,31 @@ Context `(G : CFG.t).
 #[local] Abbreviation V' := (V (G := G_aug G)).
 
 Lemma word_app {sigma : Type} {sigma_word : ToSententialForm G sigma} (w : list sigma) (w' : list sigma)
-  : ↑ (w ++ w') = ↑ w ++ ↑ w'.
+  : ↑(w ++ w') = ↑w ++ ↑w'.
 Proof.
   induction w as [ | x w IH].
   - reflexivity.
-  - change (↑ x ++ ↑ (w ++ w') = (↑ x ++ ↑ w) ++ ↑ w'). now rewrite IH, app_assoc.
+  - change (↑x ++ ↑(w ++ w') = (↑x ++ ↑w) ++ ↑w'). now rewrite IH, app_assoc.
 Qed.
 
 Lemma word_terminal_string (z : list T')
-  : ↑ z = map inr z.
+  : ↑z = map inr z.
 Proof.
   induction z as [ | t z IH].
   - reflexivity.
-  - change (↑ t ++ ↑ z = inr t :: map inr z). now rewrite IH.
+  - change (↑t ++ ↑z = inr t :: map inr z). now rewrite IH.
 Qed.
 
 Lemma word_terminal_string_eq_app (z : list T') (alpha : list V') (beta : list V')
-  (EQ : ↑ z = alpha ++ beta)
-  : exists z1 : list T', exists z2 : list T', z = z1 ++ z2 /\ ↑ z1 = alpha /\ ↑ z2 = beta.
+  (EQ : ↑z = alpha ++ beta)
+  : exists z1 : list T', exists z2 : list T', z = z1 ++ z2 /\ ↑z1 = alpha /\ ↑z2 = beta.
 Proof.
   rewrite word_terminal_string in EQ. obtain (z1 & z2 & EQ' & EQ1 & EQ2) with EQ by L.map_eq_app.
   exists z1, z2. rewrite !word_terminal_string. splits; eauto.
 Qed.
 
 Lemma word_terminal_string_inj (z : list T') (z' : list T')
-  (EQ : ↑ z = ↑ z')
+  (EQ : ↑z = ↑z')
   : z = z'.
 Proof.
   rewrite !word_terminal_string in EQ.
@@ -332,32 +332,32 @@ Proof.
 Qed.
 
 Lemma word_source_sentential_form (alpha : list V)
-  : ↑ alpha = map (of_V G) alpha.
+  : ↑alpha = map (of_V G) alpha.
 Proof.
   induction alpha as [ | [A | t] alpha IH].
   - reflexivity.
-  - change (↑ A ++ ↑ alpha = of_V G (inl A) :: map (of_V G) alpha). now rewrite IH.
-  - change (↑ t ++ ↑ alpha = of_V G (inr t) :: map (of_V G) alpha). now rewrite IH.
+  - change (↑A ++ ↑alpha = of_V G (inl A) :: map (of_V G) alpha). now rewrite IH.
+  - change (↑t ++ ↑alpha = of_V G (inr t) :: map (of_V G) alpha). now rewrite IH.
 Qed.
 
 Lemma word_source_terminal_string (z : list T)
-  : ↑ z = ↑ (map of_T z).
+  : ↑z = ↑(map of_T z).
 Proof.
   induction z as [ | t z IH].
   - reflexivity.
-  - change (↑ t ++ ↑ z = ↑ (of_T t) ++ ↑ (map of_T z)). now rewrite IH.
+  - change (↑t ++ ↑z = ↑(of_T t) ++ ↑(map of_T z)). now rewrite IH.
 Qed.
 
 Lemma terminal_string_in_vocabulary (z : list T')
   (H_z : z ∈* terminal_symbols (G_aug G))
-  : ↑ z ∈* vocabulary (G_aug G).
+  : ↑z ∈* vocabulary (G_aug G).
 Proof.
   rewrite word_terminal_string, L.Forall_map. rewrite L.Forall_forall in *.
   intros t IN. rewrite in_vocabulary_iff. exact (H_z t IN).
 Qed.
 
 Lemma in_vocabulary_G_aug_iff (X' : V')
-  : L.In X' (vocabulary (G_aug G)) <-> (X' = inl start_symbol' \/ X' = inr EOF \/ (exists X : V, ↑ X = [X'] /\ L.In X (vocabulary G))).
+  : L.In X' (vocabulary (G_aug G)) <-> (X' = inl start_symbol' \/ X' = inr EOF \/ (exists X : V, ↑X = [X'] /\ L.In X (vocabulary G))).
 Proof.
   rewrite in_vocabulary_iff. destruct X' as [A' | t']; simpl; rewrite L.in_map_iff; split.
   - intros [EQ | (A & EQ & IN)]; subst A'; eauto.
@@ -372,7 +372,7 @@ Qed.
 
 Lemma source_sentential_form_in_vocabulary (alpha : list V)
   (H_alpha : alpha ∈* vocabulary G)
-  : ↑ alpha ∈* vocabulary (G_aug G).
+  : ↑alpha ∈* vocabulary (G_aug G).
 Proof.
   rewrite word_source_sentential_form, L.Forall_map. rewrite L.Forall_forall in *.
   intros X IN. cbv beta. rewrite in_vocabulary_G_aug_iff. right. right. exists X. split; eauto.
@@ -383,7 +383,7 @@ Lemma fresh_sentential_form_is_source (alpha' : list V')
   (H_alpha' : alpha' ∈* vocabulary (G_aug G))
   (FRESH : ~ L.In (inl start_symbol') alpha')
   (FRESH' : ~ L.In (inr EOF) alpha')
-  : exists alpha : list V, ↑ alpha = alpha' /\ alpha ∈* vocabulary G.
+  : exists alpha : list V, ↑alpha = alpha' /\ alpha ∈* vocabulary G.
 Proof.
   induction H_alpha' as [ | X' alpha' H_X' H_alpha' IH].
   - exists []. split; eauto.
@@ -394,7 +394,7 @@ Proof.
       assert (FRESH1' : ~ L.In (inr EOF) alpha') by now intros IN; eapply FRESH'; right.
       obtain (alpha & EQ' & H_alpha) with FRESH1 FRESH1' by IH.
       exists (X :: alpha). split; eauto.
-      change (↑ X ++ ↑ alpha = X' :: alpha'). now rewrite EQ, EQ'.
+      change (↑X ++ ↑alpha = X' :: alpha'). now rewrite EQ, EQ'.
 Qed.
 
 Lemma G_aug_isCFG
@@ -417,21 +417,21 @@ Variant derive : list V' -> list V' -> Prop :=
     (H_alpha : alpha ∈* vocabulary (G_aug G))
     (H_beta : beta ∈* vocabulary (G_aug G))
     (H_rho : L.In (A, omega) (production_rules (G_aug G)))
-    : derive (alpha ++ ↑ A ++ beta) (alpha ++ omega ++ beta).
+    : derive (alpha ++ ↑A ++ beta) (alpha ++ omega ++ beta).
 
 Variant rm_derive : list V' -> list V' -> Prop :=
   | rm_derive_intro (alpha : list V') (z : list T') (A : N') (omega : list V')
     (H_alpha : alpha ∈* vocabulary (G_aug G))
     (H_z : z ∈* terminal_symbols (G_aug G))
     (H_rho : L.In (A, omega) (production_rules (G_aug G)))
-    : rm_derive (alpha ++ ↑ A ++ ↑ z) (alpha ++ omega ++ ↑ z).
+    : rm_derive (alpha ++ ↑A ++ ↑z) (alpha ++ omega ++ ↑z).
 
 Variant source_derive : list V' -> list V' -> Prop :=
   | source_derive_intro (alpha : list V) (beta : list V) (A : N) (omega : list V)
     (H_alpha : alpha ∈* vocabulary G)
     (H_beta : beta ∈* vocabulary G)
     (H_rho : L.In (A, omega) (production_rules G))
-    : source_derive (↑ alpha ++ ↑ A ++ ↑ beta) (↑ alpha ++ ↑ omega ++ ↑ beta).
+    : source_derive (↑alpha ++ ↑A ++ ↑beta) (↑alpha ++ ↑omega ++ ↑beta).
 
 #[local] Notation "gamma ⇒ gamma'" := (derive gamma gamma') : type_scope.
 #[local] Notation "gamma ⇒* gamma'" := (rtc derive gamma gamma') : type_scope.
@@ -440,13 +440,13 @@ Variant source_derive : list V' -> list V' -> Prop :=
 #[local] Notation "gamma ⇒rm* gamma'" := (rtc rm_derive gamma gamma') : type_scope.
 
 Definition language : ensemble (list T) :=
-  { z : list T | z ∈* terminal_symbols G /\ rtc source_derive (↑ G.(CFG.start_symbol)) (↑ z) }%function.
+  { z : list T | z ∈* terminal_symbols G /\ rtc source_derive (↑G.(CFG.start_symbol)) (↑z) }%function.
 
 Lemma derive_singleton_iff (A : N') (omega : list V')
-  : ↑ A ⇒ omega <-> L.In (A, omega) (production_rules (G_aug G)).
+  : ↑A ⇒ omega <-> L.In (A, omega) (production_rules (G_aug G)).
 Proof.
   split.
-  - intros STEP. remember (↑ A) as gamma eqn: EQ. destruct STEP as [alpha beta B omega' H_alpha H_beta H_rho].
+  - intros STEP. remember (↑A) as gamma eqn: EQ. destruct STEP as [alpha beta B omega' H_alpha H_beta H_rho].
     destruct alpha as [ | X alpha]; simpl in EQ; inv EQ.
     + simpl. now rewrite app_nil_r.
     + destruct alpha; discriminate.
@@ -455,16 +455,16 @@ Proof.
 Qed.
 
 Lemma terminal_string_is_normal (z : list T') (gamma : list V')
-  : ~ ↑ z ⇒ gamma.
+  : ~ ↑z ⇒ gamma.
 Proof.
-  intros STEP. remember (↑ z) as gamma0 eqn: EQ. destruct STEP as [alpha beta A omega H_alpha H_beta H_rho].
-  assert (IN : L.In (inl A) (↑ z)) by now rewrite <- EQ, !L.in_app_iff; right; left; left.
+  intros STEP. remember (↑z) as gamma0 eqn: EQ. destruct STEP as [alpha beta A omega H_alpha H_beta H_rho].
+  assert (IN : L.In (inl A) (↑z)) by now rewrite <- EQ, !L.in_app_iff; right; left; left.
   rewrite word_terminal_string, L.in_map_iff in IN. des. congruence.
 Qed.
 
 Lemma terminal_string_derives_inv (n : nat) (z : list T') (gamma : list V')
-  (DERIVES : ↑ z ⇒^[ n ] gamma)
-  : n = 0 /\ gamma = ↑ z.
+  (DERIVES : ↑z ⇒^[ n ] gamma)
+  : n = 0 /\ gamma = ↑z.
 Proof.
   destruct n as [ | n].
   - split; [reflexivity | now symmetry].
@@ -472,11 +472,11 @@ Proof.
 Qed.
 
 Lemma nonterminal_derives_inv (n : nat) (A : N') (z : list T')
-  (DERIVES : ↑ A ⇒^[ n ] ↑ z)
-  : exists n' : nat, exists omega : list V', n = S n' /\ L.In (A, omega) (production_rules (G_aug G)) /\ omega ⇒^[ n' ] ↑ z.
+  (DERIVES : ↑A ⇒^[ n ] ↑z)
+  : exists n' : nat, exists omega : list V', n = S n' /\ L.In (A, omega) (production_rules (G_aug G)) /\ omega ⇒^[ n' ] ↑z.
 Proof.
   destruct n as [ | n'].
-  - assert (IN : L.In (inl A) (↑ z)) by now rewrite <- DERIVES; left.
+  - assert (IN : L.In (inl A) (↑z)) by now rewrite <- DERIVES; left.
     rewrite word_terminal_string, L.in_map_iff in IN. des. congruence.
   - destruct DERIVES as (omega & STEP & REST). rewrite derive_singleton_iff in STEP. esplits; eauto.
 Qed.
@@ -536,7 +536,7 @@ Lemma rm_derive_closure (alpha : list V') (beta : list V') (gamma : list V') (z 
   (H_alpha : alpha ∈* vocabulary (G_aug G))
   (H_z : z ∈* terminal_symbols (G_aug G))
   (STEP : beta ⇒rm gamma)
-  : alpha ++ beta ⇒rm alpha ++ gamma /\ beta ++ ↑ z ⇒rm gamma ++ ↑ z.
+  : alpha ++ beta ⇒rm alpha ++ gamma /\ beta ++ ↑z ⇒rm gamma ++ ↑z.
 Proof.
   destruct STEP as [beta1 z1 A omega H_beta1 H_z1 H_rho]. split.
   - rewrite !app_assoc with (l := alpha) (m := beta1). econs; eauto.
@@ -549,12 +549,12 @@ Lemma rm_derives_closure (alpha : list V') (beta : list V') (gamma : list V') (z
   (H_alpha : alpha ∈* vocabulary (G_aug G))
   (H_z : z ∈* terminal_symbols (G_aug G))
   (DERIVES : beta ⇒rm* gamma)
-  : alpha ++ beta ⇒rm* alpha ++ gamma /\ beta ++ ↑ z ⇒rm* gamma ++ ↑ z.
+  : alpha ++ beta ⇒rm* alpha ++ gamma /\ beta ++ ↑z ⇒rm* gamma ++ ↑z.
 Proof.
   split.
   - eapply @rtc_map with (R := rm_derive) (f := fun gamma0 : list V' => alpha ++ gamma0); eauto.
     i. eapply rm_derive_closure; eauto.
-  - eapply @rtc_map with (R := rm_derive) (f := fun gamma0 : list V' => gamma0 ++ ↑ z); eauto.
+  - eapply @rtc_map with (R := rm_derive) (f := fun gamma0 : list V' => gamma0 ++ ↑z); eauto.
     i. eapply rm_derive_closure; eauto.
 Qed.
 
@@ -588,7 +588,7 @@ Qed.
 
 Lemma last_nonterminal (gamma : list V')
   (H_gamma : gamma ∈* vocabulary (G_aug G))
-  : (exists z : list T', gamma = ↑ z /\ z ∈* terminal_symbols (G_aug G)) \/ (exists alpha : list V', exists A : N', exists z : list T', gamma = alpha ++ ↑ A ++ ↑ z /\ alpha ∈* vocabulary (G_aug G) /\ z ∈* terminal_symbols (G_aug G)).
+  : (exists z : list T', gamma = ↑z /\ z ∈* terminal_symbols (G_aug G)) \/ (exists alpha : list V', exists A : N', exists z : list T', gamma = alpha ++ ↑A ++ ↑z /\ alpha ∈* vocabulary (G_aug G) /\ z ∈* terminal_symbols (G_aug G)).
 Proof.
   induction H_gamma as [ | X gamma H_X H_gamma IH].
   - left. exists []. split; eauto.
@@ -603,8 +603,8 @@ Theorem rightmost_normalization (n : nat) (alpha : list V') (z : list T')
   (H_G : isCFG G)
   (H_alpha : alpha ∈* vocabulary (G_aug G))
   (H_z : z ∈* terminal_symbols (G_aug G))
-  (DERIVES : alpha ⇒^[ n ] ↑ z)
-  : alpha ⇒rm* ↑ z.
+  (DERIVES : alpha ⇒^[ n ] ↑z)
+  : alpha ⇒rm* ↑z.
 Proof.
   obtain [_ RULES] with H_G by G_aug_isCFG.
   revert alpha z H_alpha H_z DERIVES. induction (lt_wf n) as [n _ IH]. intros alpha z H_alpha H_z DERIVES.
@@ -619,10 +619,10 @@ Proof.
     rewrite !L.Forall_app in H_z. destruct H_z as (H_z1 & H_z2 & _).
     obtain (n2' & omega & H_n2 & H_rho & DERIVES2') with DERIVES2 by nonterminal_derives_inv.
     obtain [_ H_omega] with H_rho by RULES.
-    assert (DERIVES' : alpha' ++ omega ⇒^[ n2' + n1 ] ↑ (z1 ++ z2)).
+    assert (DERIVES' : alpha' ++ omega ⇒^[ n2' + n1 ] ↑(z1 ++ z2)).
     { rewrite word_app. eapply rtcn_trans.
       - eapply derives_in_closure with (alpha := alpha') (beta := omega); eauto.
-      - eapply derives_in_closure with (alpha := ↑ z2) (beta := alpha'); eauto using terminal_string_in_vocabulary.
+      - eapply derives_in_closure with (alpha := ↑z2) (beta := alpha'); eauto using terminal_string_in_vocabulary.
     }
     eapply IH in DERIVES'; try lia; try now rewrite L.Forall_app.
     rewrite app_assoc with (l := z1) (m := z2) (n := z'), word_app with (w := z1 ++ z2) (w' := z'). eapply rtc_cons.
@@ -649,7 +649,7 @@ Qed.
 
 Lemma production_fresh (A : N') (omega : list V')
   (H_rho : L.In (A, omega) (production_rules (G_aug G)))
-  : ~ L.In (inl start_symbol') omega /\ (L.In (inr EOF) omega -> (A, omega) = (start_symbol', ↑ G.(CFG.start_symbol) ++ ↑ EOF)).
+  : ~ L.In (inl start_symbol') omega /\ (L.In (inr EOF) omega -> (A, omega) = (start_symbol', ↑G.(CFG.start_symbol) ++ ↑EOF)).
 Proof.
   destruct H_rho as [EQ | H_rho].
   - inv EQ. split.
@@ -715,7 +715,7 @@ Proof.
 Qed.
 
 Corollary word_sentence_with_EOF (z : list T)
-  : ↑ z ++ ↑ EOF = ↑ (map of_T z ++ [EOF]).
+  : ↑z ++ ↑EOF = ↑(map of_T z ++ [EOF]).
 Proof.
   now rewrite word_app, <- word_source_terminal_string.
 Qed.
@@ -730,26 +730,26 @@ Proof.
 Qed.
 
 Lemma language_implies_augmented (z : list T)
-  (DERIVES : rtc source_derive (↑ G.(CFG.start_symbol)) (↑ z))
-  : ↑ start_symbol' ⇒* ↑ z ++ ↑ EOF.
+  (DERIVES : rtc source_derive (↑G.(CFG.start_symbol)) (↑z))
+  : ↑start_symbol' ⇒* ↑z ++ ↑EOF.
 Proof.
   apply source_derives_implies_derives in DERIVES.
-  assert (H_EOF : ↑ EOF ∈* vocabulary (G_aug G)).
+  assert (H_EOF : ↑EOF ∈* vocabulary (G_aug G)).
   { econs; eauto. rewrite in_vocabulary_iff. now left. }
-  eapply rtc_cons with (y := ↑ G.(CFG.start_symbol) ++ ↑ EOF).
+  eapply rtc_cons with (y := ↑G.(CFG.start_symbol) ++ ↑EOF).
   - rewrite derive_singleton_iff. now left.
   - now obtain [_ ?] with H_EOF DERIVES by derives_closure.
 Qed.
 
 Lemma augmented_implies_language (z : list T)
-  (DERIVES : ↑ start_symbol' ⇒* ↑ z ++ ↑ EOF)
-  : rtc source_derive (↑ G.(CFG.start_symbol)) (↑ z).
+  (DERIVES : ↑start_symbol' ⇒* ↑z ++ ↑EOF)
+  : rtc source_derive (↑G.(CFG.start_symbol)) (↑z).
 Proof.
   rewrite word_sentence_with_EOF, rtc_iff_rtcn in DERIVES. destruct DERIVES as [n DERIVES].
   obtain (n' & omega & _ & H_rho & DERIVES') with DERIVES by nonterminal_derives_inv.
   destruct H_rho as [EQ | H_rho].
   - inv EQ.
-    pose proof (splitting _ (↑ G.(CFG.start_symbol)) (↑ EOF) _ DERIVES') as (alpha' & beta' & n1 & n2 & EQ & _ & DERIVES1 & DERIVES2).
+    pose proof (splitting _ (↑G.(CFG.start_symbol)) (↑EOF) _ DERIVES') as (alpha' & beta' & n1 & n2 & EQ & _ & DERIVES1 & DERIVES2).
     pose proof (terminal_string_derives_inv _ [EOF] _ DERIVES2) as [_ EQ2]. subst beta'.
     rewrite word_app in EQ. apply L.app_inv_tail in EQ. subst alpha'.
     rewrite <- word_source_terminal_string in DERIVES1. eapply derives_restrict.
@@ -762,7 +762,7 @@ Qed.
 Theorem three_descriptions_of_language (z : list T)
   (H_G : isCFG G)
   (H_z : z ∈* terminal_symbols G)
-  : (z \in language <-> ↑ start_symbol' ⇒* ↑ z ++ ↑ EOF) /\ (↑ start_symbol' ⇒* ↑ z ++ ↑ EOF <-> ↑ start_symbol' ⇒rm* ↑ z ++ ↑ EOF).
+  : (z \in language <-> ↑start_symbol' ⇒* ↑z ++ ↑EOF) /\ (↑start_symbol' ⇒* ↑z ++ ↑EOF <-> ↑start_symbol' ⇒rm* ↑z ++ ↑EOF).
 Proof.
   split; split.
   - intros [_ DERIVES]. now eapply language_implies_augmented.
@@ -781,7 +781,7 @@ Proof.
   rewrite rtc_iff_rtcn in DERIVES. destruct DERIVES as [n DERIVES]. destruct n as [ | n].
   - now symmetry.
   - destruct DERIVES as (omega' & STEP & REST).
-    change (↑ (@start_symbol' N) ⇒ omega') in STEP. rewrite derive_singleton_iff in STEP.
+    change (↑(@start_symbol' N) ⇒ omega') in STEP. rewrite derive_singleton_iff in STEP.
     obtain [FRESH _] with STEP by production_fresh.
     assert (REST' : rtc derive omega' omega) by now rewrite rtc_iff_rtcn; exists n.
     obtain FRESH' with REST' FRESH by start_fresh_preserved. contradiction.
@@ -1500,10 +1500,10 @@ Context `(G : CFG.t).
 #[local] Notation "gamma ⇒^[ n ] gamma'" := (rtcn (derive G) n gamma gamma') : type_scope.
 
 Definition isProductive (gamma : list V') : Prop :=
-  exists z : list T', z ∈* terminal_symbols (G_aug G) /\ gamma ⇒* ↑ z.
+  exists z : list T', z ∈* terminal_symbols (G_aug G) /\ gamma ⇒* ↑z.
 
 Definition isAllProductive : Prop :=
-  forall A : N', L.In A (nonterminal_symbols (G_aug G)) -> isProductive (↑ A).
+  forall A : N', L.In A (nonterminal_symbols (G_aug G)) -> isProductive (↑A).
 
 Inductive generating : N' -> Prop :=
   | generating_intro (A : N') (omega : list V')
@@ -1516,11 +1516,11 @@ with generating_star : list V' -> Prop :=
   | generating_star_terminal (t : T') (gamma : list V')
     (H_t : L.In t (terminal_symbols (G_aug G)))
     (H_gamma : generating_star gamma)
-    : generating_star (↑ t ++ gamma)
+    : generating_star (↑t ++ gamma)
   | generating_star_nonterminal (A : N') (gamma : list V')
     (H_A : generating A)
     (H_gamma : generating_star gamma)
-    : generating_star (↑ A ++ gamma).
+    : generating_star (↑A ++ gamma).
 
 Scheme generating_rule_ind := Minimality for generating Sort Prop
   with generating_star_rule_ind := Minimality for generating_star Sort Prop.
@@ -1554,28 +1554,28 @@ Qed.
 
 Lemma generating_implies_productive
   (H_G : isCFG G)
-  : (forall A : N', generating A -> isProductive (↑ A)) /\ (forall gamma : list V', generating_star gamma -> isProductive gamma).
+  : (forall A : N', generating A -> isProductive (↑A)) /\ (forall gamma : list V', generating_star gamma -> isProductive gamma).
 Proof.
   eapply generating_mutual_ind.
   - intros A omega H_rho _ (z & H_z & DERIVES). exists z. split; eauto.
     eapply rtc_cons; eauto. now rewrite derive_singleton_iff.
   - exists []. split; eauto. econs 1.
   - intros t gamma H_t _ (z & H_z & DERIVES). exists (t :: z). split; eauto.
-    change (↑ t ++ gamma ⇒* ↑ t ++ ↑ z). eapply derives_closure with (alpha := ↑ t); eauto.
+    change (↑t ++ gamma ⇒* ↑t ++ ↑z). eapply derives_closure with (alpha := ↑t); eauto.
     econs; eauto. now rewrite in_vocabulary_iff.
   - intros A gamma H_A (z1 & H_z1 & DERIVES1) _ (z2 & H_z2 & DERIVES2). exists (z1 ++ z2). rewrite L.Forall_app, word_app. split; eauto.
-    transitivity (↑ A ++ ↑ z2).
-    + eapply derives_closure with (alpha := ↑ A); eauto.
+    transitivity (↑A ++ ↑z2).
+    + eapply derives_closure with (alpha := ↑A); eauto.
       econs; eauto. rewrite in_vocabulary_iff. eapply generating_in_nonterminal_symbols; eauto.
-    + eapply derives_closure with (alpha := ↑ z2) (beta := ↑ A); eauto using terminal_string_in_vocabulary.
+    + eapply derives_closure with (alpha := ↑z2) (beta := ↑A); eauto using terminal_string_in_vocabulary.
 Qed.
 
 Lemma productive_implies_generating (n : nat)
   (H_G : isCFG G)
-  : forall gamma : list V', forall z : list T', gamma ∈* vocabulary (G_aug G) -> gamma ⇒^[ n ] ↑ z -> generating_star gamma.
+  : forall gamma : list V', forall z : list T', gamma ∈* vocabulary (G_aug G) -> gamma ⇒^[ n ] ↑z -> generating_star gamma.
 Proof.
   obtain [_ RULES] with H_G by G_aug_isCFG. induction (lt_wf n) as [n _ IH].
-  enough (BOUNDED : forall gamma : list V', forall n' : nat, forall z : list T', n' <= n -> gamma ∈* vocabulary (G_aug G) -> gamma ⇒^[ n' ] ↑ z -> generating_star gamma).
+  enough (BOUNDED : forall gamma : list V', forall n' : nat, forall z : list T', n' <= n -> gamma ∈* vocabulary (G_aug G) -> gamma ⇒^[ n' ] ↑z -> generating_star gamma).
   { intros gamma z. eapply BOUNDED. reflexivity. }
   induction gamma as [ | X gamma IH_gamma]; intros n' z LE H_gamma DERIVES.
   - econs 1.
@@ -1593,7 +1593,7 @@ Qed.
 
 Theorem generating_iff_productive
   (H_G : isCFG G)
-  : (forall A : N', L.In A (nonterminal_symbols (G_aug G)) -> (generating A <-> isProductive (↑ A))) /\ (forall gamma : list V', gamma ∈* vocabulary (G_aug G) -> (generating_star gamma <-> isProductive gamma)).
+  : (forall A : N', L.In A (nonterminal_symbols (G_aug G)) -> (generating A <-> isProductive (↑A))) /\ (forall gamma : list V', gamma ∈* vocabulary (G_aug G) -> (generating_star gamma <-> isProductive gamma)).
 Proof.
   obtain [SOUND SOUND'] with H_G by generating_implies_productive.
   assert (COMPLETE : forall gamma : list V', gamma ∈* vocabulary (G_aug G) -> isProductive gamma -> generating_star gamma).
@@ -1602,7 +1602,7 @@ Proof.
   }
   split.
   - intros A H_A. split; eauto. intros PROD.
-    assert (GEN : generating_star (↑ A)).
+    assert (GEN : generating_star (↑A)).
     { eapply COMPLETE; eauto. econs; eauto. now rewrite in_vocabulary_iff. }
     rewrite generating_star_iff in GEN. eapply GEN with (X := inl A). now left.
   - intros gamma H_gamma. split; eauto.
@@ -1700,7 +1700,7 @@ Definition isNullable (gamma : list V') : Prop :=
   gamma ⇒* [].
 
 Definition nullables : ensemble N' :=
-  { A : N' | L.In A (nonterminal_symbols (G_aug G)) /\ isNullable (↑ A) }%function.
+  { A : N' | L.In A (nonterminal_symbols (G_aug G)) /\ isNullable (↑A) }%function.
 
 Lemma nullables_implies_nullable (gamma : list V')
   (H_gamma : gamma ∈* vocabulary (G_aug G))
@@ -1719,7 +1719,7 @@ Qed.
 Lemma nullable_implies_nullables (n : nat) (gamma : list V')
   (H_gamma : gamma ∈* vocabulary (G_aug G))
   (DERIVES : gamma ⇒^[ n ] [])
-  : forall X : V', L.In X gamma -> (exists A : N', exists m : nat, X = inl A /\ L.In A (nonterminal_symbols (G_aug G)) /\ m <= n /\ ↑ A ⇒^[ m ] []).
+  : forall X : V', L.In X gamma -> (exists A : N', exists m : nat, X = inl A /\ L.In A (nonterminal_symbols (G_aug G)) /\ m <= n /\ ↑A ⇒^[ m ] []).
 Proof.
   revert n DERIVES. induction H_gamma as [ | X gamma H_X H_gamma IH]; intros n DERIVES X' IN.
   - contradiction.
@@ -1760,7 +1760,7 @@ Definition nullable_nonterminals : fset N' :=
 Lemma nullables_below_prefixedpoint (n : nat) (As : fset N')
   (H_G : isCFG G)
   (PREFIXED : forall A : N', (A ∈ FSet.data (nullable_step As))%list -> (A ∈ FSet.data As)%list)
-  : forall A : N', L.In A (nonterminal_symbols (G_aug G)) -> ↑ A ⇒^[ n ] [] -> (A ∈ FSet.data As)%list.
+  : forall A : N', L.In A (nonterminal_symbols (G_aug G)) -> ↑A ⇒^[ n ] [] -> (A ∈ FSet.data As)%list.
 Proof.
   obtain [_ RULES] with H_G by G_aug_isCFG. induction (lt_wf n) as [n _ IH]. intros A H_A DERIVES.
   pose proof (nonterminal_derives_inv G _ A [] DERIVES) as (n' & omega & H_n & H_rho & DERIVES').

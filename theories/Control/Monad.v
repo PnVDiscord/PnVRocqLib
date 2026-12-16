@@ -59,11 +59,11 @@ Class isMonadIter@{d c | } `(M : Type@{d} -> Type@{c}) `{MONAD : isMonad@{d c} M
 
 Class MonadIterSpec `(M : Type -> Type) `{SETOID1 : isSetoid1 M} `{MONAD : isMonad M} `{MONADITER : isMonadIter M (MONAD := MONAD)} : Prop :=
   monad_iter_unfold (I : Type) (R : Type) (step : I -> M (I + R)%type)
-  : monad_iter step == (step >=> B.either (monad_iter step) pure).
+  : forall x : I, monad_iter step x ≈ (step >=> B.either (monad_iter step) pure) x.
 
 Lemma MonadIterSpec_unfold (M : Type -> Type) (SETOID1 : isSetoid1 M) (MONAD : isMonad M) (MONADITER : isMonadIter M) :
   MonadIterSpec M (SETOID1 := SETOID1) (MONAD := MONAD) (MONADITER := MONADITER) =
-  (forall I : Type, forall R : Type, forall k : I -> M (I + R)%type, forall x : I, monad_iter k x == bind (k x) (fun y : I + R => match y with inl x' => monad_iter k x' | inr y' => pure y' end)).
+  (forall I : Type, forall R : Type, forall k : I -> M (I + R)%type, forall x : I, monad_iter k x ≈ bind (k x) (fun y : I + R => match y with inl x' => monad_iter k x' | inr y' => pure y' end)).
 Proof.
   reflexivity.
 Defined.
@@ -77,14 +77,14 @@ Class isMonadTrans@{d c | } `(T : (Type@{d} -> Type@{c}) -> (Type@{d} -> Type@{c
 Class MonadTransSpec `(T : (Type -> Type) -> (Type -> Type)) `{T_liftsSetoid1 : forall M : Type -> Type, isSetoid1 M -> isSetoid1 (T M)} `{T_liftsMonad : forall M : Type -> Type, isMonad M -> isMonad (T M)} `{T_isMonadTrans : isMonadTrans T (T_liftsMonad := T_liftsMonad)} : Prop :=
   { MonadTrans_satisfiesMonadLaws (M : Type -> Type) `(M_satisfiesMonadLaws : MonadLaws M) :: MonadLaws (T M)
   ; lift_cong {M : Type -> Type} {A : Type} `{M_satisfiesMonadLaws : MonadLaws M} (m : M A) (m' : M A)
-    (m_eq_m' : m == m')
-    : lift (T := T) m == lift (T := T) m'
+    (m_eq_m' : m ≈ m')
+    : lift (T := T) m ≈ lift (T := T) m'
   ; lift_pure {M : Type -> Type} {A : Type} `{M_satisfiesMonadLaws : MonadLaws M} (x : A)
-    : lift (T := T) (pure x) == pure x
+    : lift (T := T) (pure x) ≈ pure x
   ; lift_bind {M : Type -> Type} {A : Type} {B : Type} `{M_satisfiesMonadLaws : MonadLaws M} (m : M A) (m' : M A) (k : A -> M B) (k' : A -> M B)
-    (m_eq_m' : m == m')
-    (k_eq_k' : forall x : A, k x == k' x)
-    : lift (T := T) (m >>= k) == (lift m' >>= fun x' : A => lift (k' x')) 
+    (m_eq_m' : m ≈ m')
+    (k_eq_k' : forall x : A, k x ≈ k' x)
+    : lift (T := T) (m >>= k) ≈ (lift m' >>= fun x' : A => lift (k' x'))
   }.
 
 Section STATE_MONAD.
@@ -104,7 +104,7 @@ Instance stateT_MonadIterSpec {M : Type -> Type} {SETOID1 : isSetoid1 M} {MONAD 
   (MONADITERSPEC : MonadIterSpec M)
   : MonadIterSpec (B.stateT S M).
 Proof.
-  red; i. pose proof (monad_iter_unfold (MONADITER := MONADITER) (I * S) (R * S)) as claim1; cbn in claim1.
+  red; intros I R step. pose proof (monad_iter_unfold (MONADITER := MONADITER) (I * S) (R * S)) as claim1; cbn in claim1.
   cbn. intros i s. unfold curry, "∘", ">=>". simpl. rewrite claim1 at 1. unfold ">=>". simpl. destruct (step i) as [k].
   cbn. rewrite <- bind_assoc. eapply bind_compatWith_eqProp_r. now intros [[x' | i'] s']; simpl; rewrite bind_pure_l.
 Qed.

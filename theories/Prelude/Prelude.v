@@ -66,6 +66,8 @@ Class isSetoid `(A : Type) : Type :=
   ; eqProp_Equivalence :: Equivalence eqProp
   }.
 
+#[global] Hint Mode isSetoid ! : typeclass_instances.
+
 Infix "==" := eqProp : type_scope.
 
 #[global] Abbreviation void := Empty_set.
@@ -354,12 +356,15 @@ Qed.
 Class isSetoid1 (F : Type -> Type) : Type :=
   liftSetoid1 (X : Type) `(SETOID : isSetoid X) : isSetoid (F X).
 
+#[global] Hint Mode isSetoid1 ! : typeclass_instances.
+
 Definition mkSetoid_from_eq {A : Type} : isSetoid A :=
   {| eqProp := @eq A; eqProp_Equivalence := eq_equivalence |}.
 
-#[global]
-Instance fromSetoid1 {F : Type -> Type} {A : Type} `(SETOID1 : isSetoid1 F) : isSetoid (F A) :=
+Definition fromSetoid1 {F : Type -> Type} {A : Type} `(SETOID1 : isSetoid1 F) : isSetoid (F A) :=
   liftSetoid1 A mkSetoid_from_eq.
+
+Notation "x ≈ y" := (@eqProp _ (@fromSetoid1 _ _ _) x y) : type_scope.
 
 #[universes(polymorphic=yes)]
 Definition binary_relation_on_image@{u_A u_B} {A : Type@{u_A}} {B : Type@{u_B}} (R : B -> B -> Prop) (f : A -> B) lhs rhs : Prop :=
@@ -435,19 +440,19 @@ Class isFunctor@{d c} (F : Type@{d} -> Type@{c}) : Type :=
 #[global] Arguments fmap {F} {isFunctor} {A} {B} / f.
 
 Class FunctorLaws (F : Type -> Type) `{SETOID1 : isSetoid1 F} `{FUNCTOR : isFunctor F} : Prop :=
-  { fmap_eqPropCompatible1 {A : Type} {B : Type} (f : A -> B) :: eqPropCompatible1 (fmap f)
+  { fmap_eqPropCompatible1 {A : Type} {B : Type} (f : A -> B) :: eqPropCompatible1 (A_isSetoid := fromSetoid1 SETOID1) (B_isSetoid := fromSetoid1 SETOID1) (fmap f)
   ; fmap_compose {A : Type} {B : Type} {C : Type} (f : A -> B) (g : B -> C)
-    : fmap (@compose A B C g f) == compose (fmap g) (fmap f)
+    : forall x : F A, fmap (@compose A B C g f) x ≈ compose (fmap g) (fmap f) x
   ; fmap_id {A : Type}
-    : fmap (@id A) == id
+    : forall x : F A, fmap (@id A) x ≈ id x
   ; fmap_lifts_ext_eq {A : Type} {B : Type} (f1 : A -> B) (f2 : A -> B)
     (f_EQ : forall x, f1 x = f2 x)
-    : fmap f1 == fmap f2
+    : forall x : F A, fmap f1 x ≈ fmap f2 x
   }.
 
 #[global]
 Add Parametric Morphism {F : Type -> Type} `{SETOID1 : isSetoid1 F} `{FUNCTOR : isFunctor F} (FUNCTOR_LAWS : FunctorLaws F) (A : Type) (B : Type)
-  : (@fmap F FUNCTOR A B) with signature (eqProp (isSetoid := pi_isSetoid (fun _ : A => @mkSetoid_from_eq B)) ==> eqProp ==> eqProp)
+  : (@fmap F FUNCTOR A B) with signature (eqProp (isSetoid := pi_isSetoid (fun _ : A => @mkSetoid_from_eq B)) ==> eqProp (isSetoid := fromSetoid1 SETOID1) ==> eqProp (isSetoid := fromSetoid1 SETOID1))
   as fmap_compatWith_eqProp.
 Proof.
   intros f1 f2 f_EQ x1 x2 x_EQ. rewrite x_EQ. eapply fmap_lifts_ext_eq. exact f_EQ.
@@ -465,23 +470,23 @@ Class isMonad@{d c | } (M : Type@{d} -> Type@{c}) : Type@{max(d + 1, c)} :=
 
 Class MonadLaws (M : Type -> Type) `{SETOID1 : isSetoid1 M} `{MONAD : isMonad M} : Prop :=
   { bind_compatWith_eqProp_l {A : Type} {B : Type} (m1 : M A) (m2 : M A) (k : A -> M B)
-    (m_EQ : m1 == m2)
-    : bind m1 k == bind m2 k
+    (m_EQ : m1 ≈ m2)
+    : bind m1 k ≈ bind m2 k
   ; bind_compatWith_eqProp_r {A : Type} {B : Type} (m : M A) (k1 : A -> M B) (k2 : A -> M B)
-    (k_EQ : k1 == k2)
-    : bind m k1 == bind m k2
+    (k_EQ : forall x : A, k1 x ≈ k2 x)
+    : bind m k1 ≈ bind m k2
   ; bind_assoc {A : Type} {B : Type} {C : Type} (m : M A) (k : A -> M B) (k' : B -> M C)
-    : bind m (fun x => bind (k x) k') == bind (bind m k) k'
+    : bind m (fun x => bind (k x) k') ≈ bind (bind m k) k'
   ; bind_pure_l {A : Type} {B : Type} (k : A -> M B) (x : A)
-    : bind (pure x) k == k x
+    : bind (pure x) k ≈ k x
   ; bind_pure_r {A : Type} (m : M A)
-    : bind m pure == m
+    : bind m pure ≈ m
   }.
 
 #[global]
 Add Parametric Morphism {M : Type -> Type} `{SETOID1 : isSetoid1 M} `{MONAD : isMonad M} {A: Type} {B: Type}
   `(MONAD_LAWS : @MonadLaws M SETOID1 MONAD)
-  : (@bind M MONAD A B) with signature (eqProp ==> eqProp ==> eqProp)
+  : (@bind M MONAD A B) with signature (eqProp (isSetoid := fromSetoid1 SETOID1) ==> eqProp (isSetoid := pi_isSetoid (fun _ : A => fromSetoid1 SETOID1)) ==> eqProp (isSetoid := fromSetoid1 SETOID1))
   as bind_compatWith_eqProp.
 Proof.
   intros m1 m2 m_EQ k1 k2 k_EQ.
@@ -1022,7 +1027,7 @@ Definition eqProp_cl {A : Type} `{SETOID : isSetoid A} (X : ensemble A) : ensemb
 
 #[global]
 Instance eqProp_cl_isClosureOperator {A : Type} `{SETOID : isSetoid A}
-  : isClosureOperator eqProp_cl.
+  : isClosureOperator (@eqProp_cl A SETOID).
 Proof.
   rewrite isClosureOperator_iff. intros x y. split; intros LE.
   - intros a [b [EQ IN]]. pose proof (LE b IN) as [c [EQ' IN']].
@@ -1195,18 +1200,16 @@ Definition dollar@{d c | } {A : Type@{d}} {B : A -> Type@{c}} (f : forall x : A,
 
 #[local] Infix "$" := dollar.
 
-#[universes(template), projections(primitive)]
-Class callable (Fun : Type) (Arg : forall fn : Fun, Type) (Ret : forall fn : Fun, forall arg : Arg fn, Type) : Type :=
+#[universes(polymorphic=yes, cumulative=yes), projections(primitive)]
+Class callable@{uF uA uR | } (Fun : Type@{uF}) (Arg : forall fn : Fun, Type@{uA}) (Ret : forall fn : Fun, forall arg : Arg fn, Type@{uR}) : Type@{max(uF, uA, uR)} :=
   { call (fn : Fun) (arg : Arg fn) : Ret fn arg } as callable.
 
-#[global] Arguments call {Fun} {!Arg} {!Ret} {callable} /.
+#[global] Arguments call {Fun} {Arg} {Ret} {callable} /.
 
-#[global, universes(polymorphic=yes)]
-Instance Pi_call@{d c | } {A : Type@{d}} {B : A -> Type@{c}} : callable (forall x : A, B x) (fun _ => A) (fun _ => B) :=
-  { call := @dollar@{d c} A B }.
+#[global] Hint Mode callable ! - - : typeclass_instances.
 
 #[global]
-Instance option_map {A : Type@{option.u0}} {B : Type@{option.u0}} : callable (A -> B) (fun _ => option A) (fun _ => fun _ : option A => option B) :=
+Instance option_map_callable {A : Type@{option.u0}} {B : Type@{option.u0}} : callable@{option.u0 option.u0 option.u0} (A -> B) (fun _ => option A) (fun _ => fun _ : option A => option B) :=
   { call := @option_map A B }.
 
 #[local] Infix ">>=" := bind.
@@ -1232,7 +1235,7 @@ Instance stateT_isMonad {S} {M} `(M_isMonad : isMonad M) : isMonad (B.stateT S M
 
 #[global]
 Instance stateT_isSetoid {S} {M} `{SETOID1 : isSetoid1 M} X : isSetoid (B.stateT S M X) :=
-  { eqProp lhs rhs := forall s : S, B.runStateT lhs s == B.runStateT rhs s
+  { eqProp lhs rhs := forall s : S, B.runStateT lhs s ≈ B.runStateT rhs s
   ; eqProp_Equivalence := relation_on_image_liftsEquivalence (pi_isSetoid (fun _ => fromSetoid1 SETOID1)).(eqProp_Equivalence) B.runStateT
   }.
 
@@ -1781,7 +1784,7 @@ Section MonadLaws_list.
 
 #[local]
 Instance list_isSetoid {A : Type} (SETOID : isSetoid A) : isSetoid (list A) :=
-  { eqProp lhs rhs := forall n : nat, eqProp (isSetoid := option_isSetoid SETOID) (nth_error lhs n) (nth_error rhs n)
+  { eqProp lhs rhs := forall n : nat, nth_error lhs n == nth_error rhs n
   ; eqProp_Equivalence := relation_on_image_liftsEquivalence (pi_isSetoid (fun _ => option_isSetoid SETOID)).(eqProp_Equivalence) (@nth_error A)
   }.
 
@@ -1793,7 +1796,7 @@ Instance list_isSetoid1 : isSetoid1 list :=
 Instance list_MonadLaws
   : MonadLaws list (SETOID1 := list_isSetoid1) (MONAD := B.list_isMonad).
 Proof.
-  assert (EXT : forall X : Type@{list.u0}, forall l1 : list X, forall l2 : list X, l1 == l2 <-> l1 = l2).
+  assert (EXT : forall X : Type@{list.u0}, forall l1 : list X, forall l2 : list X, l1 ≈ l2 <-> l1 = l2).
   { intros X l1 l2. split.
     - intros EQ. eapply nth_error_ext. intros n. eapply option_eqProp_iff_eq. exact (EQ n).
     - intros EQ. subst l2. reflexivity.

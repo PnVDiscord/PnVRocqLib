@@ -22,27 +22,12 @@ Import FolHilbert.
 
 Context {L : language}.
 
-Theorem HilbertCalculus_sound (Gamma : ensemble (frm L)) (C : frm L)
-  (PROVE : Gamma ⊢ C)
-  : Gamma ⊨ C.
+Theorem HilbertCalculus_sound (Gamma : ensemble (frm L)) (phi : frm L)
+  (PROVE : Gamma ⊢ phi)
+  : Gamma ⊨ phi.
 Proof.
-  destruct PROVE as (ps & INCL & (PF)). revert Gamma INCL. induction PF; ii.
-  - eapply SATISFY. done!.
-  - eapply MP_preserves_truth with (p := p) (ps1 := ps1) (ps2 := ps2); eauto with *.
-  - eapply Gen_preserves_truth with (ps := ps); eauto with *.
-  - done!.
-  - done!.
-  - simpl in H. pose proof (classic (satisfies_frm STRUCTURE env q)). done!.
-  - simpl in H. rewrite <- substitution_lemma_frm. pose proof (H (interpret_trm STRUCTURE env t)) as H_t.
-    rewrite <- interpret_frm_ext_upto with (env := upd_env x (interpret_trm STRUCTURE env t) env); trivial.
-    ii. unfold "∘". unfold upd_env, one_subst, cons_subst, nil_subst. destruct (B.decide (z = x)) as [EQ | NE]; eauto with *. reflexivity.
-  - rewrite <- not_free_no_effect_on_interpret_frm; eauto with *.
-  - red in H, H0. simpl in H, H0. red. pose proof (H y_value) as H_y. pose proof (H0 y_value) as H0_y. eauto with *.
-  - cbn; done!.
-  - cbn in *; done!.
-  - now cbn in *; transitivity (env 1).
-  - eapply Fun_eqAxm_preserves_truth.
-  - eapply Rel_eqAxm_preserves_truth.
+  intros M rho SAT. eapply proves_sound_in_model; [ | exact PROVE | exact SAT].
+  intros rho' psi. apply NNPP.
 Qed.
 
 End SOUNDNESS_OF_HilbertCalculus.
@@ -59,26 +44,26 @@ Abbreviation L' := (augmented_language L Henkin_constants).
 
 #[local] Hint Resolve fact1_of_1_2_8 fact2_of_1_2_8 fact3_of_1_2_8 fact4_of_1_2_8 fact5_of_1_2_8 lemma1_of_1_2_11 : core.
 
-Theorem HilbertCalculus_countable_complete (X : ensemble (frm L)) (b : frm L)
-  (CONSEQUENCE : X ⊨ b)
-  : X ⊢ b.
+Theorem HilbertCalculus_countable_complete (X : ensemble (frm L)) (phi : frm L)
+  (CONSEQUENCE : X ⊨ phi)
+  : X ⊢ phi.
 Proof.
   eapply NNPP. intros NO.
-  set (Gamma := E.insert (Neg_frm b) X).
+  set (Gamma := E.insert (Neg_frm phi) X).
   assert (CONSISTENT : Gamma ⊬ Bot_frm).
   { intros INCONSISTENT. contradiction NO. eapply NegationE; eauto with *. }
   pose proof (@theorem_of_1_3_10 L augmented_language_isEnumerable Gamma) as [? ? ? ? ? ?]; unnw.
   assert (claim : Gamma ⊭ Bot_frm).
   { intros SAT. contradiction (SAT (restrict_structure (trmModel Gamma)) (ivar_interpret Gamma)).
     - red. set (STRUCTURE := trmModel Gamma). set (env := ivar_interpret Gamma).
-      assert (MODEL : forall p : frm L, interpret_frm STRUCTURE env (embed_frm p) <-> interpret_frm (restrict_structure STRUCTURE) env p).
-      { intros p. now rewrite <- restrict_structure_frm. }
+      assert (MODEL : forall psi : frm L, interpret_frm STRUCTURE env (embed_frm psi) <-> interpret_frm (restrict_structure STRUCTURE) env psi).
+      { intros psi. now rewrite <- restrict_structure_frm. }
       ii. red. rewrite <- MODEL. unfold STRUCTURE, env. rewrite <- trmModel_isModel; trivial.
       eapply SUBSET. rewrite in_Th_iff. eapply ByAssumption. done!.
     - simpl. intros t. unfold interpret_equation, ivar_interpret. simpl. eapply proves_reflexivity.
   }
   contradiction claim. intros ? ? ? SAT. unfold Gamma in SATISFY.
-  red in SATISFY. pose proof (SATISFY (Neg_frm b)) as CONTRA. simpl in CONTRA. contradiction CONTRA.
+  red in SATISFY. pose proof (SATISFY (Neg_frm phi)) as CONTRA. simpl in CONTRA. contradiction CONTRA.
   - left. reflexivity.
   - eapply CONSEQUENCE. ii. eapply SATISFY. right. trivial.
 Qed.

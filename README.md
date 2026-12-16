@@ -32,7 +32,7 @@ After building, run the same check as GitHub Actions from the repository root.
 opam exec -- python3 .github/scripts/check_assumptions.py
 ```
 
-CI runs `Print Assumptions` for the main results below and compares each declaration's transitive global axioms with its recorded list. The baseline of 2026-12-12 covers 178 declarations. Of these, 143 are closed under the global context, including the PGS priority, termination, and nontermination certificate results, the pushdown head-graph and certificate results, and the HOPU session merge laws and regression examples. The other 35 depend only on excluded middle, `Stdlib.Logic.Classical_Prop.classic`. Hypotheses in a theorem's type, such as a `ClassicalAxioms` parameter, remain explicit premises. [Per-declaration baseline](.github/assumptions.json)
+CI runs `Print Assumptions` for the main results below and compares each declaration's transitive global axioms with its recorded list. The baseline of 2026-12-17 covers 219 declarations. Of these, 174 are closed under the global context, including the cut elimination, linear arithmetic, and SmallLang results, the PGS priority, termination, and nontermination certificate results, the pushdown head-graph and certificate results, and the HOPU session merge laws and regression examples. The other 45 depend only on excluded middle, `Stdlib.Logic.Classical_Prop.classic`. Hypotheses in a theorem's type, such as a `ClassicalAxioms` parameter, remain explicit premises. [Per-declaration baseline](.github/assumptions.json)
 
 A missing declaration or a change to its axiom list fails CI. The check also compiles temporary proofs and verifies that it rejects dependencies on a test axiom, an `Admitted` lemma, and an extra axiom alongside an allowed one. When adding a main result, inspect its `Print Assumptions` output before adding its entry to the baseline.
 
@@ -52,9 +52,21 @@ A missing declaration or a change to its axiom list fails CI. The check also com
 
 - [x] The compactness theorem of first-order logic. (`Corollary first_order_compactness` in [`ClassicalAdvancedFol.v`](theories/Logic/ClassicalAdvancedFol.v))
 
+- [x] Natural deduction and the sequent calculus, with cut elimination. Derivations translate between the Hilbert calculus, classical natural deduction NK, and a G3c-style sequent calculus LK with atomic axioms. Given decidable equality on the function, constant, and relation symbols, `lk_cut_elimination` computes a cut-free derivation of the same sequent from any LK derivation. Every formula occurring in a cut-free derivation is a subformula instance of a formula of its end sequent. A formula is derivable from `Γ` in NK iff it is derivable in the Hilbert calculus, and the same holds for LK and for cut-free LK, whose antecedents may also contain closed equality axioms. The constructive equivalences assume decidable symbol equality. The versions in `ClassicalFolProofTheory` use the axiom of choice to obtain these decisions. (`Fixpoint lk_cut_elimination`, `Theorem lk_cutfree_subformula_property`, `Theorem lk_proves_iff_proves'`, and `Theorem proves_iff_lk_cutfree_proves'` in the `FolSequent` module and `Theorem nd_proves_iff_proves'` in the `FolProofTheory` module of [`ProofTheoryFol.v`](theories/Logic/ProofTheoryFol.v). See also `Corollary nd_proves_iff_proves`, `Corollary lk_proves_iff_proves`, and `Corollary proves_iff_lk_cutfree_proves` in the `ClassicalFolProofTheory` module of [`ClassicalAdvancedFol.v`](theories/Logic/ClassicalAdvancedFol.v), with an explicit `ClassicalAxioms` parameter for choice.)
+
+- [x] A proof mode for Hilbert-calculus derivations with named hypotheses. A goal `envs_entails Gamma Delta phi` states that `phi` is derivable from the base theory `Gamma` together with the named hypotheses `Delta`. Equivalently, one can derive from `Gamma` the implication that discharges `Delta`. Tactics such as `iIntros`, `iApply`, `iSpecialize`, `iExists`, `iRewrite`, `iApplySchema`, and `iInduction` work on these goals. `iIntros` and `iDestruct` split a biconditional into its two implications. Well-formed axiom schemata written in higher-order abstract syntax compile to well-typed contextual schemata. Checked schema search returns instances of the original schema. In a structure, under an assignment satisfying `Gamma` and the named hypotheses, every derivable goal is satisfied. The `iModel` tactic uses this result to prove satisfaction goals. (`Definition envs_entails` and `Lemma envs_entails_iff_imp` in the `FolProofMode` module and `Definition compile_typing` and `Lemma schema_consequence_sound` in the `FolHoas` module of [`FolProofMode.v`](theories/System/FolProofMode.v), and `Theorem envs_entails_sound_at` in [`ClassicalFolProofMode.v`](theories/System/ClassicalFolProofMode.v).) The tactics are exercised in [`FolProofModeExamples.v`](theories/Applications/FolProofModeExamples.v).
+
+- [x] Certified linear arithmetic for Peano arithmetic and for the integers. The checker replays a certificate of nonnegative linear combinations and integer rounding for a quantifier-free formula built with `¬` and `→` from linear equations and inequalities. Each product needs a closed factor. For PA, an accepted certificate yields a Hilbert derivation from `PA_rec`, and `pa_lia` transfers it to the schema-generated `PA` by `PA_iff`. For the integers, the language `L_Z` has a constant for each integer, `+`, `−`, `×`, `≤`, and `<`, and `T_Z` is the set of sentences true in `ℤ`. A formula is derivable from `T_Z` iff it holds under every assignment, so `z_lia` derives a formula by checking that it holds in `ℤ`. The certificate search is complete when every branch consists of difference constraints after preprocessing. The `complete` option splits on residues and, for every formula that preprocessing accepts, returns either a certificate that passes the check or an assignment that falsifies the formula. A counterexample from the natural-number search rules out derivability from both `PA_rec` and `PA`. A counterexample from the integer search rules out derivability from `T_Z`. `iLia` runs the same checks on a selection of named hypotheses of the proof mode. (`Theorem check_sound` and `Theorem search_iff_valid` in the `LinearArithmetic` module and `Theorem search_full_decides` in its `Residue` module of [`LinearArithmetic.v`](theories/Logic/LinearArithmetic.v), `Theorem check_pa_proves` and `Theorem search_pa_refutes` in [`PeanoLinearArithmetic.v`](theories/Godel/PeanoLinearArithmetic.v), `Corollary search_pa_refutes_PA` in [`PeanoSchema.v`](theories/Godel/PeanoSchema.v), `Theorem T_Z_proves_iff`, `Corollary check_z_proves`, and `Theorem search_z_refutes` in [`IntegerFol.v`](theories/Logic/IntegerFol.v), and `Corollary pa_lia_selected` and `Corollary z_lia_selected` in [`FolLiaProofMode.v`](theories/System/FolLiaProofMode.v), with examples in [`PeanoSolverExamples.v`](theories/Applications/PeanoSolverExamples.v))
+
 - [x] Isomorphic first-order structures satisfy the same theories and are elementarily equivalent. (`Theorem isomorphism_models` and `Theorem isomorphism_elementarily_equivalent` in the `FolModel` module of [`ExtraFol.v`](theories/Logic/ExtraFol.v))
 
+- [x] The Tarski-Vaught criterion. Let `h : M → M'` be an embedding, an injective map that commutes with the functions and constants and preserves and reflects the relations. Then `h` is elementary iff, for any formula `φ`, variable `x`, and assignment `ρ` into `M`, whenever `φ` holds in `M'` under `h ∘ ρ` for every value of `x` in the image of `h`, it holds for every value of `x`. (`Theorem Tarski_Vaught_criterion` and `Theorem Tarski_Vaught_criterion_converse` in the `FolModel` module of [`ExtraFol.v`](theories/Logic/ExtraFol.v))
+
+- [x] Atomic and elementary diagrams. Extend `L` with a constant for each element of `M`. A model `N` of the atomic diagram of `M` gives an embedding of `M` into the `L`-reduct of `N`, and a model of the elementary diagram gives an elementary embedding. Conversely, if `h : M → M'` is an embedding (an elementary embedding), then `M'`, with each new constant interpreted as the image of its element under `h`, is a model of the atomic (elementary) diagram. (`Theorem atomic_diagram_isEmbedding`, `Theorem elementary_diagram_isElementary`, `Theorem isEmbedding_models_atomic_diagram`, and `Theorem isElementary_models_elementary_diagram` in the `FolDiagram` module of [`ClassicalAdvancedFol.v`](theories/Logic/ClassicalAdvancedFol.v))
+
 - [x] The downward and upward Löwenheim-Skolem theorems. (`Theorem downward_Löwenheim_Skolem`, `Theorem upward_Löwenheim_Skolem`, and their combination `Theorem LöwenheimSkolem.Thm` in [`ClassicalAdvancedFol.v`](theories/Logic/ClassicalAdvancedFol.v))
+
+- [x] The Löwenheim-Skolem theorems for elementary embeddings. Let `κ` be a cardinal at least the cardinality of the set of formulae of `L`, and let `A` be a subset of a structure `M` with `|A| ≤ κ`. Then some structure of size at most `κ` has an elementary embedding into `M` whose image contains `A`, and if `κ ≤ |M|`, some structure of size exactly `κ` has such an embedding. If `M` is infinite and `|M| ≤ λ` for a cardinal `λ` at least the cardinality of the set of formulae, then `M` has an elementary embedding into a structure of size `λ`; if `|M| < λ`, some such embedding is not surjective. (`Theorem downward_Löwenheim_Skolem_substructure`, `Theorem downward_Löwenheim_Skolem_exact`, `Theorem upward_Löwenheim_Skolem_extension`, and `Theorem upward_Löwenheim_Skolem_proper` in the `FolHull` module of [`ClassicalAdvancedFol.v`](theories/Logic/ClassicalAdvancedFol.v), with explicit `ClassicalAxioms` parameters for choice and function/proposition extensionality.)
 
 - [x] The cardinality of the set of formulae of a language `L` is `|L| + ℵ₀`. (`Theorem frm_card` in [`ClassicalAdvancedFol.v`](theories/Logic/ClassicalAdvancedFol.v))
 
@@ -128,6 +140,8 @@ A missing declaration or a change to its axiom list fails CI. The check also com
 
 - [x] Cycle detection in undirected graphs whose edges are two-element sets of distinct vertices. Given decidable vertex equality, successor lists that list exactly the neighbours of each vertex, and a finite list containing every neighbour, `cycleb` returns `true` iff the graph has a cycle through at least three distinct vertices. (`Theorem cycleb_spec` and `Corollary cycleb_false_spec` in the `Graph` module of [`Graph.v`](theories/Data/Graph.v))
 
+- [x] Hoare logic for SmallLang, a while language over the integers whose assertions are first-order formulae of `L_Z`. Derivable triples are sound for partial correctness, and the weakest liberal precondition of a loop is the greatest fixed point of its one-step unfolding. For an annotated command, if no assignment satisfies the negation of the formula that collects its verification conditions and the implication from the precondition to its computed precondition, the triple for the command without annotations is derivable. Cook's relative completeness holds when the consequence rule takes its implications from `T_Z`, the set of sentences true in `ℤ`: if every terminating run of `C` from a state satisfying `P` ends in a state satisfying `Q`, then `{P} C {Q}` is derivable. The proof expresses the weakest liberal precondition of any command and postcondition by a first-order formula, encoding finite execution traces with a β-function. A triple is derivable iff some annotation of the command has verification conditions derivable from `T_Z` and a computed precondition that `P` implies in `T_Z`. (`Theorem hoare_sound`, `Theorem Wp_while`, and `Theorem vcgen_sound` in the `SmallLang` module, `Theorem wp_frm_spec` in the `SmallLangEncoding` module, and `Theorem cook_relative_completeness`, `Corollary hoare_iff_Wp`, and `Theorem hoare_iff_exists_annotation` in the `SmallLangCompleteness` module of [`SmallLang.v`](theories/System/SmallLang.v), with examples in [`SmallLangExamples.v`](theories/Applications/SmallLangExamples.v))
+
 ### 2.5. Formal languages and automata
 
 - [x] The pumping lemma for regular expressions. (`Theorem pumping_lemma` in [`Regex.v`](theories/Control/Regex.v))
@@ -196,11 +210,17 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `C99Token.v` : Names for the 87 terminals of the C99 grammar.
 
+- `CallableExamples.v` : Examples of the call notation `.@` on options, vectors, functors, state monads, finite maps, tries, shared words, and primitive recursive functions.
+
+- `ClassicalFolProofModeExamples.v` : Proof-mode examples with complete types and satisfaction in structures, and examples of embeddings, diagrams, and the Löwenheim-Skolem theorems.
+
 - `CopyExamples.v` : Examples of the copy kernel: the untyped λ-calculus and capture-avoiding FOL substitution.
 
 - `CopyPerformance.v` : Scaling tests of the copy kernel, with the expected answers checked.
 
 - `FolFrameworkExamples.v` : Examples of the first-order logic framework and its axiom schemata.
+
+- `FolProofModeExamples.v` : Examples of the proof mode in pure logic, Peano arithmetic, and set theory, of schemata in higher-order abstract syntax, and of natural deduction and the sequent calculus.
 
 - `GodelLanguageExamples.v` : The incompleteness theorems for an extension of the arithmetic language by a constant, a ternary function, and a unary predicate.
 
@@ -214,7 +234,7 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `LGS2Examples.v` : Computed examples of the right-context lexer generator.
 
-- `PeanoSolverExamples.v` : Hilbert proofs in PA built by `PASolver`.
+- `PeanoSolverExamples.v` : Hilbert proofs in PA built by `PASolver` and `pa_lia`.
 
 - `PeanoSolverPerformance.v` : Timings of `PASolver` on open terms.
 
@@ -223,6 +243,10 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 - `PGSPriorityExamples.v` : Parse trees selected by precedences and associativity in the grammar `A → a | A + A | A * A`.
 
 - `RegexExamples.v` : Examples of regular-expression simplification.
+
+- `SetoidExamples.v` : Examples of the setoid equality `==`, its Leibniz lift `≈`, and the strong bisimulation `≈ᵇ` of interaction trees.
+
+- `SmallLangExamples.v` : Examples of SmallLang: verification conditions, Hoare triples, and weakest preconditions.
 
 - `ZfcFramework.v` : ZFC in the contextual axiom-schema framework.
 
@@ -312,6 +336,8 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `PeanoLanguage.v` : Peano arithmetic in an extension of the arithmetic language, and its derivability conditions.
 
+- `PeanoLinearArithmetic.v` : Certified linear arithmetic for PA: accepted certificates as Hilbert derivations from `PA_rec`, and counterexamples in the natural numbers.
+
 - `PeanoNumeralEvaluation.v` : Numeral evaluation and numeral order in PA.
 
 - `PeanoNumeralProofs.v` : Code generators of Hilbert proofs from `Q`, defined as functions on numbers.
@@ -340,13 +366,13 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `BasicFol2.v` : Extra definitions of First-Order Logic: languages augmented with Henkin constants.
 
-- `ClassicalAdvancedFol.v` : Completeness and compactness for languages of arbitrary cardinality, the Löwenheim-Skolem theorems, and Stone spaces of types.
+- `ClassicalAdvancedFol.v` : Completeness and compactness for languages of arbitrary cardinality, the Löwenheim-Skolem theorems, diagrams, Stone spaces of types, and the classical equivalences between the Hilbert calculus, NK, and LK.
 
 - `ClassicalFol.v` : The meta-theory on Classical First-Order Logic--such as Soundness Theorem and Completeness Theorem.
 
 - `ClassicalPropositionalLogic.v` : The Soundness, Completeness, and Compactness Theorem for PropositionalLogic.
 
-- `ExtraFol.v` : First-order theories and structures, and isomorphism invariance.
+- `ExtraFol.v` : First-order theories and structures, isomorphism invariance, and the Tarski-Vaught criterion.
 
 - `FolEmbedding.v` : Language inclusions, preserving the sorts and arities of symbols.
 
@@ -354,9 +380,15 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `HilbertFol2.v` : Advanced facts about Hilbert calculus for First-Order Logic.
 
+- `IntegerFol.v` : The language `L_Z` and the theory `T_Z` of the integers, and certified linear arithmetic over them.
+
+- `LinearArithmetic.v` : Certificates of linear arithmetic, their checker, and their search.
+
 - `MuRec.v` : Basic facts about μ-recursive functions.
 
 - `PrimRec.v` : Basic facts about primitive recursive functions.
+
+- `ProofTheoryFol.v` : Natural deduction NK and the sequent calculus LK with cut elimination, and their equivalence with the Hilbert calculus.
 
 - `PropositionalLogic.v` : Constructive meta-theory on the Propositional Logic, Weak Completeness Theorem for PropositionalLogic.
 
@@ -404,6 +436,8 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `BasicITreeTh.v` : A basic theory on interaction trees.
 
+- `ClassicalFolProofMode.v` : Soundness of the proof mode in structures, and the `iModel` tactic.
+
 - `Copy.v` : The copy relation on named terms: the specification of capture-avoiding substitution.
 
 - `CopySolver.v` : The copy kernel: a solver for copy goals on HOPU sessions.
@@ -411,6 +445,10 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 - `FolExternal.v` : An external first-order vocabulary, independent of the internal formula representation.
 
 - `FolFramework.v` : A First-Order Logic Framework with contextual axiom schemata.
+
+- `FolLiaProofMode.v` : The `iLia` tactic: linear arithmetic over selected named hypotheses of the proof mode.
+
+- `FolProofMode.v` : A proof mode for Hilbert-calculus derivations with named hypotheses, and axiom schemata in higher-order abstract syntax.
 
 - `HOPU.v` : Higher-order pattern unification: problems, solutions, and the kernel.
 
@@ -429,6 +467,8 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 - `PGS.v` : A verified parser generator.
 
 - `Scan.v` : Iterating a scanner over the input, terminating by strong normalisation.
+
+- `SmallLang.v` : Hoare logic for a while language over the integers: soundness, verification conditions, and Cook's relative completeness.
 
 - `STLC.v` : Basic theorems for Church-style stlc.
 

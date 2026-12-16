@@ -3095,13 +3095,13 @@ Proof.
 Qed.
 
 Lemma models_intro (Ss : forall ws : list (ivar' L), ensemble (AxiomSchema.schema ws)) (M : FolModel.StructureOf L)
-  (TRUE : forall ws : list (ivar' L), forall S : AxiomSchema.schema ws, S \in Ss ws -> forall q : frm L, AxiomSchema.instance_of ws S q -> forall env : ivar -> M.(FolModel.structure).(domain_of_discourse), satisfies_frm M.(FolModel.structure) env q)
+  (TRUE : forall ws : list (ivar' L), forall S : AxiomSchema.schema ws, S \in Ss ws -> forall psi : frm L, AxiomSchema.instance_of ws S psi -> forall env : ivar -> M.(FolModel.structure).(domain_of_discourse), satisfies_frm M.(FolModel.structure) env psi)
   : FolModel.models M (theory Ss).
 Proof.
-  intros env p IN. unfold FolTheory.ofTheory in IN. rewrite E.in_image_iff in IN.
-  destruct IN as (s & EQ & MEMBER). subst p.
-  destruct MEMBER as [ws S q MEMBER INSTANCE ALPHA]. unfold satisfies_frm.
-  rewrite <- alpha_equiv_compat_interpret_frm with (p := close_ivars q ws) by exact ALPHA.
+  intros env phi IN. unfold FolTheory.ofTheory in IN. rewrite E.in_image_iff in IN.
+  destruct IN as (s & EQ & MEMBER). subst phi.
+  destruct MEMBER as [ws S psi MEMBER INSTANCE ALPHA]. unfold satisfies_frm.
+  rewrite <- alpha_equiv_compat_interpret_frm with (phi := close_ivars psi ws) by exact ALPHA.
   eapply interpret_close_ivars_intro. intros env'.
   eapply TRUE with (ws := ws) (S := S); [exact MEMBER | exact INSTANCE].
 Qed.

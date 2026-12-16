@@ -52,6 +52,7 @@ Require Import PnV.Godel.PeanoNumeralProofs.
 Require Import PnV.Godel.PeanoNumeralEvaluation.
 Require Import PnV.Godel.PeanoQuotedFormulae.
 Require Import PnV.Godel.PeanoDerivability.
+Require Import PnV.Godel.PeanoLinearArithmetic.
 Require Import PnV.Godel.PeanoSchema.
 Require Import PnV.Godel.PeanoLanguage.
 Require Import PnV.Godel.PeanoSchemaCoding.
@@ -62,6 +63,9 @@ Require Import PnV.Logic.BasicFol2.
 Require Import PnV.Logic.HilbertFol.
 Require Import PnV.Logic.ExtraFol.
 Require Import PnV.Logic.HilbertFol2.
+Require Import PnV.Logic.ProofTheoryFol.
+Require Import PnV.Logic.LinearArithmetic.
+Require Import PnV.Logic.IntegerFol.
 Require Import PnV.Logic.AdvancedFol.
 Require Import PnV.Logic.FolEmbedding.
 Require Import PnV.Logic.PrimRec.
@@ -82,6 +86,9 @@ Require Import PnV.System.Copy.
 Require Import PnV.System.CopySolver.
 Require Import PnV.System.FolExternal.
 Require Import PnV.System.FolFramework.
+Require Import PnV.System.FolProofMode.
+Require Import PnV.System.FolLiaProofMode.
+Require Import PnV.System.SmallLang.
 Require Import PnV.System.LGS.
 Require Import PnV.System.P.
 Require Import PnV.System.Lambda1.
@@ -98,6 +105,7 @@ Require Import PnV.Prelude.ClassicalFacts.
 Require Import PnV.Logic.ClassicalFol.
 Require Import PnV.Logic.ClassicalPropositionalLogic.
 Require Import PnV.Logic.ClassicalAdvancedFol.
+Require Import PnV.System.ClassicalFolProofMode.
 Require Import PnV.Godel.ClassicalGodel.
 
 Require Import PnV.Math.ClassicalSetTheory.

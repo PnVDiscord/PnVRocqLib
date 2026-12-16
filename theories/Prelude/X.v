@@ -2430,3 +2430,11 @@ Defined.
 End CUBE.
 
 End FiniteCubeSN.
+
+#[global]
+Instance stateT_callable {S : Type} {M : Type -> Type} {X : Type} : B.callable (B.stateT S M X) (fun _ => S) (fun _ => fun _ : S => M (X * S)%type) :=
+  { call := @B.runStateT S M X }.
+
+(** For [(k x) .@ s] the expected result can constrain [Arg] to
+    [fun _ => ?T]. Retry with the state type taken from the computation. *)
+#[global] Hint Extern 10 (B.callable ?F ?Arg _) => has_evar Arg; lazymatch eval cbv beta in F with B.stateT ?S _ _ => autoapply (@stateT_callable S) with typeclass_instances end : typeclass_instances.

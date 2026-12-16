@@ -94,10 +94,15 @@
   { "PeanoLanguageDerivability.Godel2": []
   , "PeanoLanguageDerivability.HBL": []
   }
+, "PnV.Godel.PeanoLinearArithmetic":
+  { "PeanoLinearArithmetic.check_pa_proves": []
+  , "PeanoLinearArithmetic.search_pa_refutes": []
+  }
 , "PnV.Godel.PeanoSchema":
   { "Godel2_PA": []
   , "PASolver.induction_rule": []
   , "PASolver.ordinary_axiom": []
+  , "PASolver.search_pa_refutes_PA": []
   , "PA_Prov_frm_D2": []
   , "PA_Prov_frm_D3": []
   , "PA_Prov_frm_HBL": []
@@ -113,7 +118,18 @@
 , "PnV.Logic.ClassicalAdvancedFol":
   { "AdvancedFol2.HilbertCalculus_complete": ["Stdlib.Logic.Classical_Prop.classic"]
   , "AdvancedFol2.consistent_has_model": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "ClassicalFolProofTheory.lk_proves_iff_proves": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "ClassicalFolProofTheory.nd_proves_iff_proves": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "ClassicalFolProofTheory.proves_iff_lk_cutfree_proves": ["Stdlib.Logic.Classical_Prop.classic"]
   , "FolCardinal.frm_card": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolDiagram.atomic_diagram_isEmbedding": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolDiagram.elementary_diagram_isElementary": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolDiagram.isElementary_models_elementary_diagram": []
+  , "FolDiagram.isEmbedding_models_atomic_diagram": []
+  , "FolHull.downward_Löwenheim_Skolem_exact": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolHull.downward_Löwenheim_Skolem_substructure": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolHull.upward_Löwenheim_Skolem_extension": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolHull.upward_Löwenheim_Skolem_proper": ["Stdlib.Logic.Classical_Prop.classic"]
   , "FolStone.Stone_isStoneSpace": ["Stdlib.Logic.Classical_Prop.classic"]
   , "FolStone.clopen_iff_basic": ["Stdlib.Logic.Classical_Prop.classic"]
   , "LöwenheimSkolem.Thm": ["Stdlib.Logic.Classical_Prop.classic"]
@@ -131,8 +147,27 @@
   , "the_propositional_soundness_theorem": ["Stdlib.Logic.Classical_Prop.classic"]
   }
 , "PnV.Logic.ExtraFol":
-  { "FolModel.isomorphism_elementarily_equivalent": []
+  { "FolModel.Tarski_Vaught_criterion": []
+  , "FolModel.Tarski_Vaught_criterion_converse": []
+  , "FolModel.isomorphism_elementarily_equivalent": []
   , "FolModel.isomorphism_models": []
+  }
+, "PnV.Logic.IntegerFol":
+  { "IntegerFol.T_Z_proves_iff": []
+  , "ZSolver.check_z_proves": []
+  , "ZSolver.search_z_refutes": []
+  }
+, "PnV.Logic.LinearArithmetic":
+  { "LinearArithmetic.Residue.search_full_decides": []
+  , "LinearArithmetic.check_sound": []
+  , "LinearArithmetic.search_iff_valid": []
+  }
+, "PnV.Logic.ProofTheoryFol":
+  { "FolProofTheory.nd_proves_iff_proves'": []
+  , "FolSequent.lk_cut_elimination": []
+  , "FolSequent.lk_cutfree_subformula_property": []
+  , "FolSequent.lk_proves_iff_proves'": []
+  , "FolSequent.proves_iff_lk_cutfree_proves'": []
   }
 , "PnV.Logic.PropositionalLogic":
   { "weak_completeness": []
@@ -188,6 +223,9 @@
   , "EQIT.itree_MonadIterSpec_eutt": []
   , "EQIT.itree_MonadLaws_eutt": []
   }
+, "PnV.System.ClassicalFolProofMode":
+  { "ClassicalFolProofMode.envs_entails_sound_at": ["Stdlib.Logic.Classical_Prop.classic"]
+  }
 , "PnV.System.Copy":
   { "Copy.copy_subst_trm": []
   }
@@ -201,6 +239,16 @@
   , "AxiomSchema.instance_of_iff_found": []
   , "FolCopy.substitute_sound": []
   , "FolCopy.substitute_total": []
+  }
+, "PnV.System.FolLiaProofMode":
+  { "FolLiaProofMode.pa_lia_selected": []
+  , "FolLiaProofMode.z_lia_selected": []
+  }
+, "PnV.System.FolProofMode":
+  { "FolHoas.compile_typing": []
+  , "FolHoas.schema_consequence_sound": []
+  , "FolProofMode.envs_entails": []
+  , "FolProofMode.envs_entails_iff_imp": []
   }
 , "PnV.System.HOPUSolver":
   { "HOPUSession.extend_anchored_complete": []
@@ -249,5 +297,14 @@
   , "ChurchStyleStlc1.etaExpansion_fresh_alpha": []
   , "ChurchStyleStlc1.etaExpansion_typNf": []
   , "ChurchStyleStlc1.semantic_normalise_alpha": []
+  }
+, "PnV.System.SmallLang":
+  { "SmallLang.Wp_while": []
+  , "SmallLang.hoare_sound": []
+  , "SmallLang.vcgen_sound": []
+  , "SmallLangCompleteness.cook_relative_completeness": []
+  , "SmallLangCompleteness.hoare_iff_Wp": []
+  , "SmallLangCompleteness.hoare_iff_exists_annotation": []
+  , "SmallLangEncoding.wp_frm_spec": []
   }
 }

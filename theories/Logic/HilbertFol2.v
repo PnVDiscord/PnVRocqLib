@@ -1409,8 +1409,8 @@ Qed.
 
 Hypothesis CONSISTENT : X ⊬ Bot_frm.
 
-Theorem trmModel_isModel (p : frm L')
-  : p \in Delta <-> interpret_frm trmModel ivar_interpret p.
+Theorem trmModel_isModel (phi : frm L')
+  : phi \in Delta <-> interpret_frm trmModel ivar_interpret phi.
 Proof.
   exploit (@theorem_of_1_2_14 (frm L') (@formula_isSetoid L') LindenbaumBooleanAlgebra (Th (AddHenkin (E.image embed_frm X)))).
   { eapply lemma1_of_1_3_8. }
@@ -1424,34 +1424,34 @@ Proof.
       - rewrite <- similar_equiconsistent with (Gamma := X).
         + rewrite inconsistent_iff; trivial.
         + rewrite <- embed_frms_spec. reflexivity.
-      - ii. rewrite E.in_image_iff in H. destruct H as [q [-> IN]]. eapply embed_frm_HC_free.
+      - ii. rewrite E.in_image_iff in H. destruct H as [psi [-> IN]]. eapply embed_frm_HC_free.
     }
     contradiction claim1. rewrite <- inconsistent_iff in INCONSISTENT.
     rewrite inconsistent_okay in INCONSISTENT. eapply inconsistent_compatWith_isSubsetOf; eauto with *. eapply fact5_of_1_2_8; eauto with *.
   }
-  rewrite CLOSED_infers. pattern p. revert p. eapply @frm_depth_lt_ind. intros [R ts | t1 t2 | p1 | p1 p2 | y p1]; simpl; i.
+  rewrite CLOSED_infers. pattern phi. revert phi. eapply @frm_depth_lt_ind. intros [R ts | t1 t2 | phi | phi psi | y phi]; simpl; i.
   - rewrite interpret_trms_trmModel_ivar_interpret. reflexivity.
   - do 2 rewrite interpret_trm_trmModel_ivar_interpret. reflexivity.
-  - rewrite <- IH with (p' := p1). 2: lia. split.
+  - rewrite <- IH with (p' := phi). 2: lia. split.
     + intros INFERS1 INFERS2. contradiction CONSISTENT'.
-      eapply ContradictionI with (A := p1); trivial.
+      eapply ContradictionI with (A := phi); trivial.
     + intros NO. rewrite <- CLOSED_infers. eapply META_DN. intros YES. rewrite CLOSED_infers.
-      contradiction NO. rewrite CLOSED_infers in YES. eapply NegationE. eapply ContradictionI with (A := Neg_frm p1).
+      contradiction NO. rewrite CLOSED_infers in YES. eapply NegationE. eapply ContradictionI with (A := Neg_frm phi).
       * eapply ByAssumption; done!.
       * eapply extend_infers with (Gamma := Delta); done!.
-  - rewrite <- IH with (p' := p1). 2: lia. rewrite <- IH with (p' := p2). 2: lia. split.
-    + intros INFERS1 INFERS2. eapply ImplicationE with (A := p1); trivial.
+  - rewrite <- IH with (p' := phi). 2: lia. rewrite <- IH with (p' := psi). 2: lia. split.
+    + intros INFERS1 INFERS2. eapply ImplicationE with (A := phi); trivial.
     + intros INFERS. rewrite <- CLOSED_infers. eapply IMPLICATION_FAITHFUL. do 2 rewrite CLOSED_infers; trivial.
   - unfold D. split.
     + intros INFERS t. rename y into x. set (s := one_subst x t).
-      assert (IFF : interpret_frm trmModel ivar_interpret (subst_frm s p1) <-> interpret_frm trmModel (upd_env x t ivar_interpret) p1).
+      assert (IFF : interpret_frm trmModel ivar_interpret (subst_frm s phi) <-> interpret_frm trmModel (upd_env x t ivar_interpret) phi).
       { rewrite <- substitution_lemma_frm. eapply interpret_frm_ext. ii. unfold compose, upd_env, s, one_subst, cons_subst, nil_subst.
         destruct (B.decide (z = x)) as [EQ1 | NE1]; trivial. eapply interpret_trm_trmModel_ivar_interpret.
       }
-      rewrite <- IFF. rewrite <- IH with (p' := subst_frm s p1). 2: rewrite subst_preserves_rank; lia.
+      rewrite <- IFF. rewrite <- IH with (p' := subst_frm s phi). 2: rewrite subst_preserves_rank; lia.
       unfold s. eapply for_All_E; trivial.
     + intros INTERPRET. rewrite <- CLOSED_infers. eapply FORALL_FAITHFUL.
-      intros t. eapply CLOSED_infers. rewrite -> IH with (p' := subst_frm (one_subst y t) p1). 2: rewrite subst_preserves_rank; lia.
+      intros t. eapply CLOSED_infers. rewrite -> IH with (p' := subst_frm (one_subst y t) phi). 2: rewrite subst_preserves_rank; lia.
       rewrite <- substitution_lemma_frm. rewrite interpret_frm_ext with (env' := upd_env y (interpret_trm trmModel ivar_interpret t) ivar_interpret). eapply INTERPRET.
       ii. unfold compose, upd_env, one_subst, cons_subst, nil_subst. destruct (B.decide (z = y)) as [EQ1 | NE1]; trivial.
 Qed.

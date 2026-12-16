@@ -356,32 +356,32 @@ Qed.
 
 End DEDUCTION_THEOREM.
 
-Lemma MP_preserves_truth (p : frm L) (q : frm L) (ps1 : list (frm L)) (ps2 : list (frm L)) (Gamma : ensemble (frm L))
-  (ENTAILS1 : forall Gamma, E.fromList ps1 \subseteq Gamma -> Gamma ⊨ Imp_frm p q)
-  (ENTAILS2 : forall Gamma, E.fromList ps2 \subseteq Gamma -> Gamma ⊨ p)
-  (INCL : E.fromList (ps1 ++ ps2) \subseteq Gamma)
-  : Gamma ⊨ q.
+Lemma MP_preserves_truth (phi : frm L) (psi : frm L) (phis : list (frm L)) (psis : list (frm L)) (Gamma : ensemble (frm L))
+  (ENTAILS1 : forall Gamma, E.fromList phis \subseteq Gamma -> Gamma ⊨ Imp_frm phi psi)
+  (ENTAILS2 : forall Gamma, E.fromList psis \subseteq Gamma -> Gamma ⊨ phi)
+  (INCL : E.fromList (phis ++ psis) \subseteq Gamma)
+  : Gamma ⊨ psi.
 Proof.
-  assert (claim1 : E.fromList ps1 \subseteq Gamma) by now ii; eapply INCL; done!.
-  assert (claim2 : E.fromList ps2 \subseteq Gamma) by now ii; eapply INCL; done!.
+  assert (claim1 : E.fromList phis \subseteq Gamma) by now ii; eapply INCL; done!.
+  assert (claim2 : E.fromList psis \subseteq Gamma) by now ii; eapply INCL; done!.
   pose proof (ENTAILS1 Gamma claim1) as ENTAILS1'. pose proof (ENTAILS2 Gamma claim2) as ENTAILS2'.
   red in ENTAILS1', ENTAILS2'. ii. obtain SAT1 with SATISFY by ENTAILS1'. obtain SAT2 with SATISFY by ENTAILS2'.
   simpl in SAT1. done.
 Qed.
 
-Lemma Gen_preserves_truth (x : ivar) (q : frm L) (ps : list (frm L)) (Gamma : ensemble (frm L))
-  (NOT_FREE : forall p, In p ps -> is_not_free_in_frm x p)
-  (ENTAILS1 : forall Gamma, E.fromList ps \subseteq Gamma -> Gamma ⊨ q)
-  (INCL : E.fromList ps \subseteq Gamma)
-  : Gamma ⊨ All_frm x q.
+Lemma Gen_preserves_truth (x : ivar) (psi : frm L) (phis : list (frm L)) (Gamma : ensemble (frm L))
+  (NOT_FREE : forall phi, In phi phis -> is_not_free_in_frm x phi)
+  (ENTAILS1 : forall Gamma, E.fromList phis \subseteq Gamma -> Gamma ⊨ psi)
+  (INCL : E.fromList phis \subseteq Gamma)
+  : Gamma ⊨ All_frm x psi.
 Proof.
   red in ENTAILS1. ii.
-  assert (claim1 : is_free_in_frm x q = true \/ is_free_in_frm x q = false).
-  { destruct (is_free_in_frm x q) as [ | ]; done. }
+  assert (claim1 : is_free_in_frm x psi = true \/ is_free_in_frm x psi = false).
+  { destruct (is_free_in_frm x psi) as [ | ]; done. }
   destruct claim1 as [claim1 | claim1].
-  - assert (claim2 : ~ In q ps).
-    { intros H_contra. red in NOT_FREE. pose proof (NOT_FREE q H_contra). done. }
-    red in SATISFY. eapply ENTAILS1 with (Gamma := E.delete q (E.fromList ps)).
+  - assert (claim2 : ~ In psi phis).
+    { intros H_contra. red in NOT_FREE. pose proof (NOT_FREE psi H_contra). done. }
+    red in SATISFY. eapply ENTAILS1 with (Gamma := E.delete psi (E.fromList phis)).
     { ii. ss!. }
     ii. s!. rewrite <- not_free_no_effect_on_interpret_frm.
     { eapply SATISFY. eapply INCL. done!. }
@@ -397,7 +397,7 @@ Lemma Fun_eqAxm_preserves_truth (f : L.(function_symbols)) (STRUCTURE : isStruct
 Proof.
   enough (HACK : forall phi,
     forall phi_a_b : forall a, forall b, forall EQNS : interpret_trms STRUCTURE env a == interpret_trms STRUCTURE env b, interpret_frm STRUCTURE env (phi a b),
-    interpret_frm STRUCTURE env (nat_rect (fun _ => frm L) (prod_rect (fun _ => frm L) phi (varcouples (function_arity_table L f))) (fun n => fun q => Imp_frm (Eqn_frm (Var_trm (n + n)) (Var_trm (S (n + n)))) q) (function_arity_table L f))
+    interpret_frm STRUCTURE env (nat_rect (fun _ => frm L) (prod_rect (fun _ => frm L) phi (varcouples (function_arity_table L f))) (fun n => fun psi => Imp_frm (Eqn_frm (Var_trm (n + n)) (Var_trm (S (n + n)))) psi) (function_arity_table L f))
   ).
   { unfold Fun_eqAxm. eapply HACK. ii. simpl. eapply function_interpret_preserves_eqProp. exact EQNS. }
   simpl. induction (function_arity_table L f) as [ | n IH].
@@ -414,7 +414,7 @@ Lemma Rel_eqAxm_preserves_truth (R : L.(relation_symbols)) (STRUCTURE : isStruct
 Proof.
   enough (HACK : forall phi,
     forall phi_a_b : forall a, forall b, forall EQNS : interpret_trms STRUCTURE env a == interpret_trms STRUCTURE env b, interpret_frm STRUCTURE env (phi a b),
-    interpret_frm STRUCTURE env (nat_rect (fun _ => frm L) (prod_rect (fun _ => frm L) phi (varcouples (relation_arity_table L R))) (fun n => fun q => Imp_frm (Eqn_frm (Var_trm (n + n)) (Var_trm (S (n + n)))) q) (relation_arity_table L R))
+    interpret_frm STRUCTURE env (nat_rect (fun _ => frm L) (prod_rect (fun _ => frm L) phi (varcouples (relation_arity_table L R))) (fun n => fun psi => Imp_frm (Eqn_frm (Var_trm (n + n)) (Var_trm (S (n + n)))) psi) (relation_arity_table L R))
   ).
   { unfold Rel_eqAxm. eapply HACK. ii. simpl. pose proof (@relation_interpret_preserves_eqProp L STRUCTURE R _ _ EQNS). done. }
   simpl. induction (relation_arity_table L R) as [ | n IH].
@@ -2001,6 +2001,50 @@ Proof.
 Qed.
 
 End HILBERT_PROOF_SYSTEM.
+
+Section FIXED_MODEL.
+
+Context {L : language} (M : isStructureOf L).
+Hypothesis STABLE : forall rho : ivar -> M.(domain_of_discourse), forall phi : frm L, ~ ~ satisfies_frm M rho phi -> satisfies_frm M rho phi.
+
+Lemma proof_sound_in_model (phis : list (frm L)) (phi : frm L)
+  (PF : proof phis phi)
+  : forall rho : ivar -> M.(domain_of_discourse), List.Forall (satisfies_frm M rho) phis -> satisfies_frm M rho phi.
+Proof.
+  induction PF as [phi | phis psis phi psi PF IH PF' IH' | phis psi x FREE PF IH | phi psi | phi psi phi' | phi psi | phi x t | phi x FREE | phi psi x | | | | f | R]; intros rho SAT.
+  - inv SAT. assumption.
+  - rewrite List.Forall_app in SAT. destruct SAT as (STEP & ARG).
+    exact (IH rho STEP (IH' rho ARG)).
+  - intros d. apply IH. rewrite List.Forall_forall in SAT |- *.
+    intros phi IN. unfold satisfies_frm. rewrite <- not_free_no_effect_on_interpret_frm.
+    + now apply SAT.
+    + now apply FREE.
+  - intros H _. exact H.
+  - intros STEP ARG H. exact (STEP H (ARG H)).
+  - intros STEP H. apply STABLE. intros NEG. exact (STEP NEG H).
+  - intros ALL. unfold satisfies_frm. rewrite <- substitution_lemma_frm.
+    rewrite <- interpret_frm_ext_upto with (env := upd_env x (interpret_trm M rho t) rho).
+    + exact (ALL (interpret_trm M rho t)).
+    + intros z _. unfold "∘", upd_env, one_subst, cons_subst, nil_subst.
+      destruct (B.decide (z = x)); reflexivity.
+  - intros H d. rewrite <- not_free_no_effect_on_interpret_frm; assumption.
+  - intros STEP ARG d. exact (STEP d (ARG d)).
+  - cbn. reflexivity.
+  - cbn. intros EQ. now symmetry.
+  - cbn. intros EQ EQ'. transitivity (rho 1); assumption.
+  - apply Fun_eqAxm_preserves_truth.
+  - apply Rel_eqAxm_preserves_truth.
+Qed.
+
+Lemma proves_sound_in_model (Gamma : ensemble (frm L)) (phi : frm L)
+  (PROVE : proves Gamma phi)
+  : forall rho : ivar -> M.(domain_of_discourse), satisfies_frms M rho Gamma -> satisfies_frm M rho phi.
+Proof.
+  destruct PROVE as (phis & SUB & [PF]). intros rho SAT. eapply proof_sound_in_model; [exact PF | ].
+  rewrite List.Forall_forall. intros psi IN. apply SAT, SUB. now rewrite E.in_fromList_iff.
+Qed.
+
+End FIXED_MODEL.
 
 Section HENKIN.
 

@@ -57,7 +57,7 @@ Instance fin_ensemble_isSetoid1 : isSetoid1 fin_ensemble :=
 Instance fin_ensemble_MonadLaws@{u}
   : MonadLaws fin_ensemble@{u} (SETOID1 := fin_ensemble_isSetoid1) (MONAD := fin_ensemble_isMonad).
 Proof.
-  assert (SIMP : forall A : Type@{u}, forall X : fin_ensemble@{u} A, forall X' : fin_ensemble@{u} A, X == X' <-> (forall z : A, z ∈ X <-> z ∈ X')).
+  assert (SIMP : forall A : Type@{u}, forall X : fin_ensemble@{u} A, forall X' : fin_ensemble@{u} A, X ≈ X' <-> (forall z : A, z ∈ X <-> z ∈ X')).
   { ii. split; intros H_EQ; simpl in *.
     - des; firstorder congruence.
     - unnw; split; firstorder congruence.
@@ -803,7 +803,7 @@ Qed.
 
 #[global]
 Instance fromList_compat
-  : Proper (equivlistA eqProp ==> eqProp) fromList.
+  : Proper (equivlistA eqProp ==> eqProp) (@fromList A PROSET ORD).
 Proof.
   intros xs ys EQ. rewrite eq_spec. intros z. rewrite !in_fromList_iff. eapply EQ.
 Qed.

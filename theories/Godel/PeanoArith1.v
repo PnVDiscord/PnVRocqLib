@@ -405,13 +405,13 @@ Ltac pa_ring :=
 
 (** ** [N] is a model of [PA_rec] *)
 
-Lemma interpret_closure_intro (zs : list ivar) (p : frm L_arith) (env : ivar -> nat)
-  (TRUE : forall env' : ivar -> nat, interpret_frm N_structure env' p)
-  : interpret_frm N_structure env (closure zs p).
+Lemma interpret_closure_intro (zs : list ivar) (phi : frm L_arith) (env : ivar -> nat)
+  (TRUE : forall env' : ivar -> nat, interpret_frm N_structure env' phi)
+  : interpret_frm N_structure env (closure zs phi).
 Proof.
   revert env. induction zs as [ | z zs IH]; intros env.
   - exact (TRUE env).
-  - change (interpret_frm N_structure env (All_frm z (closure zs p))) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) z v env) (closure zs p)).
+  - change (interpret_frm N_structure env (All_frm z (closure zs phi))) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) z v env) (closure zs phi)).
     intros v. eapply IH.
 Qed.
 
@@ -419,9 +419,9 @@ Lemma interpret_Ind (x : ivar) (phi : frm L_arith) (env : ivar -> nat)
   : interpret_frm N_structure env (Ind_frm x phi).
 Proof.
   unfold Ind_frm.
-  change (interpret_frm N_structure env (Imp_frm ?A (Imp_frm ?B ?C))) with (interpret_frm N_structure env A -> interpret_frm N_structure env B -> interpret_frm N_structure env C).
+  change (interpret_frm N_structure env (Imp_frm ?psi (Imp_frm ?phi' ?psi'))) with (interpret_frm N_structure env psi -> interpret_frm N_structure env phi' -> interpret_frm N_structure env psi').
   intros BASE STEP.
-  change (interpret_frm N_structure env (All_frm x (Imp_frm phi ?D))) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) x v env) phi -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) x v env) D) in STEP.
+  change (interpret_frm N_structure env (All_frm x (Imp_frm phi ?psi))) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) x v env) phi -> interpret_frm N_structure (upd_env (STRUCTURE := N_structure) x v env) psi) in STEP.
   change (interpret_frm N_structure env (All_frm x phi)) with (forall v : nat, interpret_frm N_structure (upd_env (STRUCTURE := N_structure) x v env) phi).
   intros v. induction v as [ | v IH].
   - rewrite interpret_subst in BASE. rewrite interpret_frm_ext with (env' := fun z : ivar => interpret_trm N_structure env (one_subst x Zero z)); [exact BASE | ].
@@ -438,9 +438,9 @@ Qed.
 Theorem N_models_PA_rec
   : N_model ⊧ PA_rec.
 Proof.
-  intros env p IN. rewrite in_ofTheory_PA_rec_iff in IN. destruct IN as [AX _]. destruct AX as [IN | zs x phi EQ].
+  intros env phi IN. rewrite in_ofTheory_PA_rec_iff in IN. destruct IN as [AX _]. destruct AX as [IN | zs x psi EQ].
   - eapply N_models_Q. rewrite in_ofTheory_Q_iff. exact IN.
-  - subst p. eapply interpret_closure_intro. intros env'. eapply interpret_Ind.
+  - subst phi. eapply interpret_closure_intro. intros env'. eapply interpret_Ind.
 Qed.
 
 (** ** The axiom checker of [PA_rec] *)

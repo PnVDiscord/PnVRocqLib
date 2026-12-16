@@ -62,7 +62,7 @@ Qed.
 
 Corollary Tarski_classical (Tr : frm L_arith)
   (FREE : forall z : ivar, is_free_in_frm z Tr = true -> z = 1)
-  (TRUTH : forall p : frm L_arith, (forall z : ivar, is_free_in_frm z p = false) -> forall env : ivar -> nat, interpret_frm N_structure env p <-> interpret_frm N_structure env (subst_frm (one_subst 1 (numeral (code_frm p))) Tr))
+  (TRUTH : forall phi : frm L_arith, (forall z : ivar, is_free_in_frm z phi = false) -> forall env : ivar -> nat, interpret_frm N_structure env phi <-> interpret_frm N_structure env (subst_frm (one_subst 1 (numeral (code_frm phi))) Tr))
   : False.
 Proof.
   exact (Tarski (@HilbertCalculus_sound L_arith) Tr FREE TRUTH).
@@ -80,7 +80,7 @@ Qed.
 Lemma N_models_Th_N
   : N_model ⊧ FolModel.Th N_model.
 Proof.
-  intros env p IN. unfold FolTheory.ofTheory in IN. rewrite E.in_image_iff in IN. destruct IN as (sigma & EQ & IN). subst p.
+  intros env phi IN. unfold FolTheory.ofTheory in IN. rewrite E.in_image_iff in IN. destruct IN as (sigma & EQ & IN). subst phi.
   destruct IN as [env' SAT]. rewrite FolModel.sentence_env_irrelevant with (env' := env'). exact SAT.
 Qed.
 
@@ -122,15 +122,15 @@ Theorem Consis_true_classical (T : FolTheory.Theory L_arith) (A : axiomatization
   : interpret_frm N_structure env (Consis_frm (Prov_frm A)).
 Proof.
   pose proof (models_consistent (@HilbertCalculus_sound L_arith) T MODEL) as CONSISTENT.
-  unfold Consis_frm. change (interpret_frm N_structure env (Neg_frm ?X)) with (~ interpret_frm N_structure env X).
+  unfold Consis_frm. change (interpret_frm N_structure env (Neg_frm ?phi)) with (~ interpret_frm N_structure env phi).
   eapply Prov_refuted; [exact (@HilbertCalculus_sound L_arith) | exact CONSISTENT].
 Qed.
 
 Theorem Godel2_classical (T : FolTheory.Theory L_arith) (A : axiomatization T)
   (EXTENDS : Q \subseteq T)
   (MODEL : N_model ⊧ T)
-  (D2 : forall p : frm L_arith, forall p' : frm L_arith, FolTheory.ofTheory T ⊢ Imp_frm (Prov_at (Prov_frm A) (Imp_frm p p')) (Imp_frm (Prov_at (Prov_frm A) p) (Prov_at (Prov_frm A) p')))
-  (D3 : forall p : frm L_arith, FolTheory.ofTheory T ⊢ Imp_frm (Prov_at (Prov_frm A) p) (Prov_at (Prov_frm A) (Prov_at (Prov_frm A) p)))
+  (D2 : forall phi : frm L_arith, forall psi : frm L_arith, FolTheory.ofTheory T ⊢ Imp_frm (Prov_at (Prov_frm A) (Imp_frm phi psi)) (Imp_frm (Prov_at (Prov_frm A) phi) (Prov_at (Prov_frm A) psi)))
+  (D3 : forall phi : frm L_arith, FolTheory.ofTheory T ⊢ Imp_frm (Prov_at (Prov_frm A) phi) (Prov_at (Prov_frm A) (Prov_at (Prov_frm A) phi)))
   : FolTheory.ofTheory T ⊬ Consis_frm (Prov_frm A) /\ (forall env : ivar -> nat, interpret_frm N_structure env (Consis_frm (Prov_frm A))).
 Proof.
   split.
@@ -143,7 +143,7 @@ Qed.
 Lemma models_PA_iff (M : FolModel.StructureOf L_arith)
   : M ⊧ PA <-> M ⊧ PA_rec.
 Proof.
-  split; intros MODEL env p IN.
+  split; intros MODEL env phi IN.
   - obtain PROVE with IN by PA_proves_PA_rec_axiom.
     exact (HilbertCalculus_sound _ _ PROVE M.(FolModel.structure) env (MODEL env)).
   - obtain PROVE with IN by PA_rec_proves_PA_axiom.
@@ -233,9 +233,9 @@ Proof.
     apply ByAssumption. rewrite FolTheory.ofTheory_in_iff. now left.
   }
   exists M, M'. splits.
-  - intros env p IN. apply MODEL_R. eapply FolTheory.ofTheory_monotonic; [ | exact IN].
+  - intros env phi IN. apply MODEL_R. eapply FolTheory.ofTheory_monotonic; [ | exact IN].
     intros sigma IN'. now right.
-  - intros env p IN. apply MODEL_NEG_R. eapply FolTheory.ofTheory_monotonic; [ | exact IN].
+  - intros env phi IN. apply MODEL_NEG_R. eapply FolTheory.ofTheory_monotonic; [ | exact IN].
     intros sigma IN'. now right.
   - exact TRUE_R.
   - exact TRUE_NEG_R.
@@ -288,7 +288,7 @@ Variant standard_arithmetic (M : FolModel.StructureOf L) : Prop :=
 
 Section WITH_SOUNDNESS.
 
-Hypothesis SOUND : forall Gamma : ensemble (frm L), forall p : frm L, Gamma ⊢ p -> Gamma ⊨ p.
+Hypothesis SOUND : forall Gamma : ensemble (frm L), forall phi : frm L, Gamma ⊢ phi -> Gamma ⊨ phi.
 
 Lemma models_consistent (T : FolTheory.Theory L) (M : FolModel.StructureOf L)
   (MODEL : M ⊧ T)
@@ -304,29 +304,29 @@ Lemma models_Q (T : FolTheory.Theory L) (M : FolModel.StructureOf L)
   (MODEL : M ⊧ T)
   : M ⊧ Q.
 Proof.
-  intros env p IN. eapply MODEL. eapply FolTheory.ofTheory_monotonic; [exact EXTENDS | exact IN].
+  intros env phi IN. eapply MODEL. eapply FolTheory.ofTheory_monotonic; [exact EXTENDS | exact IN].
 Qed.
 
-Corollary Q_sound (M : FolModel.StructureOf L) (p : frm L) (env : ivar -> M.(FolModel.structure).(domain_of_discourse))
+Corollary Q_sound (M : FolModel.StructureOf L) (phi : frm L) (env : ivar -> M.(FolModel.structure).(domain_of_discourse))
   (MODEL : M ⊧ Q)
-  (PROVE : FolTheory.ofTheory Q ⊢ p)
-  : interpret_frm M.(FolModel.structure) env p.
+  (PROVE : FolTheory.ofTheory Q ⊢ phi)
+  : interpret_frm M.(FolModel.structure) env phi.
 Proof.
   exact (SOUND _ _ PROVE M.(FolModel.structure) env (MODEL env)).
 Qed.
 
-Lemma Prov_refuted (T : FolTheory.Theory L) (A : FolCoding.axiomatization C T) (M : FolModel.StructureOf L) (p : frm L) (env : ivar -> M.(FolModel.structure).(domain_of_discourse))
+Lemma Prov_refuted (T : FolTheory.Theory L) (A : FolCoding.axiomatization C T) (M : FolModel.StructureOf L) (phi : frm L) (env : ivar -> M.(FolModel.structure).(domain_of_discourse))
   (MODEL : M ⊧ Q)
   (STANDARD : standard_arithmetic M)
-  (NOT_PROVE : FolTheory.ofTheory T ⊬ p)
-  : ~ interpret_frm M.(FolModel.structure) env (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) p).
+  (NOT_PROVE : FolTheory.ofTheory T ⊬ phi)
+  : ~ interpret_frm M.(FolModel.structure) env (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) phi).
 Proof.
   destruct STANDARD as [STANDARD]. unfold GodelLanguage.Prov_at, Lob.Prov_at. rewrite GodelLanguage.Prov_subst.
-  set (chi := GodelLanguage.prov_chi E C A (code_frm p)). set (body := GodelLanguage.prov_body E C A (code_frm p)).
+  set (chi := GodelLanguage.prov_chi E C A (code_frm phi)). set (body := GodelLanguage.prov_body E C A (code_frm phi)).
   change (~ (~ forall v : M.(FolModel.structure).(domain_of_discourse), ~ interpret_frm M.(FolModel.structure) (upd_env chi v env) body)).
   intros PROV. apply PROV. intros v BODY.
   pose proof (STANDARD env v) as [n VALUE].
-  pose proof (GodelLanguage.Prov_false E C T A p n NOT_PROVE) as NOT_PRF.
+  pose proof (GodelLanguage.Prov_false E C T A phi n NOT_PROVE) as NOT_PRF.
   pose proof (Q_sound M _ env MODEL NOT_PRF) as NEG. fold chi in NEG. fold body in NEG.
   change (~ interpret_frm M.(FolModel.structure) env (subst_frm (one_subst chi (numeral n)) body)) in NEG.
   apply NEG. rewrite <- substitution_lemma_frm. rewrite interpret_frm_ext with (env' := upd_env chi v env); [exact BODY | ].
@@ -388,20 +388,20 @@ Qed.
 Theorem Tarski (Tr : frm L) (M : FolModel.StructureOf L)
   (MODEL : M ⊧ Q)
   (FREE : forall z : ivar, is_free_in_frm z Tr = true -> z = 1)
-  (TRUTH : forall p : frm L, (forall z : ivar, is_free_in_frm z p = false) -> forall env : ivar -> M.(FolModel.structure).(domain_of_discourse), interpret_frm M.(FolModel.structure) env p <-> interpret_frm M.(FolModel.structure) env (subst_frm (one_subst 1 (numeral (code_frm p))) Tr))
+  (TRUTH : forall phi : frm L, (forall z : ivar, is_free_in_frm z phi = false) -> forall env : ivar -> M.(FolModel.structure).(domain_of_discourse), interpret_frm M.(FolModel.structure) env phi <-> interpret_frm M.(FolModel.structure) env (subst_frm (one_subst 1 (numeral (code_frm phi))) Tr))
   : False.
 Proof.
   assert (FREE' : forall z : ivar, is_free_in_frm z (Neg_frm Tr) = true -> z = 1).
   { intros z FREEz. apply FREE. exact FREEz. }
-  set (p := GodelLanguage.fixed_point E C (Neg_frm Tr)).
-  assert (CLOSED : forall z : ivar, is_free_in_frm z p = false).
+  set (phi := GodelLanguage.fixed_point E C (Neg_frm Tr)).
+  assert (CLOSED : forall z : ivar, is_free_in_frm z phi = false).
   { intros z. eapply GodelLanguage.fixed_point_closed. exact FREE'. }
-  pose proof (GodelLanguage.diagonal_lemma E C (Neg_frm Tr) FREE') as FP. fold p in FP.
+  pose proof (GodelLanguage.diagonal_lemma E C (Neg_frm Tr) FREE') as FP. fold phi in FP.
   obtain FWD with FP by Lob.Iff_fwd. obtain BWD with FP by Lob.Iff_bwd.
   pose proof M.(FolModel.structure).(domain_is_nonempty) as [d]. set (env := fun _ : ivar => d).
   pose proof (Q_sound M _ env MODEL FWD) as FWD_TRUE. pose proof (Q_sound M _ env MODEL BWD) as BWD_TRUE.
-  pose proof (TRUTH p CLOSED env) as [TRUE_FWD TRUE_BWD].
-  assert (NOT_TRUE : ~ interpret_frm M.(FolModel.structure) env p).
+  pose proof (TRUTH phi CLOSED env) as [TRUE_FWD TRUE_BWD].
+  assert (NOT_TRUE : ~ interpret_frm M.(FolModel.structure) env phi).
   { intros TRUE. exact (FWD_TRUE TRUE (TRUE_FWD TRUE)). }
   apply NOT_TRUE. apply BWD_TRUE. intros TRUE. exact (NOT_TRUE (TRUE_BWD TRUE)).
 Qed.
@@ -439,8 +439,8 @@ Theorem Godel2_classical (T : FolTheory.Theory L) (A : FolCoding.axiomatization 
   (EXTENDS : Q \subseteq T)
   (MODEL : M ⊧ T)
   (STANDARD : standard_arithmetic M)
-  (D2 : forall p : frm L, forall p' : frm L, FolTheory.ofTheory T ⊢ Imp_frm (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) (Imp_frm p p')) (Imp_frm (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) p) (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) p')))
-  (D3 : forall p : frm L, FolTheory.ofTheory T ⊢ Imp_frm (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) p) (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) p)))
+  (D2 : forall phi : frm L, forall psi : frm L, FolTheory.ofTheory T ⊢ Imp_frm (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) (Imp_frm phi psi)) (Imp_frm (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) phi) (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) psi)))
+  (D3 : forall phi : frm L, FolTheory.ofTheory T ⊢ Imp_frm (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) phi) (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) (GodelLanguage.Prov_at E C (GodelLanguage.Prov_frm E C A) phi)))
   : FolTheory.ofTheory T ⊬ GodelLanguage.Consis_frm E C (GodelLanguage.Prov_frm E C A) /\ (forall env : ivar -> M.(FolModel.structure).(domain_of_discourse), interpret_frm M.(FolModel.structure) env (GodelLanguage.Consis_frm E C (GodelLanguage.Prov_frm E C A))).
 Proof.
   split.
@@ -451,7 +451,7 @@ Qed.
 Corollary Tarski_classical (Tr : frm L) (M : FolModel.StructureOf L)
   (MODEL : M ⊧ Q)
   (FREE : forall z : ivar, is_free_in_frm z Tr = true -> z = 1)
-  (TRUTH : forall p : frm L, (forall z : ivar, is_free_in_frm z p = false) -> forall env : ivar -> M.(FolModel.structure).(domain_of_discourse), interpret_frm M.(FolModel.structure) env p <-> interpret_frm M.(FolModel.structure) env (subst_frm (one_subst 1 (numeral (code_frm p))) Tr))
+  (TRUTH : forall phi : frm L, (forall z : ivar, is_free_in_frm z phi = false) -> forall env : ivar -> M.(FolModel.structure).(domain_of_discourse), interpret_frm M.(FolModel.structure) env phi <-> interpret_frm M.(FolModel.structure) env (subst_frm (one_subst 1 (numeral (code_frm phi))) Tr))
   : False.
 Proof.
   eapply Tarski; [exact (@HilbertCalculus_sound L) | exact MODEL | exact FREE | exact TRUTH].
@@ -524,8 +524,8 @@ Proof.
     apply ByAssumption. rewrite FolTheory.ofTheory_in_iff. now left.
   }
   exists M, M'. splits.
-  - intros env p IN. apply MODEL_R. eapply FolTheory.ofTheory_monotonic; [ | exact IN]. intros sigma IN'. now right.
-  - intros env p IN. apply MODEL_NEG_R. eapply FolTheory.ofTheory_monotonic; [ | exact IN]. intros sigma IN'. now right.
+  - intros env phi IN. apply MODEL_R. eapply FolTheory.ofTheory_monotonic; [ | exact IN]. intros sigma IN'. now right.
+  - intros env phi IN. apply MODEL_NEG_R. eapply FolTheory.ofTheory_monotonic; [ | exact IN]. intros sigma IN'. now right.
   - exact TRUE_R.
   - exact TRUE_NEG_R.
   - intros EQ. unfold FolModel.elementarily_equivalent in EQ.

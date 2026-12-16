@@ -242,7 +242,7 @@ Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsO
 
 Definition find_unproductive : option (N_aug N) :=
   let HACK go := go (generating_nonterminals G) in
-  HACK $ fun generating => L.find (fun A => negb (FS.mem A generating)) (nonterminal_symbols (G_aug G)).
+  HACK $ fun generating => L.find (fun A => negb (FS.mem A generating)) (LALR1.nonterminals G).
 
 Theorem find_unproductive_None
   (H_G : isCFG G)
@@ -251,11 +251,15 @@ Proof.
   obtain [_ GENERATING] with H_G by generating_by_bounded_iteration.
   obtain [PRODUCTIVE _] with H_G by generating_iff_productive.
   unfold find_unproductive. cbv beta zeta delta [B.dollar]. split.
-  - intros NONE A DECLARED. obtain MEMBER with NONE DECLARED by L.find_none.
+  - intros NONE A DECLARED.
+    assert (LISTED : L.In A (LALR1.nonterminals G)).
+    { unfold LALR1.nonterminals. now rewrite L.nodup_In. }
+    obtain MEMBER with NONE LISTED by L.find_none.
     rewrite negb_false_iff, FS.mem_eq_spec, GENERATING in MEMBER.
     now rewrite <- PRODUCTIVE by exact DECLARED.
   - intros ALL. destruct (L.find _ _) as [A | ] eqn: FIND; [ | reflexivity].
     obtain [DECLARED MISSING] with FIND by L.find_some.
+    unfold LALR1.nonterminals in DECLARED. rewrite L.nodup_In in DECLARED.
     rewrite negb_true_iff, FS.mem_eq_spec, GENERATING in MISSING.
     contradiction MISSING. rewrite PRODUCTIVE by exact DECLARED.
     eapply ALL. exact DECLARED.
@@ -270,6 +274,7 @@ Proof.
   obtain [PRODUCTIVE _] with H_G by generating_iff_productive.
   unfold find_unproductive in FOUND. cbv beta zeta delta [B.dollar] in FOUND.
   obtain [DECLARED MISSING] with FOUND by L.find_some.
+  unfold LALR1.nonterminals in DECLARED. rewrite L.nodup_In in DECLARED.
   rewrite negb_true_iff, FS.mem_eq_spec, GENERATING in MISSING.
   split; [exact DECLARED | ]. intros PROD.
   contradiction MISSING. now rewrite PRODUCTIVE by exact DECLARED.

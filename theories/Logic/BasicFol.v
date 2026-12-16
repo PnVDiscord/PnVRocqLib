@@ -142,6 +142,12 @@ Proof.
   induction ts as [ | n t ts IH]; done!.
 Qed.
 
+Definition is_atomic_frm (phi : frm) : bool :=
+  match phi with
+  | Rel_frm _ _ | Eqn_frm _ _ => true
+  | _ => false
+  end.
+
 Definition Bot_frm : frm :=
   Neg_frm (All_frm 0 (Eqn_frm (Var_trm 0) (Var_trm 0))).
 
@@ -2866,6 +2872,14 @@ End SIMILARITY.
 
 End EXTEND_LANGUAGE_BY_ADDING_CONSTANTS.
 
+(** [is_ground] rules out evars but accepts local parameters. Do not
+    evaluate a symbolic term or formula as if it were a closed input. *)
+Ltac fol_computable t :=
+  is_ground t;
+  tryif (match goal with x : _ |- _ => lazymatch t with context[x] => idtac end end)
+  then fail "open input" t
+  else idtac.
+
 End InternalSyntax.
 
 Export InternalSyntax.
@@ -2942,13 +2956,13 @@ with interpret_trms {n : nat} (env : ivar -> domain_of_discourse) (ts : trms L n
   | S_trms n t ts => interpret_trm env t :: interpret_trms env ts 
   end.
 
-Fixpoint interpret_frm (env : ivar -> domain_of_discourse) (p : frm L) {struct p} : Prop :=
-  match p with
+Fixpoint interpret_frm (env : ivar -> domain_of_discourse) (phi : frm L) {struct phi} : Prop :=
+  match phi with
   | Eqn_frm t1 t2 => interpret_trm env t1 == interpret_trm env t2
   | Rel_frm R ts => relation_interpret R (interpret_trms env ts)
-  | Neg_frm p1 => ~ interpret_frm env p1
-  | Imp_frm p1 p2 => interpret_frm env p1 -> interpret_frm env p2
-  | All_frm y p1 => forall y_value : domain_of_discourse, interpret_frm (upd_env y y_value env) p1
+  | Neg_frm phi' => ~ interpret_frm env phi'
+  | Imp_frm phi' psi => interpret_frm env phi' -> interpret_frm env psi
+  | All_frm y phi' => forall y_value : domain_of_discourse, interpret_frm (upd_env y y_value env) phi'
   end.
 
 Lemma interpret_trm_unfold (env : ivar -> domain_of_discourse) (t : trm L) :
@@ -2972,17 +2986,17 @@ Proof.
   destruct ts; reflexivity.
 Defined.
 
-Lemma interpret_frm_unfold (env : ivar -> domain_of_discourse) (p : frm L) :
-  interpret_frm env p =
-  match p with
+Lemma interpret_frm_unfold (env : ivar -> domain_of_discourse) (phi : frm L) :
+  interpret_frm env phi =
+  match phi with
   | Eqn_frm t1 t2 => interpret_trm env t1 == interpret_trm env t2
   | Rel_frm R ts => relation_interpret R (interpret_trms env ts)
-  | Neg_frm p1 => ~ interpret_frm env p1
-  | Imp_frm p1 p2 => interpret_frm env p1 -> interpret_frm env p2
-  | All_frm y p1 => forall y_value : domain_of_discourse, interpret_frm (upd_env y y_value env) p1
+  | Neg_frm phi' => ~ interpret_frm env phi'
+  | Imp_frm phi' psi => interpret_frm env phi' -> interpret_frm env psi
+  | All_frm y phi' => forall y_value : domain_of_discourse, interpret_frm (upd_env y y_value env) phi'
   end.
 Proof.
-  destruct p; reflexivity.
+  destruct phi; reflexivity.
 Defined.
 
 Lemma interpret_trm_ext (env : ivar -> domain_of_discourse) (env' : ivar -> domain_of_discourse) (t : trm L)
@@ -3003,11 +3017,11 @@ Proof.
       * ii. eapply EQUIV. ss!.
 Qed.
 
-Lemma interpret_frm_ext (env : ivar -> domain_of_discourse) (env' : ivar -> domain_of_discourse) (p : frm L)
-  (EQUIV : forall z : ivar, forall FREE : is_free_in_frm z p = true, env z = env' z)
-  : interpret_frm env p <-> interpret_frm env' p.
+Lemma interpret_frm_ext (env : ivar -> domain_of_discourse) (env' : ivar -> domain_of_discourse) (phi : frm L)
+  (EQUIV : forall z : ivar, forall FREE : is_free_in_frm z phi = true, env z = env' z)
+  : interpret_frm env phi <-> interpret_frm env' phi.
 Proof.
-  revert env env' EQUIV. frm_ind p; simpl; i.
+  revert env env' EQUIV. frm_ind phi; simpl; i.
   - erewrite interpret_trms_ext. reflexivity. ii. eapply EQUIV. done.
   - rewrite interpret_trm_ext with (env := env) (env' := env'). rewrite interpret_trm_ext with (env := env) (env' := env'). reflexivity.
     + ii. eapply EQUIV. ss!.
@@ -3039,33 +3053,33 @@ Proof.
     + rewrite interpret_trms_unfold. rewrite IH. rewrite substitution_lemma_trm. done.
 Qed.
 
-Theorem substitution_lemma_frm (env : ivar -> domain_of_discourse) (s : subst L) (p : frm L)
-  : interpret_frm (interpret_trm env ∘ s) p <-> interpret_frm env (subst_frm s p).
+Theorem substitution_lemma_frm (env : ivar -> domain_of_discourse) (s : subst L) (phi : frm L)
+  : interpret_frm (interpret_trm env ∘ s) phi <-> interpret_frm env (subst_frm s phi).
 Proof.
-  revert env s. frm_ind p; simpl; i.
+  revert env s. induction phi as [R ts | t1 t2 | phi' IH1 | phi' IH1 psi IH2 | y phi' IH1]; simpl; i.
   - rewrite substitution_lemma_trms. reflexivity.
   - f_equal. do 2 rewrite substitution_lemma_trm. done.
   - rewrite IH1. reflexivity.
   - rewrite IH1, IH2. done.
   - unfold "∘" in *.
-    enough (ENOUGH : forall v : domain_of_discourse, interpret_frm (fun z : ivar => if B.decide (z = y) then v else interpret_trm env (s z)) p1 <-> interpret_frm (fun z : ivar => if B.decide (z = (chi_frm s (All_frm y p1))) then v else env z) (subst_frm (cons_subst y (Var_trm (chi_frm s (All_frm y p1))) s) p1)).
+    enough (ENOUGH : forall v : domain_of_discourse, interpret_frm (fun z : ivar => if B.decide (z = y) then v else interpret_trm env (s z)) phi' <-> interpret_frm (fun z : ivar => if B.decide (z = (chi_frm s (All_frm y phi'))) then v else env z) (subst_frm (cons_subst y (Var_trm (chi_frm s (All_frm y phi'))) s) phi')).
     { split; intros INTERPRET v; apply ENOUGH; exact (INTERPRET v). }
     i.
-    assert (claim1 : forall z : ivar, is_free_in_frm z p1 = true -> interpret_trm (fun x : ivar => if B.decide (x = (chi_frm s (All_frm y p1))) then v else env x) (cons_subst y (Var_trm (chi_frm s (All_frm y p1))) s z) = (if B.decide (z = y) then v else interpret_trm env (s z))).
+    assert (claim1 : forall z : ivar, is_free_in_frm z phi' = true -> interpret_trm (fun x : ivar => if B.decide (x = (chi_frm s (All_frm y phi'))) then v else env x) (cons_subst y (Var_trm (chi_frm s (All_frm y phi'))) s z) = (if B.decide (z = y) then v else interpret_trm env (s z))).
     { intros z FREE. unfold cons_subst. destruct (B.decide (z = y)) as [z_eq_y | z_ne_y].
-      - transitivity ((fun x : ivar => if B.decide (x = (chi_frm s (All_frm y p1))) then v else env x) (chi_frm s (All_frm y p1))); try reflexivity.
-        destruct (B.decide ((chi_frm s (All_frm y p1)) = (chi_frm s (All_frm y p1)))); [reflexivity | contradiction].
-      - eapply interpret_trm_ext. intros z' FREE'. destruct (B.decide (z' = (chi_frm s (All_frm y p1)))) as [EQ | NE]; [ | reflexivity]. subst z'.
-        enough (CONTRA: is_free_in_trm (chi_frm s (All_frm y p1)) (s z) = false).
+      - transitivity ((fun x : ivar => if B.decide (x = (chi_frm s (All_frm y phi'))) then v else env x) (chi_frm s (All_frm y phi'))); try reflexivity.
+        destruct (B.decide ((chi_frm s (All_frm y phi')) = (chi_frm s (All_frm y phi')))); [reflexivity | contradiction].
+      - eapply interpret_trm_ext. intros z' FREE'. destruct (B.decide (z' = (chi_frm s (All_frm y phi')))) as [EQ | NE]; [ | reflexivity]. subst z'.
+        enough (CONTRA: is_free_in_trm (chi_frm s (All_frm y phi')) (s z) = false).
         { rewrite FREE' in CONTRA. discriminate CONTRA. }
-        pose proof (BUT := chi_frm_is_fresh_in_subst (All_frm y p1) s).
+        pose proof (BUT := chi_frm_is_fresh_in_subst (All_frm y phi') s).
         unfold frm_is_fresh_in_subst in BUT. rewrite forallb_forall in BUT.
         pose proof (BUT z) as BUT_z. rewrite fvs_frm_unfold in BUT_z. rewrite L.in_remove_iff in BUT_z.
-        rewrite fv_is_free_in_frm in BUT_z. assert (FREE_z : is_free_in_frm z p1 = true /\ z <> y) by now split.
+        rewrite fv_is_free_in_frm in BUT_z. assert (FREE_z : is_free_in_frm z phi' = true /\ z <> y) by now split.
         obtain BUT' with FREE_z by BUT_z.
         unfold "∘" in BUT'. rewrite negb_true_iff in BUT'. rewrite FREE' in BUT'. discriminate BUT'.
     }
-    symmetry. transitivity (interpret_frm (fun z : ivar => interpret_trm (fun w : ivar => if B.decide (w = (chi_frm s (All_frm y p1))) then v else env w) (cons_subst y (Var_trm (chi_frm s (All_frm y p1))) s z)) p1); [rewrite IH1; reflexivity | ].
+    symmetry. transitivity (interpret_frm (fun z : ivar => interpret_trm (fun w : ivar => if B.decide (w = (chi_frm s (All_frm y phi'))) then v else env w) (cons_subst y (Var_trm (chi_frm s (All_frm y phi'))) s z)) phi'); [rewrite IH1; reflexivity | ].
     symmetry. eapply interpret_frm_ext. intros z FREE. symmetry. now apply claim1.
 Qed.
 
@@ -3089,11 +3103,11 @@ Proof.
       * simpl. eapply IH. ii. eapply EQUIV. rewrite is_free_in_trms_unfold. rewrite orb_true_iff. done.
 Qed.
 
-Lemma interpret_frm_ext_upto (env : ivar -> domain_of_discourse) (env' : ivar -> domain_of_discourse) (p : frm L)
-  (EQUIV : forall z : ivar, forall FREE : is_free_in_frm z p = true, env z == env' z)
-  : interpret_frm env p <-> interpret_frm env' p.
+Lemma interpret_frm_ext_upto (env : ivar -> domain_of_discourse) (env' : ivar -> domain_of_discourse) (phi : frm L)
+  (EQUIV : forall z : ivar, forall FREE : is_free_in_frm z phi = true, env z == env' z)
+  : interpret_frm env phi <-> interpret_frm env' phi.
 Proof.
-  revert env env' EQUIV. frm_ind p; simpl; i.
+  revert env env' EQUIV. frm_ind phi; simpl; i.
   - eapply relation_interpret_preserves_eqProp. eapply interpret_trms_ext_upto. ii. now eapply EQUIV.
   - split; intros EQ.
     + rewrite interpret_trm_ext_upto. symmetry. rewrite interpret_trm_ext_upto. symmetry. exact EQ.
@@ -3135,11 +3149,11 @@ Proof.
     * revert i. eapply IH. rewrite is_free_in_trms_unfold in NOT_FREE. rewrite orb_false_iff in NOT_FREE. done.
 Qed.
 
-Lemma not_free_no_effect_on_interpret_frm (env : ivar -> domain_of_discourse) (p : frm L) (y : ivar) (y_value : domain_of_discourse)
-  (NOT_FREE : is_free_in_frm y p = false)
-  : interpret_frm env p <-> interpret_frm (upd_env y y_value env) p.
+Lemma not_free_no_effect_on_interpret_frm (env : ivar -> domain_of_discourse) (phi : frm L) (y : ivar) (y_value : domain_of_discourse)
+  (NOT_FREE : is_free_in_frm y phi = false)
+  : interpret_frm env phi <-> interpret_frm (upd_env y y_value env) phi.
 Proof.
-  unfold upd_env. revert env y y_value NOT_FREE. frm_ind p; simpl; i.
+  unfold upd_env. revert env y y_value NOT_FREE. frm_ind phi; simpl; i.
   - eapply relation_interpret_preserves_eqProp. eapply interpret_trms_ext_upto.
     ii. destruct (B.decide (z = y)) as [EQ | NE]. subst z. done. done.
   - enough (ENOUGH : interpret_trm env t1 == interpret_trm (fun z : ivar => if B.decide (z = y) then y_value else env z) t1 /\ interpret_trm env t2 == interpret_trm (fun z : ivar => if B.decide (z = y) then y_value else env z) t2).
@@ -3166,9 +3180,9 @@ Proof.
         { destruct (B.decide (z = x)) as [EQ | NE]; done. }
 Qed.
 
-Lemma rotate_witness (x : ivar) (y : ivar) (c : domain_of_discourse) (env : ivar -> domain_of_discourse) (p : frm L)
-  (NOT_FREE : is_not_free_in_frm y p \/ y = x)
-  : interpret_frm (upd_env x c env) p <-> interpret_frm (upd_env y c env) (subst_frm (one_subst x (Var_trm y)) p).
+Lemma rotate_witness (x : ivar) (y : ivar) (c : domain_of_discourse) (env : ivar -> domain_of_discourse) (phi : frm L)
+  (NOT_FREE : is_not_free_in_frm y phi \/ y = x)
+  : interpret_frm (upd_env x c env) phi <-> interpret_frm (upd_env y c env) (subst_frm (one_subst x (Var_trm y)) phi).
 Proof.
   destruct NOT_FREE as [NOT_FREE | ->].
   - split.
@@ -3185,9 +3199,9 @@ Proof.
     + intros INTERPRET. rewrite interpret_frm_ext_upto. exact INTERPRET. simpl. ii. done.
 Qed.
 
-Theorem alpha_equiv_compat_interpret_frm (p : frm L) (p' : frm L) (env : ivar -> domain_of_discourse)
-  (ALPHA : p ≡ p')
-  : interpret_frm env p <-> interpret_frm env p'.
+Theorem alpha_equiv_compat_interpret_frm (phi : frm L) (psi : frm L) (env : ivar -> domain_of_discourse)
+  (ALPHA : phi ≡ psi)
+  : interpret_frm env phi <-> interpret_frm env psi.
 Proof.
   revert env. induction ALPHA; simpl; i.
   - subst ts'. done.
@@ -3209,9 +3223,9 @@ Proof.
     }
 Qed.
 
-Lemma interpret_close_ivars_intro (ws : list ivar) (p : frm L) (env : ivar -> domain_of_discourse)
-  (TRUE : forall env' : ivar -> domain_of_discourse, interpret_frm env' p)
-  : interpret_frm env (close_ivars p ws).
+Lemma interpret_close_ivars_intro (ws : list ivar) (phi : frm L) (env : ivar -> domain_of_discourse)
+  (TRUE : forall env' : ivar -> domain_of_discourse, interpret_frm env' phi)
+  : interpret_frm env (close_ivars phi ws).
 Proof.
   revert env. induction ws as [ | z ws IH]; intros env; simpl.
   - exact (TRUE env).
@@ -3223,17 +3237,17 @@ End FOL_SEMANTICS.
 Definition satisfies_frm {L : language} (STRUCTURE : isStructureOf L) : (ivar -> domain_of_discourse) -> frm L -> Prop :=
   interpret_frm STRUCTURE.
 
-Definition satisfies_frms {L : language} (STRUCTURE : isStructureOf L) (env : ivar -> domain_of_discourse) (ps : ensemble (frm L)) : Prop :=
-  forall p : frm L, forall H_IN : p \in ps, satisfies_frm STRUCTURE env p.
+Definition satisfies_frms {L : language} (STRUCTURE : isStructureOf L) (env : ivar -> domain_of_discourse) (Gamma : ensemble (frm L)) : Prop :=
+  forall phi : frm L, forall H_IN : phi \in Gamma, satisfies_frm STRUCTURE env phi.
 
-Definition entails {L : language} (Gamma : ensemble (frm L)) (C : frm L) : Prop :=
-  forall STRUCTURE : isStructureOf L, forall env : ivar -> domain_of_discourse, forall SATISFY : satisfies_frms STRUCTURE env Gamma, satisfies_frm STRUCTURE env C.
+Definition entails {L : language} (Gamma : ensemble (frm L)) (phi : frm L) : Prop :=
+  forall STRUCTURE : isStructureOf L, forall env : ivar -> domain_of_discourse, forall SATISFY : satisfies_frms STRUCTURE env Gamma, satisfies_frm STRUCTURE env phi.
 
 Module FolNotations.
 
 Infix "≡" := alpha_equiv : type_scope.
 Infix "⊨" := entails.
-Notation "Gamma ⊭ C" := (~ Gamma ⊨ C).
+Notation "Gamma ⊭ phi" := (~ Gamma ⊨ phi).
 
 End FolNotations.
 
@@ -3244,15 +3258,15 @@ Add Parametric Morphism {L : language}
   : (@entails L) with signature (eqProp ==> alpha_equiv ==> iff)
   as entails_compatWith_eqProp.
 Proof.
-  intros Gamma Gamma' EQ C C' ALPHA. transitivity (Gamma ⊨ C').
+  intros Gamma Gamma' EQ phi psi ALPHA. transitivity (Gamma ⊨ psi).
   - now split; ii; rewrite alpha_equiv_compat_interpret_frm; try (eapply H; exact SATISFY).
   - split; ii; eapply H; done!.
 Qed.
 
-Lemma extend_entails {L : language} (Gamma : ensemble (@frm L)) (Gamma' : ensemble (@frm L)) (C : frm L)
-  (ENTAILS : Gamma ⊨ C)
+Lemma extend_entails {L : language} (Gamma : ensemble (@frm L)) (Gamma' : ensemble (@frm L)) (phi : frm L)
+  (ENTAILS : Gamma ⊨ phi)
   (SUBSET : Gamma \subseteq Gamma')
-  : Gamma' ⊨ C.
+  : Gamma' ⊨ phi.
 Proof.
   ii. eapply ENTAILS; done!.
 Qed.
@@ -3292,10 +3306,10 @@ Proof.
       * simpl. eapply IH.
 Qed.
 
-Lemma restrict_structure_frm (STRUCTURE : isStructureOf L') (env : ivar -> domain_of_discourse) (p : frm L)
-  : interpret_frm STRUCTURE env (embed_frm p) == interpret_frm (restrict_structure STRUCTURE) env p.
+Lemma restrict_structure_frm (STRUCTURE : isStructureOf L') (env : ivar -> domain_of_discourse) (phi : frm L)
+  : interpret_frm STRUCTURE env (embed_frm phi) == interpret_frm (restrict_structure STRUCTURE) env phi.
 Proof.
-  revert env. frm_ind p; simpl; i.
+  revert env. frm_ind phi; simpl; i.
   - rewrite relation_interpret_preserves_eqProp. 2: eapply restrict_structure_trms. reflexivity.
   - split; intros H; do 2 rewrite restrict_structure_trm in *; eauto.
   - done!.

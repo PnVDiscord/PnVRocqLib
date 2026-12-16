@@ -249,9 +249,11 @@ End SETOID.
 Instance itree_isSetoid1 : isSetoid1 (itree E) :=
   @itree_isSetoid.
 
+#[local] Notation "x ≈ᵇ y" := (@eqProp _ (@fromSetoid1 _ _ itree_isSetoid1) x y) : type_scope.
+
 Theorem obs_eq_obs_implies_eqITree {R : Type} (lhs : itree E R) (rhs : itree E R)
   (obs_eq_obs : lhs.(observe) = rhs.(observe))
-  : lhs == rhs.
+  : lhs ≈ᵇ rhs.
 Proof.
   setoid_rewrite eqITree_iff_itreeBisim; constructor.
   replace rhs.(observe) with lhs.(observe) by exact (obs_eq_obs).
@@ -259,13 +261,13 @@ Proof.
 Qed.
 
 Corollary itree_eta {R : Type} (t : itree E R)
-  : go t.(observe) == t.
+  : go t.(observe) ≈ᵇ t.
 Proof.
   now eapply obs_eq_obs_implies_eqITree.
 Qed.
 
 Lemma itree_bind_unfold {R1 : Type} {R2 : Type} (t0 : itree E R1) (k0 : R1 -> itree E R2) :
-  bind t0 k0 ==
+  bind t0 k0 ≈ᵇ
   match t0.(observe) with
   | RetF r => k0 r
   | TauF t => Tau (bind t k0)
@@ -276,7 +278,7 @@ Proof.
 Qed.
 
 Lemma itree_iter_unfold {I : Type} {R : Type} (step : I -> itree E (I + R)) (arg : I) :
-  monad_iter step arg ==
+  monad_iter step arg ≈ᵇ
   bind (step arg) (fun res : I + R =>
     match res with
     | inl arg' => Tau (monad_iter step arg')
@@ -292,19 +294,19 @@ Section ITREE_BIND_CASES.
 Context {R1 : Type} {R2 : Type} (k0 : R1 -> itree E R2).
 
 Corollary itree_bind_Ret (r : R1)
-  : bind (Ret r) k0 == k0 r.
+  : bind (Ret r) k0 ≈ᵇ k0 r.
 Proof.
   now rewrite itree_bind_unfold.
 Qed.
 
 Corollary itree_bind_Tau (t : itree E R1)
-  : bind (Tau t) k0 == Tau (bind t k0).
+  : bind (Tau t) k0 ≈ᵇ Tau (bind t k0).
 Proof.
   now rewrite itree_bind_unfold.
 Qed.
 
 Corollary itree_bind_Vis (X : Type) (e : E X) (k : X -> itree E R1)
-  : bind (Vis X e k) k0 == Vis X e (fun x : X => bind (k x) k0).
+  : bind (Vis X e k) k0 ≈ᵇ Vis X e (fun x : X => bind (k x) k0).
 Proof.
   now rewrite itree_bind_unfold.
 Qed.
@@ -314,11 +316,11 @@ End ITREE_BIND_CASES.
 #[local] Abbreviation eqITreeF1 := (eqITreeF' (SETOID := mkSetoid_from_eq)).
 
 Lemma itree_bind_assoc {R1 : Type} {R2 : Type} {R3 : Type} (t_0 : itree E R1) (k_1 : R1 -> itree E R2) (k_2 : R2 -> itree E R3)
-  : (t_0 >>= fun x_1 => (k_1 x_1 >>= k_2)) == ((t_0 >>= k_1) >>= k_2).
+  : (t_0 >>= fun x_1 => (k_1 x_1 >>= k_2)) ≈ᵇ ((t_0 >>= k_1) >>= k_2).
 Proof.
   symmetry. revert t_0. set (Rel_image := E.image (fun '(lhs, rhs) => ((lhs >>= k_1) >>= k_2, rhs >>= fun x_1 => (k_1 x_1 >>= k_2)))).
   enough (to_show : Rel_image (eqITreeF1 bot_lattice) \subseteq eqITreeF1 bot_lattice).
-  { intros t0. eapply to_show. exists (t0, t0); eauto with *. change (t0 == t0); eauto with *. }
+  { intros t0. eapply to_show. exists (t0, t0); eauto with *. change (t0 ≈ᵇ t0); eauto with *. }
   setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
   assert (INIT : join_lattice bot_lattice (eqITreeF1 bot_lattice) =< join_lattice Rel_focus (eqITreeF1 Rel_focus)).
   { intros z [z_in | z_in]; [inversion z_in | right]. revert z z_in. change (eqITreeF1 bot_lattice =< eqITreeF1 Rel_focus). eapply paco_preserves_monotonicity; eauto with *. eapply bot_lattice_spec. now ii. }
@@ -339,17 +341,17 @@ Proof.
 Qed.
 
 Lemma itree_pure_left_id_bind {R1 : Type} {R2 : Type} (k : R1 -> itree E R2) (x : R1)
-  : (pure x >>= k) == k x.
+  : (pure x >>= k) ≈ᵇ k x.
 Proof.
   exact (itree_bind_Ret k x).
 Qed.
 
 Lemma itree_pure_right_id_bind {R1 : Type} (t : itree E R1)
-  : (t >>= pure) == t.
+  : (t >>= pure) ≈ᵇ t.
 Proof.
   revert t. set (Rel_image := E.image (B := itree E R1 * itree E R1) (fun '(lhs, rhs) => (lhs >>= pure, rhs))).
   enough (to_show : Rel_image (eqITreeF1 bot_lattice) \subseteq eqITreeF1 bot_lattice).
-  { intros t0. eapply to_show. exists (t0, t0); eauto with *. change (t0 == t0); eauto with *. }
+  { intros t0. eapply to_show. exists (t0, t0); eauto with *. change (t0 ≈ᵇ t0); eauto with *. }
   setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
   assert (INIT : join_lattice bot_lattice (eqITreeF1 bot_lattice) =< join_lattice Rel_focus (eqITreeF1 Rel_focus)).
   { intros z [z_in | z_in]; [inversion z_in | right]. revert z z_in. change (eqITreeF1 bot_lattice =< eqITreeF1 Rel_focus). eapply paco_preserves_monotonicity; eauto with *. eapply bot_lattice_spec. now ii. }
@@ -369,8 +371,8 @@ Proof.
 Qed.
 
 Lemma itree_bind_compatWith_eqProp_on_1st_arg {R1 : Type} {R2 : Type} (t_1 : itree E R1) (t_2 : itree E R1) (k_0 : R1 -> itree E R2)
-  (HYP_FST_ARG_EQ : t_1 == t_2)
-  : (t_1 >>= k_0) == (t_2 >>= k_0).
+  (HYP_FST_ARG_EQ : t_1 ≈ᵇ t_2)
+  : (t_1 >>= k_0) ≈ᵇ (t_2 >>= k_0).
 Proof.
   revert t_1 t_2 HYP_FST_ARG_EQ. rename k_0 into k0. set (Rel_image := E.image (fun '(lhs, rhs) => (lhs >>= k0, rhs >>= k0))).
   enough (to_show : Rel_image (eqITreeF1 bot_lattice) \subseteq eqITreeF1 bot_lattice).
@@ -396,12 +398,12 @@ Proof.
 Qed.
 
 Lemma itree_bind_compatWith_eqProp_on_2nd_arg {R1 : Type} {R2 : Type} (t_0 : itree E R1) (k_1 : R1 -> itree E R2) (k_2 : R1 -> itree E R2)
-  (HYP_SND_ARG_EQ : forall x : R1, k_1 x == k_2 x)
-  : (t_0 >>= k_1) == (t_0 >>= k_2).
+  (HYP_SND_ARG_EQ : forall x : R1, k_1 x ≈ᵇ k_2 x)
+  : (t_0 >>= k_1) ≈ᵇ (t_0 >>= k_2).
 Proof.
   set (Rel_image := E.image (B := itree E R2 * itree E R2) (fun '(lhs, rhs) => (lhs >>= k_1, rhs >>= k_2))).
   enough (to_show : Rel_image (eqITreeF1 bot_lattice) \subseteq eqITreeF1 bot_lattice).
-  { rename t_0 into t0. eapply to_show. exists (t0, t0); eauto with *. change (t0 == t0); eauto with *. }
+  { rename t_0 into t0. eapply to_show. exists (t0, t0); eauto with *. change (t0 ≈ᵇ t0); eauto with *. }
   setoid_rewrite paco_accum; eauto with *. set (Rel_focus := join_lattice bot_lattice (Rel_image (eqITreeF1 bot_lattice))).
   assert (INIT : join_lattice bot_lattice (eqITreeF1 bot_lattice) =< join_lattice Rel_focus (eqITreeF1 Rel_focus)).
   { intros z [z_in | z_in]; [inversion z_in | right]. revert z z_in. change (eqITreeF1 bot_lattice =< eqITreeF1 Rel_focus). eapply paco_preserves_monotonicity; eauto with *. eapply bot_lattice_spec. now ii. }
@@ -433,6 +435,8 @@ Instance itree_MonadLaws : MonadLaws (itree E) :=
 End ITREE_BISIMULATION.
 
 End ItreeBisimulation.
+
+Notation "x ≈ᵇ y" := (@eqProp _ (@fromSetoid1 _ _ (@ItreeBisimulation.itree_isSetoid1 _)) x y) : type_scope.
 
 Module EQIT.
 
@@ -1120,12 +1124,11 @@ Proof.
 Defined.
 
 Lemma itree_monad_iter_eqPropCompatible {I : Type@{U_discourse}} {R : Type@{U_discourse}} (step : I -> itree E (I + R)%type) (step' : I -> itree E (I + R)%type)
-  (step_eq_step' : step == step')
-  : forall i : I, monad_iter step i == monad_iter step' i.
+  (step_eq_step' : forall i : I, step i ≈ step' i)
+  : forall i : I, monad_iter step i ≈ monad_iter step' i.
 Proof.
   assert (MON : forall R : Type@{U_discourse}, isMonotonic1 (fun REL : ensemble (itree E R * itree E R) => eqitF' (R_sim := @eqProp R mkSetoid_from_eq) true true id (curry REL))).
   { i; eapply @eqit_op_isMonotonic1. }
-  change (forall i : I, step i == step' i) in step_eq_step'.
   set (Y1 := fun p : itree E R * itree E R => exists i : I, p = (monad_iter step i, monad_iter step' i)).
   enough (CLAIM1 : Y1 \subseteq paco (eqit_op (R_sim := @eq R) true true) bot_lattice).
   { intros i. eapply CLAIM1. exists i; eauto with *. }
@@ -1182,7 +1185,7 @@ End instances.
 
 #[global]
 Add Parametric Morphism {R1 : Type@{U_discourse}} {R2 : Type@{U_discourse}}
-  : (@bind (itree E) (@itree_isMonad E) R1 R2) with signature (EQIT.eqit (R_sim := @eqProp R1 mkSetoid_from_eq) true true ==> eqProp ==> EQIT.eqit (R_sim := @eqProp R2 mkSetoid_from_eq) true true)
+  : (@bind (itree E) (@itree_isMonad E) R1 R2) with signature (EQIT.eqit (R_sim := @eqProp R1 mkSetoid_from_eq) true true ==> eqProp (isSetoid := pi_isSetoid (fun _ : R1 => fromSetoid1 eutt)) ==> EQIT.eqit (R_sim := @eqProp R2 mkSetoid_from_eq) true true)
   as itree_bind_eutt_eqProp_eutt.
 Proof.
   intros m1 m2 m1_eq_m2 k1 k2 k1_eq_k2. transitivity (m2 >>= k1).
@@ -1192,7 +1195,7 @@ Qed.
 
 #[global]
 Add Parametric Morphism {I : Type@{U_discourse}} {R : Type@{U_discourse}}
-  : (@monad_iter (itree E) (@itree_isMonad E) (@itree_isMonadIter E) I R) with signature (eqProp ==> @eq I ==> EQIT.eqit (R_sim := @eqProp R mkSetoid_from_eq) true true)
+  : (@monad_iter (itree E) (@itree_isMonad E) (@itree_isMonadIter E) I R) with signature (eqProp (isSetoid := pi_isSetoid (fun _ : I => fromSetoid1 eutt)) ==> @eq I ==> EQIT.eqit (R_sim := @eqProp R mkSetoid_from_eq) true true)
   as itree_monad_iter_eqProp_eq_eutt.
 Proof.
   exact itree_monad_iter_eqPropCompatible.

@@ -387,6 +387,14 @@ Qed.
 
 End PRIMITIVE_RECURSION.
 
+#[global]
+Instance prim_rec_callable {n : nat} : B.callable@{Set Set Set} (PrimRec n) (fun _ => Vector.t nat n) (fun _ => fun _ : Vector.t nat n => nat) :=
+  { call (f : PrimRec n) (xs : Vector.t nat n) := eval_vec xs (runPrimRec f) }.
+
+#[global]
+Instance prim_recs_callable {n : nat} {m : nat} : B.callable@{Set Set Set} (PrimRecs n m) (fun _ => Vector.t nat n) (fun _ => fun _ : Vector.t nat n => Vector.t nat m) :=
+  { call (fs : PrimRecs n m) (xs : Vector.t nat n) := V.map (eval_vec xs) (runPrimRecs fs) }.
+
 (** ** Formerly [PrimRec2.v] *)
 
 #[local] Open Scope vec_scope.

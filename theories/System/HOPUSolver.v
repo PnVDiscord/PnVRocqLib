@@ -428,7 +428,7 @@ Proof.
   { intros E' IN. rewrite PENDING. now right. }
   assert (ALL : incl (E :: Es') s.(pending_equations)).
   { rewrite PENDING. intros E' IN. exact IN. }
-  assert (LOCAL : (match prune_scan M E.(equation_context) xs with | pruning_done => bind_meta s E.(equation_context) X xs M Es' | pruning_restrict Gamma X' xs' xs'' => restrict_meta s Gamma X' xs' xs'' (E :: Es') | pruning_failure reason => kernel_failed reason end) = kernel_next s' -> state_pattern s').
+  assert (LOCAL : (match prune_scan M E.(equation_context) xs with pruning_done => bind_meta s E.(equation_context) X xs M Es' | pruning_restrict Gamma X' xs' xs'' => restrict_meta s Gamma X' xs' xs'' (E :: Es') | pruning_failure reason => kernel_failed reason end) = kernel_next s' -> state_pattern s').
   { intros NEXT. destruct (prune_scan M E.(equation_context) xs) as [ | Gamma X' xs' xs'' | reason] eqn: SCAN; [ | | discriminate].
     - eapply bind_meta_pattern; [exact PATTERN | exact TAIL | exact TYPING | exact TYPING' | exact VIEW | exact PATTERN' | | exact NEXT].
       intros x FREE. eapply @prune_scan_done_scope with (L := L) (A := E.(equation_type)); [ | exact SCAN | exact FREE]. right. exact NORMAL.
@@ -4815,7 +4815,7 @@ Proof.
   { destruct PATTERN as [PATTERN POSTPONED]. rewrite PENDING in PATTERN. now inv PATTERN. }
   obtain [M' TYPING TYPING' VIEW ORIENT'] with ORIENT by flexible_orientation_info_from.
   obtain [NORMAL PATTERN' SUPPORT SUPPORT'] with WELL_FORMED PATTERN_E PENDING ORIENT' by oriented_pending_info_from.
-  assert (LOCAL : (match prune_scan M E.(equation_context) xs with | pruning_done => bind_meta s E.(equation_context) X xs M Es' | pruning_restrict Gamma X' xs' xs'' => restrict_meta s Gamma X' xs' xs'' (E :: Es') | pruning_failure reason => kernel_failed reason end) = kernel_next s' -> assignment_pattern s'.(accumulated_assignment)).
+  assert (LOCAL : (match prune_scan M E.(equation_context) xs with pruning_done => bind_meta s E.(equation_context) X xs M Es' | pruning_restrict Gamma X' xs' xs'' => restrict_meta s Gamma X' xs' xs'' (E :: Es') | pruning_failure reason => kernel_failed reason end) = kernel_next s' -> assignment_pattern s'.(accumulated_assignment)).
   { intros NEXT. destruct (prune_scan M E.(equation_context) xs) as [ | Gamma X' xs' xs'' | reason] eqn: SCAN; [ | | discriminate].
     - eapply _bind_meta_images; [exact IMAGES | exact TYPING | exact TYPING' | exact VIEW | exact PATTERN' | | exact NEXT].
       intros x FREE. eapply @prune_scan_done_scope with (L := L) (A := E.(equation_type)); [ | exact SCAN | exact FREE]. right. exact NORMAL.

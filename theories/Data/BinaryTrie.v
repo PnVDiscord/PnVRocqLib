@@ -685,6 +685,14 @@ End HSet.
 
 End BinaryTrie.
 
+#[global, universes(polymorphic=yes)]
+Instance nmap_callable {A : Type} : B.callable (BinaryTrie.NMap.t A) (fun _ => N) (fun _ => fun _ : N => option A) :=
+  { call (m : BinaryTrie.NMap.t A) (k : N) := BinaryTrie.NMap.lookup k m }.
+
+#[global, universes(polymorphic=yes)]
+Instance hmap_callable {A : Type} : B.callable (BinaryTrie.HMap.t A) (fun _ => N * N)%type (fun _ => fun _ : N * N => option A) :=
+  { call (m : BinaryTrie.HMap.t A) (k : N * N) := BinaryTrie.HMap.lookup k m }.
+
 Module SharedWord.
 
 (** A production is a short sequence of literals and references to earlier
@@ -928,3 +936,7 @@ Proof.
 Qed.
 
 End SharedWord.
+
+#[global]
+Instance shared_word_callable {A : Type} : B.callable (SharedWord.t A) (fun _ => N) (fun _ => fun _ : N => option A) :=
+  { call := @SharedWord.nth A }.

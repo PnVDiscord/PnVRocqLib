@@ -26,6 +26,7 @@ Reserved Infix "≈ₜ" (no associativity, at level 70).
 Reserved Infix "≳ₜ" (no associativity, at level 70).
 Reserved Infix "≲ₜ" (no associativity, at level 70).
 Reserved Infix "≃ₜ" (no associativity, at level 70).
+Reserved Infix "≈ᵇ" (no associativity, at level 70).
 
 Reserved Infix "≦ᵣ" (no associativity, at level 70).
 Reserved Infix "=ᵣ" (no associativity, at level 70).
@@ -106,7 +107,7 @@ Reserved Infix "'⇒rm*'" (at level 70, no associativity).
 
 Reserved Infix " ∈* " (at level 70, no associativity).
 
-Reserved Notation "↑ x" (at level 45, right associativity).
+Reserved Notation "↑ x" (at level 45, right associativity, format "↑ x").
 
 Reserved Infix "∪" (at level 50, left associativity).
 Reserved Infix "∩" (at level 50, left associativity).

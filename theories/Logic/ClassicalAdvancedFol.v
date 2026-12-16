@@ -13,6 +13,7 @@ Require Import PnV.Math.ClassicalSetTheory.
 Require Import PnV.Math.ClassicalCardinal.
 Require Import PnV.Math.ClassicalTopology.
 Require Import PnV.Logic.ClassicalFol.
+Require Import PnV.Logic.ProofTheoryFol.
 Require Export PnV.Logic.AdvancedFol.
 Require Export PnV.Logic.ExtraFol.
 
@@ -494,79 +495,79 @@ Hypothesis MaxCS_consistent : MaxCS ⊬ Bot_frm.
 
 Hypothesis MaxCS_maximal : forall Delta' : ensemble (frm L'), MaxCS \subseteq Delta' -> Delta' ⊬ Bot_frm -> Delta' \subseteq MaxCS.
 
-Lemma MaxCS_closed (p : frm L')
-  (PROVE : MaxCS ⊢ p)
-  : p \in MaxCS.
+Lemma MaxCS_closed (phi : frm L')
+  (PROVE : MaxCS ⊢ phi)
+  : phi \in MaxCS.
 Proof.
-  assert (CONS : E.insert p MaxCS ⊬ Bot_frm).
+  assert (CONS : E.insert phi MaxCS ⊬ Bot_frm).
   { intros INC. eapply MaxCS_consistent.
-    enough (MaxCS ⊢ Imp_frm p Bot_frm).
+    enough (MaxCS ⊢ Imp_frm phi Bot_frm).
     { eapply for_Imp_E; eauto. }
     eapply ImplicationI. exact INC.
   }
-  eapply MaxCS_maximal with (Delta' := E.insert p MaxCS).
-  - intros q Hq. right. exact Hq.
+  eapply MaxCS_maximal with (Delta' := E.insert phi MaxCS).
+  - intros psi Hpsi. right. exact Hpsi.
   - exact CONS.
   - left. reflexivity.
 Qed.
 
-Lemma MaxCS_infers_iff (p : frm L')
-  : MaxCS ⊢ p <-> p \in MaxCS.
+Lemma MaxCS_infers_iff (phi : frm L')
+  : MaxCS ⊢ phi <-> phi \in MaxCS.
 Proof.
   split.
   - eapply MaxCS_closed.
   - intros IN. eapply ByAssumption. exact IN.
 Qed.
 
-Lemma MaxCS_complete (p : frm L')
-  : p \in MaxCS \/ Neg_frm p \in MaxCS.
+Lemma MaxCS_complete (phi : frm L')
+  : phi \in MaxCS \/ Neg_frm phi \in MaxCS.
 Proof.
-  pose proof (classic (p \in MaxCS)) as [YES | NO]; [left; trivial | right].
+  pose proof (classic (phi \in MaxCS)) as [YES | NO]; [left; trivial | right].
   eapply MaxCS_closed. eapply NegationI.
-  assert (INC : E.insert p MaxCS ⊢ Bot_frm \/ E.insert p MaxCS ⊬ Bot_frm) by eapply classic.
+  assert (INC : E.insert phi MaxCS ⊢ Bot_frm \/ E.insert phi MaxCS ⊬ Bot_frm) by eapply classic.
   destruct INC as [IN | NOT_IN]; trivial.
-  exfalso. eapply NO. eapply MaxCS_maximal with (Delta' := E.insert p MaxCS).
-  - intros q Hq. right. exact Hq.
+  exfalso. eapply NO. eapply MaxCS_maximal with (Delta' := E.insert phi MaxCS).
+  - intros psi Hpsi. right. exact Hpsi.
   - exact NOT_IN.
   - left. reflexivity.
 Qed.
 
-Lemma MaxCS_neg_iff (p : frm L')
-  : p \in MaxCS <-> (~ Neg_frm p \in MaxCS).
+Lemma MaxCS_neg_iff (phi : frm L')
+  : phi \in MaxCS <-> (~ Neg_frm phi \in MaxCS).
 Proof.
   split.
-  - intros IN NEG. eapply MaxCS_consistent. eapply ContradictionI with (A := p).
+  - intros IN NEG. eapply MaxCS_consistent. eapply ContradictionI with (A := phi).
     + eapply ByAssumption. exact IN.
     + eapply ByAssumption. exact NEG.
-  - intros NNEG. pose proof (MaxCS_complete p) as [YES | NO]; trivial. contradiction.
+  - intros NNEG. pose proof (MaxCS_complete phi) as [YES | NO]; trivial. contradiction.
 Qed.
 
-Lemma MaxCS_META_DN (p : frm L')
-  (NEGATION : Neg_frm p \in MaxCS -> Bot_frm \in MaxCS)
-  : p \in MaxCS.
+Lemma MaxCS_META_DN (phi : frm L')
+  (NEGATION : Neg_frm phi \in MaxCS -> Bot_frm \in MaxCS)
+  : phi \in MaxCS.
 Proof.
-  pose proof (MaxCS_complete p) as [YES | NO]; trivial.
+  pose proof (MaxCS_complete phi) as [YES | NO]; trivial.
   exfalso. eapply MaxCS_consistent.
   eapply ByAssumption. eapply NEGATION. exact NO.
 Qed.
 
-Lemma MaxCS_IMPLICATION_FAITHFUL (p : frm L') (q : frm L')
-  : Imp_frm p q \in MaxCS <-> (p \in MaxCS -> q \in MaxCS).
+Lemma MaxCS_IMPLICATION_FAITHFUL (phi : frm L') (psi : frm L')
+  : Imp_frm phi psi \in MaxCS <-> (phi \in MaxCS -> psi \in MaxCS).
 Proof.
   split.
   - intros IMP IN. eapply MaxCS_closed.
-    eapply ImplicationE with (A := p).
+    eapply ImplicationE with (A := phi).
     + eapply ByAssumption. exact IMP.
     + eapply ByAssumption. exact IN.
-  - intros IMP. pose proof (classic (p \in MaxCS)) as [YES | NO].
+  - intros IMP. pose proof (classic (phi \in MaxCS)) as [YES | NO].
     + eapply MaxCS_closed. eapply ImplicationI. eapply extend_proves with (Gamma := MaxCS).
       * intros r Hr. right. exact Hr.
       * eapply ByAssumption. eapply IMP. exact YES.
     + eapply MaxCS_closed.
-      assert (NEG : Neg_frm p \in MaxCS).
-      { pose proof (MaxCS_complete p) as [YES | NO']; [contradiction | exact NO']. }
+      assert (NEG : Neg_frm phi \in MaxCS).
+      { pose proof (MaxCS_complete phi) as [YES | NO']; [contradiction | exact NO']. }
       eapply ImplicationI. eapply ContradictionE.
-      eapply ContradictionI with (A := p).
+      eapply ContradictionI with (A := phi).
       * eapply ByAssumption. left. reflexivity.
       * eapply ByAssumption. right. exact NEG.
 Qed.
@@ -584,7 +585,7 @@ Proof.
     assert (HEN_IN_MCS : HenkinAxiom (Henkin_constants_hasEqDec := Henkin_constants_hasEqDec) hc \in MaxCS).
     { eapply MaxCS_incl_Hbase. exact HEN_IN. }
     unfold HenkinAxiom in HEN_IN_MCS. rewrite Hdec in HEN_IN_MCS.
-    eapply MaxCS_IMPLICATION_FAITHFUL with (p := subst_frm (one_subst x (@Con_trm L' (inr hc))) phi).
+    eapply MaxCS_IMPLICATION_FAITHFUL with (phi := subst_frm (one_subst x (@Con_trm L' (inr hc))) phi).
     + exact HEN_IN_MCS.
     + eapply UNIV.
 Qed.
@@ -748,11 +749,11 @@ Proof.
   exact (EQ t).
 Qed.
 
-Theorem trmModel_isModel (p : frm L')
-  : p \in MaxCS <-> interpret_frm trmModel ivar_interpret p.
+Theorem trmModel_isModel (phi : frm L')
+  : phi \in MaxCS <-> interpret_frm trmModel ivar_interpret phi.
 Proof.
-  rewrite <- MaxCS_infers_iff. pattern p. revert p. eapply @frm_depth_lt_ind.
-  intros [R ts | t1 t2 | p1 | p1 p2 | y p1]; simpl; i.
+  rewrite <- MaxCS_infers_iff. pattern phi. revert phi. eapply @frm_depth_lt_ind.
+  intros [R ts | t1 t2 | phi | phi psi | y phi]; simpl; i.
   - unfold relation_interpret. pose proof (interpret_trms_trmModel _ ts) as HH.
     simpl in HH. destruct (to_vecD _ _) as [vs [ts' Hts']]; simpl in *. split.
     + intros INFERS. exists ts; split; eauto.
@@ -780,22 +781,22 @@ Proof.
       apply exist_eq_iff in EQ. subst t2'. rewrite Ht1' in HH1, HH2.
       eapply proves_transitivity with (t2 := v1); eauto.
       eapply proves_symmetry; eauto.
-  - rewrite <- IH with (p' := p1) by lia. split.
+  - rewrite <- IH with (p' := phi) by lia. split.
     + intros INFERS1 INFERS2. eapply MaxCS_consistent.
-      eapply ContradictionI with (A := p1); trivial.
+      eapply ContradictionI with (A := phi); trivial.
     + intros NO. rewrite MaxCS_infers_iff. eapply MaxCS_META_DN. intros YES.
       rewrite <- MaxCS_infers_iff in YES. contradiction NO.
-      eapply NegationE. eapply ContradictionI with (A := Neg_frm p1).
+      eapply NegationE. eapply ContradictionI with (A := Neg_frm phi).
       * eapply ByAssumption; done!.
       * eapply extend_infers with (Gamma := MaxCS); try done!.
-  - rewrite <- IH with (p' := p1) by lia. rewrite <- IH with (p' := p2) by lia. split.
-    + intros INFERS1 INFERS2. eapply ImplicationE with (A := p1); trivial.
+  - rewrite <- IH with (p' := phi) by lia. rewrite <- IH with (p' := psi) by lia. split.
+    + intros INFERS1 INFERS2. eapply ImplicationE with (A := phi); trivial.
     + intros INFERS. rewrite MaxCS_infers_iff.
       rewrite MaxCS_IMPLICATION_FAITHFUL. intros IN. rewrite <- MaxCS_infers_iff.
       eapply INFERS. rewrite MaxCS_infers_iff. exact IN.
   - unfold D. split.
     + intros INFERS [P [t Ht]]. rename y into x. set (s := one_subst x t). set (d := @exist _ _ _ _).
-      assert (claim : interpret_frm trmModel ivar_interpret (subst_frm s p1) <-> interpret_frm trmModel (upd_env x d ivar_interpret) p1).
+      assert (claim : interpret_frm trmModel ivar_interpret (subst_frm s phi) <-> interpret_frm trmModel (upd_env x d ivar_interpret) phi).
       { rewrite <- substitution_lemma_frm. eapply interpret_frm_ext. ii. unfold compose, upd_env, s, one_subst, cons_subst, nil_subst.
         destruct (B.decide (z = x)) as [EQ1 | NE1]; trivial. subst z. eapply interpret_equation_intro. simpl. intros t'.
         rewrite -> Ht. pose proof (interpret_trm_trmModel t) as HH. split.
@@ -804,10 +805,10 @@ Proof.
         - destruct (interpret_trm trmModel ivar_interpret t) as [P'' [t'' IFF]]; simpl in *; intros Ht''.
           rewrite -> IFF in HH |- *. simpl. eapply proves_transitivity with (t2 := t); eauto.
       }
-      rewrite <- claim. rewrite <- IH with (p' := subst_frm s p1) by now rewrite subst_preserves_rank; lia.
+      rewrite <- claim. rewrite <- IH with (p' := subst_frm s phi) by now rewrite subst_preserves_rank; lia.
       unfold s. eapply UniversalE. exact INFERS.
     + intros INTERPRET. rewrite MaxCS_infers_iff. rewrite MaxCS_FORALL_FAITHFUL.
-      intros t. rewrite <- MaxCS_infers_iff. rewrite -> IH with (p' := subst_frm (one_subst y t) p1) by now rewrite subst_preserves_rank; lia.
+      intros t. rewrite <- MaxCS_infers_iff. rewrite -> IH with (p' := subst_frm (one_subst y t) phi) by now rewrite subst_preserves_rank; lia.
       rewrite <- substitution_lemma_frm. rewrite interpret_frm_ext with (env' := upd_env y (interpret_trm trmModel ivar_interpret t) ivar_interpret); eauto.
       ii. unfold compose, upd_env, one_subst, cons_subst, nil_subst. destruct (B.decide (z = y)) as [EQ1 | NE1]; trivial.
 Qed.
@@ -829,37 +830,37 @@ Lemma chain_upperbound (C : ensemble ConsistentExtension)
   (CHAIN : forall x1, forall x2, x1 \in C -> x2 \in C -> (x1 =< x2 \/ x2 =< x1))
   : exists u : ConsistentExtension, forall d, d \in C -> d =< u.
 Proof.
-  pose (U := fun p : frm L' => exists d : ConsistentExtension, d \in C /\ p \in proj1_sig d).
+  pose (U := fun phi : frm L' => exists d : ConsistentExtension, d \in C /\ phi \in proj1_sig d).
   assert (HSUB : Hbase \subseteq U).
-  { intros p Hp. destruct NONEMPTY as [d0 Hd0]. exists d0. split; trivial.
-    destruct d0 as [Delta0 [HB0 HC0]]. simpl. eapply HB0. exact Hp.
+  { intros phi Hphi. destruct NONEMPTY as [d0 Hd0]. exists d0. split; trivial.
+    destruct d0 as [Delta0 [HB0 HC0]]. simpl. eapply HB0. exact Hphi.
   }
   enough (HCONS : U ⊬ Bot_frm).
   { exists (@exist _ _ U (conj HSUB HCONS)).
     intros d Hd. destruct d as [Delta [HBd HCd]]. simpl.
-    intros p Hp. exists (@exist _ _ Delta (conj HBd HCd)). split; simpl; trivial.
+    intros phi Hphi. exists (@exist _ _ Delta (conj HBd HCd)). split; simpl; trivial.
   }
-  intros PROV. destruct PROV as [ps [INCL [PF]]].
-  assert (EACH : forall p : frm L', In p ps -> (exists d : ConsistentExtension, d \in C /\ p \in proj1_sig d)).
-  { intros p Hp. eapply INCL. rewrite E.in_fromList_iff. exact Hp. }
-  enough (exists d : ConsistentExtension, d \in C /\ (forall p : frm L', In p ps -> p \in proj1_sig d)) as [d [Hd Hps_in]].
-  { destruct d as [Delta [HBd HCd]]. simpl in Hps_in. eapply HCd. exists ps. split.
-    - intros p Hp. rewrite E.in_fromList_iff in Hp. eapply Hps_in. exact Hp.
+  intros PROV. destruct PROV as [phis [INCL [PF]]].
+  assert (EACH : forall phi : frm L', In phi phis -> (exists d : ConsistentExtension, d \in C /\ phi \in proj1_sig d)).
+  { intros phi Hphi. eapply INCL. rewrite E.in_fromList_iff. exact Hphi. }
+  enough (exists d : ConsistentExtension, d \in C /\ (forall phi : frm L', In phi phis -> phi \in proj1_sig d)) as [d [Hd Hphis_in]].
+  { destruct d as [Delta [HBd HCd]]. simpl in Hphis_in. eapply HCd. exists phis. split.
+    - intros phi Hphi. rewrite E.in_fromList_iff in Hphi. eapply Hphis_in. exact Hphi.
     - econs. exact PF.
   }
-  clear INCL PF. induction ps as [ | q ps IH]; simpl in *.
-  - destruct NONEMPTY as [d0 Hd0]. exists d0. split; trivial. intros p [].
-  - assert (IHok : forall p : frm L', In p ps -> (exists d : ConsistentExtension, d \in C /\ p \in proj1_sig d)).
-    { intros p Hp. eapply EACH. right. exact Hp. }
+  clear INCL PF. induction phis as [ | psi phis IH]; simpl in *.
+  - destruct NONEMPTY as [d0 Hd0]. exists d0. split; trivial. intros phi [].
+  - assert (IHok : forall phi : frm L', In phi phis -> (exists d : ConsistentExtension, d \in C /\ phi \in proj1_sig d)).
+    { intros phi Hphi. eapply EACH. right. exact Hphi. }
     pose proof (IH IHok) as [d_tail [Hd_tail Htail]].
-    pose proof (EACH q (or_introl eq_refl)) as [d_q [Hd_q Hq_in]].
-    pose proof (CHAIN d_q d_tail Hd_q Hd_tail) as [LE | LE].
-    + exists d_tail. split; trivial. intros p [-> | Hp].
-      * eapply LE. exact Hq_in.
-      * eapply Htail. exact Hp.
-    + exists d_q. split; trivial. intros p [-> | Hp].
-      * exact Hq_in.
-      * eapply LE. eapply Htail. exact Hp.
+    pose proof (EACH psi (or_introl eq_refl)) as [d_psi [Hd_psi Hpsi_in]].
+    pose proof (CHAIN d_psi d_tail Hd_psi Hd_tail) as [LE | LE].
+    + exists d_tail. split; trivial. intros phi [-> | Hphi].
+      * eapply LE. exact Hpsi_in.
+      * eapply Htail. exact Hphi.
+    + exists d_psi. split; trivial. intros phi [-> | Hphi].
+      * exact Hpsi_in.
+      * eapply LE. eapply Htail. exact Hphi.
 Qed.
 
 Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
@@ -876,12 +877,12 @@ Qed.
 
 End COMPLETENESS_OF_HilbertCalculus.
 
-Definition entails' {L : language} (Gamma : ensemble (frm L)) (C : frm L) : Prop :=
-  forall STRUCTURE : isStructureOf L, (forall x : domain_of_discourse, forall x' : domain_of_discourse, equation_interpret.(eqProp) x x' -> x = x') -> forall env : ivar -> domain_of_discourse, forall SATISFY : satisfies_frms STRUCTURE env Gamma, satisfies_frm STRUCTURE env C.
+Definition entails' {L : language} (Gamma : ensemble (frm L)) (phi : frm L) : Prop :=
+  forall STRUCTURE : isStructureOf L, (forall x : domain_of_discourse, forall x' : domain_of_discourse, equation_interpret.(eqProp) x x' -> x = x') -> forall env : ivar -> domain_of_discourse, forall SATISFY : satisfies_frms STRUCTURE env Gamma, satisfies_frm STRUCTURE env phi.
 
 Infix "⊨" := entails' : type_scope.
 
-Notation "Gamma ⊭ C" := (~ entails' Gamma C) : type_scope.
+Notation "Gamma ⊭ phi" := (~ entails' Gamma phi) : type_scope.
 
 Section COMPLETENESS_THEOREM.
 
@@ -901,33 +902,33 @@ Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext 
 #[local] Hint Unfold E.insert : core.
 
 Theorem HilbertCalculus_complete' (L : language) `(function_symbols_hasEqDec : hasEqDec L.(function_symbols)) `(constant_symbols_hasEqDec : hasEqDec L.(constant_symbols)) `(relation_symbols_hasEqDec : hasEqDec L.(relation_symbols))
-  : forall X : ensemble (frm L), forall b : frm L, forall CONSEQUENCE : X ⊨ b, X ⊢ b.
+  : forall X : ensemble (frm L), forall phi : frm L, forall CONSEQUENCE : X ⊨ phi, X ⊢ phi.
 Proof.
-  ii. eapply NNPP. intros NO. set (Gamma := E.insert (Neg_frm b) X).
+  ii. eapply NNPP. intros NO. set (Gamma := E.insert (Neg_frm phi) X).
   assert (CONSISTENT : Gamma ⊬ Bot_frm).
   { intros INCONSISTENT. contradiction NO. eapply NegationE; eauto. }
   pose proof (exists_MCS Gamma CONSISTENT) as (MCS & HBsub & HCons & HMax).
   set (augmented_language L _) as L' in *. set (STRUCTURE := trmModel MCS). set (env := ivar_interpret MCS).
-  assert (MODEL : forall p : frm L, interpret_frm STRUCTURE env (embed_frm p) <-> interpret_frm (restrict_structure STRUCTURE) env p).
+  assert (MODEL : forall psi : frm L, interpret_frm STRUCTURE env (embed_frm psi) <-> interpret_frm (restrict_structure STRUCTURE) env psi).
   { ii. now rewrite <- restrict_structure_frm. }
   assert (claim : Gamma ⊭ Bot_frm).
   { intros SAT. eapply SAT with (STRUCTURE := restrict_structure (trmModel MCS)) (env := ivar_interpret MCS).
     - ii; eauto.
-    - red. fold env. fold STRUCTURE. intros A IN. red. rewrite <- MODEL with (p := A).
+    - red. fold env. fold STRUCTURE. intros psi IN. red. rewrite <- MODEL with (psi := psi).
       unfold STRUCTURE, env. rewrite <- trmModel_isModel with (X := Gamma) (MaxCS := MCS); eauto.
-      eapply HBsub. right. subst L'. rewrite E.in_image_iff. exists A; eauto.
+      eapply HBsub. right. subst L'. rewrite E.in_image_iff. exists psi; eauto.
     - simpl. intros t. unfold interpret_equation. reflexivity.
   }
   contradiction claim. subst STRUCTURE env. intros ? H_eqProp_iff_eq ? ? SAT. unfold Gamma in SATISFY.
-  red in SATISFY. pose proof (SATISFY (Neg_frm b)) as CONTRA. simpl in CONTRA.
+  red in SATISFY. pose proof (SATISFY (Neg_frm phi)) as CONTRA. simpl in CONTRA.
   contradiction CONTRA; eauto. eapply CONSEQUENCE; eauto. ii. eapply SATISFY; eauto.
 Qed.
 
 End COMPLETENESS_THEOREM.
 
-Theorem HilbertCalculus_complete `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} `{L : language} (Gamma : ensemble (frm L)) (C : frm L)
-  (CONSEQUENCE : Gamma ⊨ C)
-  : Gamma ⊢ C.
+Theorem HilbertCalculus_complete `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} `{L : language} (Gamma : ensemble (frm L)) (phi : frm L)
+  (CONSEQUENCE : Gamma ⊨ phi)
+  : Gamma ⊢ phi.
 Proof.
   hexploit (AC_implies_inhabited_hasEqDec L.(function_symbols)); intros [function_symbols_hasEqDec].
   hexploit (AC_implies_inhabited_hasEqDec L.(relation_symbols)); intros [relation_symbols_hasEqDec].
@@ -945,13 +946,13 @@ Proof.
 Qed.
 
 Lemma finite_satisfiability_consistent {L : language} (Gamma : ensemble (frm L))
-  (FINITE_SAT : forall ps : list (frm L), E.fromList ps \subseteq Gamma -> exists M : isStructureOf L, exists env : ivar -> M.(domain_of_discourse), satisfies_frms M env (E.fromList ps))
+  (FINITE_SAT : forall phis : list (frm L), E.fromList phis \subseteq Gamma -> exists M : isStructureOf L, exists env : ivar -> M.(domain_of_discourse), satisfies_frms M env (E.fromList phis))
   : Gamma ⊬ Bot_frm.
 Proof.
-  intros (ps & INCL & PF).
+  intros (phis & INCL & PF).
   obtain (M & env & MODEL) with INCL by FINITE_SAT.
-  eapply satisfiable_consistent with (Gamma := E.fromList ps) (env := env); eauto.
-  exists ps. split; done.
+  eapply satisfiable_consistent with (Gamma := E.fromList phis) (env := env); eauto.
+  exists phis. split; done.
 Qed.
 
 Theorem consistent_has_model `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} {L : language} (Gamma : ensemble (frm L))
@@ -964,9 +965,9 @@ Proof.
   find* (MCS & HBsub & HCons & HMax) by (exists_MCS Gamma CONSISTENT).
   exists (restrict_structure (trmModel MCS)), (ivar_interpret MCS). split.
   - now ii.
-  - intros p IN. red. rewrite <- restrict_structure_frm.
-    rewrite <- trmModel_isModel with (MaxCS := MCS) (p := embed_frm p); eauto.
-    eapply HBsub. right. rewrite E.in_image_iff. exists p; eauto.
+  - intros phi IN. red. rewrite <- restrict_structure_frm.
+    rewrite <- trmModel_isModel with (MaxCS := MCS) (phi := embed_frm phi); eauto.
+    eapply HBsub. right. rewrite E.in_image_iff. exists phi; eauto.
 Qed.
 
 End AdvancedFol2.
@@ -991,30 +992,30 @@ Proof.
   - intros (sigma' & EQ & IN).
     enough (EQ' : sigma' = sigma).
     { now rewrite <- EQ'. }
-    destruct sigma as [p CLOSED], sigma' as [p' CLOSED']; simpl in EQ.
+    destruct sigma as [phi CLOSED], sigma' as [psi CLOSED']; simpl in EQ.
     now setoid_rewrite exist_eq_bool.
   - intros IN. exists sigma. split; trivial.
 Qed.
 
-Lemma Thm_proves_iff (T : Theory L) (p : frm L)
-  : ofTheory (Thm T) ⊢ p <-> ofTheory T ⊢ p.
+Lemma Thm_proves_iff (T : Theory L) (phi : frm L)
+  : ofTheory (Thm T) ⊢ phi <-> ofTheory T ⊢ phi.
 Proof.
   split.
-  - intros (ps & INCL & PF).
-    assert (ALL : forall q, q \in E.fromList ps -> ofTheory T ⊢ q).
-    { intros q IN. apply INCL in IN. unfold ofTheory in IN. rewrite E.in_image_iff in IN. destruct IN as [sigma [? IN]]; subst q. exact IN. }
-    assert (PROVE : E.fromList ps ⊢ p).
-    { exists ps. split; trivial. reflexivity. }
-    clear INCL PF. revert p ALL PROVE. induction ps as [ | q ps IH]; intros p ALL PROVE.
+  - intros (phis & INCL & PF).
+    assert (ALL : forall psi, psi \in E.fromList phis -> ofTheory T ⊢ psi).
+    { intros psi IN. apply INCL in IN. unfold ofTheory in IN. rewrite E.in_image_iff in IN. destruct IN as [sigma [? IN]]; subst psi. exact IN. }
+    assert (PROVE : E.fromList phis ⊢ phi).
+    { exists phis. split; trivial. reflexivity. }
+    clear INCL PF. revert phi ALL PROVE. induction phis as [ | psi phis IH]; intros phi ALL PROVE.
     + eapply extend_infers with (Gamma := E.fromList []); done!.
-    + eapply for_Imp_E with (p := q).
+    + eapply for_Imp_E with (p := psi).
       * eapply IH.
         { intros r IN. eapply ALL. done!. }
-        { eapply for_Imp_I. eapply extend_infers with (Gamma := E.fromList (q :: ps)); done!. }
+        { eapply for_Imp_I. eapply extend_infers with (Gamma := E.fromList (psi :: phis)); done!. }
       * eapply ALL. done!.
   - intros PROVE. eapply extend_infers; [exact PROVE | ].
-    intros q IN. unfold ofTheory in *. rewrite E.in_image_iff in *.
-    destruct IN as [sigma [? IN]]; subst q. exists sigma. split; trivial.
+    intros psi IN. unfold ofTheory in *. rewrite E.in_image_iff in *.
+    destruct IN as [sigma [? IN]]; subst psi. exists sigma. split; trivial.
     eapply for_ByHyp. unfold ofTheory. rewrite E.in_image_iff. exists sigma. split; trivial.
 Qed.
 
@@ -1028,8 +1029,8 @@ Lemma ofTheory_monotonic (T : Theory L) (T' : Theory L)
   (SUBSET : T \subseteq T')
   : ofTheory T \subseteq ofTheory T'.
 Proof.
-  intros p IN. unfold ofTheory in *. rewrite E.in_image_iff in *.
-  destruct IN as [sigma [? IN]]; subst p. exists sigma. split; done!.
+  intros phi IN. unfold ofTheory in *. rewrite E.in_image_iff in *.
+  destruct IN as [sigma [? IN]]; subst phi. exists sigma. split; done!.
 Qed.
 
 Lemma consistent_Thm_iff (T : Theory L)
@@ -1053,7 +1054,7 @@ Qed.
 Lemma ofTheory_insert_subset (T : Theory L) (sigma : sentence L)
   : ofTheory (E.insert sigma T) \subseteq E.insert (proj1_sig sigma) (ofTheory T).
 Proof.
-  intros p IN. unfold ofTheory in IN. rewrite E.in_image_iff in IN. destruct IN as [sigma' [-> [-> | IN]]].
+  intros phi IN. unfold ofTheory in IN. rewrite E.in_image_iff in IN. destruct IN as [sigma' [-> [-> | IN]]].
   - left. reflexivity.
   - right. unfold ofTheory. rewrite E.in_image_iff. exists sigma'. split; trivial.
 Qed.
@@ -1082,7 +1083,7 @@ Lemma closed_exactly_one_maximally_consistent (T : Theory L)
 Proof.
   split.
   - intros CONTRA.
-    pose proof (EXACTLY_ONE (@exist (frm L) (fun varphi => L.null (fvs_frm varphi) = true) Bot_frm eq_refl)) as [b EXACT].
+    pose proof (EXACTLY_ONE (@exist (frm L) (fun phi => L.null (fvs_frm phi) = true) Bot_frm eq_refl)) as [b EXACT].
     destruct b; simpl in EXACT; destruct EXACT as [H1 H2].
     + contradiction H2. now eapply ContradictionE.
     + exact (H1 CONTRA).
@@ -1092,8 +1093,8 @@ Proof.
     + contradiction CONSISTENT. eapply ContradictionI with (A := proj1_sig sigma).
       * eapply ByAssumption. now rewrite -> ofTheory_in_iff.
       * eapply extend_proves with (Gamma := ofTheory T); auto.
-        intros p Hp. unfold ofTheory in *. rewrite E.in_image_iff in *.
-        destruct Hp as [tau [? Htau]]; subst p. exists tau. split; [reflexivity | now eapply SUBSET].
+        intros phi Hphi. unfold ofTheory in *. rewrite E.in_image_iff in *.
+        destruct Hphi as [tau [? Htau]]; subst phi. exists tau. split; [reflexivity | now eapply SUBSET].
 Qed.
 
 Theorem complete_iff (T : Theory L)
@@ -1248,7 +1249,7 @@ Import TypeTheoreticImplementation.
 #[local] Infix "\subseteq" := E.isSubsetOf.
 
 Definition of_type {L : language} {xs : list ivar} : ensemble (scoped_frm L xs) -> ensemble (frm L) :=
-  E.image (@proj1_sig (frm L) (fun p : frm L => forall z : ivar, is_free_in_frm z p = true -> L.In z xs)).
+  E.image (@proj1_sig (frm L) (fun phi : frm L => forall z : ivar, is_free_in_frm z phi = true -> L.In z xs)).
 
 Variant isCompleteType {L : language} {xs : list ivar} (P : ensemble (scoped_frm L xs)) : Prop :=
   | isCompleteType_intro
@@ -1264,45 +1265,45 @@ Section METHODS.
 
 Context {L : language} {xs : list ivar}.
 
-Definition theory (x : t L xs) : ensemble (scoped_frm L xs) :=
-  proj1_sig x.
+Definition theory (p : FolStone.t L xs) : ensemble (scoped_frm L xs) :=
+  proj1_sig p.
 
-Definition basic (phi : scoped_frm L xs) : ensemble (t L xs) :=
-  fun x : t L xs => phi \in theory x.
+Definition basic (phi : scoped_frm L xs) : ensemble (FolStone.t L xs) :=
+  fun p : FolStone.t L xs => phi \in theory p.
 
 Lemma of_type_in_iff (P : ensemble (scoped_frm L xs)) (phi : scoped_frm L xs)
   : proj1_sig phi \in of_type P <-> phi \in P.
 Proof.
   unfold of_type. rewrite E.in_image_iff. split.
-  - intros (phi' & EQ & IN).
-    assert (EQ' : phi = phi').
-    { destruct phi as [p SCOPED], phi' as [p' SCOPED']. now setoid_rewrite exist_eq_iff. }
+  - intros (psi & EQ & IN).
+    assert (EQ' : phi = psi).
+    { destruct phi as [phi SCOPED], psi as [psi SCOPED']. now setoid_rewrite exist_eq_iff. }
     now rewrite EQ'.
   - intros IN. exists phi. split; [reflexivity | exact IN].
 Qed.
 
-Corollary theory_consistent (x : t L xs)
-  : of_type (theory x) ⊬ Bot_frm.
+Corollary theory_consistent (p : FolStone.t L xs)
+  : of_type (theory p) ⊬ Bot_frm.
 Proof.
-  destruct (proj2_sig x) as [CONSISTENT CLOSED COMPLETE]. exact CONSISTENT.
+  pose proof (proj2_sig p) as [CONSISTENT CLOSED COMPLETE]. exact CONSISTENT.
 Qed.
 
-Lemma mem_iff_proves (x : t L xs) (phi : scoped_frm L xs)
-  : phi \in theory x <-> of_type (theory x) ⊢ proj1_sig phi.
+Lemma mem_iff_proves (p : FolStone.t L xs) (phi : scoped_frm L xs)
+  : phi \in theory p <-> of_type (theory p) ⊢ proj1_sig phi.
 Proof.
   split.
   - intros IN. eapply ByAssumption. now rewrite of_type_in_iff.
-  - intros PROVE. destruct (proj2_sig x) as [CONSISTENT CLOSED COMPLETE]. now eapply CLOSED.
+  - intros PROVE. pose proof (proj2_sig p) as [CONSISTENT CLOSED COMPLETE]. now eapply CLOSED.
 Qed.
 
 Lemma basic_neg (phi : scoped_frm L xs)
   : basic (sNeg phi) == E.complement (basic phi).
 Proof.
-  intros x. change (sNeg phi \in theory x <-> ~ phi \in theory x). split.
+  intros p. change (sNeg phi \in theory p <-> ~ phi \in theory p). split.
   - intros NEG IN. rewrite mem_iff_proves in NEG, IN.
-    eapply theory_consistent with (x := x). eapply ContradictionI with (A := proj1_sig phi); eassumption.
-  - intros OUT. destruct (proj2_sig x) as [CONSISTENT CLOSED COMPLETE].
-    destruct (COMPLETE phi) as [IN | NEG]; [contradiction | exact NEG].
+    eapply theory_consistent with (p := p). eapply ContradictionI with (A := proj1_sig phi); eassumption.
+  - intros OUT. pose proof (proj2_sig p) as [CONSISTENT CLOSED COMPLETE].
+    pose proof (COMPLETE phi) as [IN | NEG]; [contradiction | exact NEG].
 Qed.
 
 Corollary bot_scoped_closed (z : ivar)
@@ -1312,41 +1313,41 @@ Proof.
 Qed.
 
 Definition bot_scoped : scoped_frm L xs :=
-  @exist (frm L) (fun p : frm L => forall z : ivar, is_free_in_frm z p = true -> L.In z xs) Bot_frm bot_scoped_closed.
+  @exist (frm L) (fun phi : frm L => forall z : ivar, is_free_in_frm z phi = true -> L.In z xs) Bot_frm bot_scoped_closed.
 
 Definition top_scoped : scoped_frm L xs :=
   sNeg bot_scoped.
 
-Definition and_scoped (phi : scoped_frm L xs) (phi' : scoped_frm L xs) : scoped_frm L xs :=
-  sNeg (sImp phi (sNeg phi')).
+Definition and_scoped (phi : scoped_frm L xs) (psi : scoped_frm L xs) : scoped_frm L xs :=
+  sNeg (sImp phi (sNeg psi)).
 
-Definition or_scoped (phi : scoped_frm L xs) (phi' : scoped_frm L xs) : scoped_frm L xs :=
-  sNeg (and_scoped (sNeg phi) (sNeg phi')).
+Definition or_scoped (phi : scoped_frm L xs) (psi : scoped_frm L xs) : scoped_frm L xs :=
+  sNeg (and_scoped (sNeg phi) (sNeg psi)).
 
 Lemma basic_bot
   : basic bot_scoped == E.empty.
 Proof.
-  intros x. split; [ | intros []].
-  intros IN. exfalso. eapply theory_consistent with (x := x).
-  change (bot_scoped \in theory x) in IN. now rewrite mem_iff_proves in IN.
+  intros p. split; [ | intros []].
+  intros IN. exfalso. eapply theory_consistent with (p := p).
+  change (bot_scoped \in theory p) in IN. now rewrite mem_iff_proves in IN.
 Qed.
 
 Lemma basic_top
   : basic top_scoped == E.full.
 Proof.
   unfold top_scoped. rewrite basic_neg, basic_bot.
-  intros x. split.
+  intros p. split.
   - intros _. econs.
   - intros _ [].
 Qed.
 
-Lemma basic_and (phi : scoped_frm L xs) (phi' : scoped_frm L xs)
-  : basic (and_scoped phi phi') == E.intersection (basic phi) (basic phi').
+Lemma basic_and (phi : scoped_frm L xs) (psi : scoped_frm L xs)
+  : basic (and_scoped phi psi) == E.intersection (basic phi) (basic psi).
 Proof.
-  intros x. rewrite E.in_intersection_iff.
-  change (and_scoped phi phi' \in theory x <-> (phi \in theory x /\ phi' \in theory x)).
+  intros p. rewrite E.in_intersection_iff.
+  change (and_scoped phi psi \in theory p <-> (phi \in theory p /\ psi \in theory p)).
   rewrite !mem_iff_proves.
-  change (of_type (theory x) ⊢ Con_frm (proj1_sig phi) (proj1_sig phi') <-> (of_type (theory x) ⊢ proj1_sig phi /\ of_type (theory x) ⊢ proj1_sig phi')).
+  change (of_type (theory p) ⊢ Con_frm (proj1_sig phi) (proj1_sig psi) <-> (of_type (theory p) ⊢ proj1_sig phi /\ of_type (theory p) ⊢ proj1_sig psi)).
   split.
   - intros PROVE. split.
     + eapply ConjunctionE1. exact PROVE.
@@ -1354,11 +1355,11 @@ Proof.
   - intros (PROVE & PROVE'). now eapply ConjunctionI.
 Qed.
 
-Lemma basic_or (phi : scoped_frm L xs) (phi' : scoped_frm L xs)
-  : basic (or_scoped phi phi') == E.union (basic phi) (basic phi').
+Lemma basic_or (phi : scoped_frm L xs) (psi : scoped_frm L xs)
+  : basic (or_scoped phi psi) == E.union (basic phi) (basic psi).
 Proof.
   unfold or_scoped. rewrite basic_neg, basic_and, !basic_neg.
-  intros x. change (~ x \in E.intersection (E.complement (basic phi)) (E.complement (basic phi')) <-> x \in E.union (basic phi) (basic phi')).
+  intros p. change (~ p \in E.intersection (E.complement (basic phi)) (E.complement (basic psi)) <-> p \in E.union (basic phi) (basic psi)).
   rewrite E.in_union_iff, E.in_intersection_iff. unfold E.complement, E.In. tauto.
 Qed.
 
@@ -1369,32 +1370,32 @@ Lemma model_type_complete (M : isStructureOf L) (env : ivar -> M.(domain_of_disc
   : isCompleteType (model_type M env).
 Proof.
   assert (MODEL : satisfies_frms M env (of_type (model_type M env))).
-  { intros p IN. unfold of_type in IN. rewrite E.in_image_iff in IN. destruct IN as (phi & EQ & IN). now rewrite EQ. }
+  { intros phi IN. unfold of_type in IN. rewrite E.in_image_iff in IN. destruct IN as (psi & EQ & IN). now rewrite EQ. }
   econs.
   - eapply AdvancedFol2.satisfiable_consistent. exact MODEL.
   - intros phi PROVE. eapply ClassicalFol.HilbertCalculus_sound; eauto.
   - intros phi. change (satisfies_frm M env (proj1_sig phi) \/ ~ satisfies_frm M env (proj1_sig phi)). eapply classic.
 Qed.
 
-Definition of_model (M : isStructureOf L) (env : ivar -> M.(domain_of_discourse)) : t L xs :=
+Definition of_model (M : isStructureOf L) (env : ivar -> M.(domain_of_discourse)) : FolStone.t L xs :=
   @exist _ _ (model_type M env) (model_type_complete M env).
 
 Section CLASSICAL.
 
 Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
 
-Lemma point_eq (x : t L xs) (x' : t L xs)
-  (EQ : theory x == theory x')
-  : x = x'.
+Lemma point_eq (p : FolStone.t L xs) (q : FolStone.t L xs)
+  (EQ : theory p == theory q)
+  : p = q.
 Proof.
-  destruct x as [P COMPLETE], x' as [P' COMPLETE'].
+  destruct p as [P COMPLETE], q as [P' COMPLETE'].
   setoid_rewrite exist_eq_iff. eapply @Functional_Extensionality with (ClassicalAxioms := Axms).
   intros phi. eapply @Propositional_Extensionality with (ClassicalAxioms := Axms). exact (EQ phi).
 Qed.
 
 Lemma exists_extension (P : ensemble (scoped_frm L xs))
   (CONSISTENT : of_type P ⊬ Bot_frm)
-  : exists x : t L xs, P \subseteq theory x.
+  : exists p : FolStone.t L xs, P \subseteq theory p.
 Proof.
   obtain (M & env & EQ & MODEL) with CONSISTENT by AdvancedFol2.consistent_has_model.
   exists (of_model M env). intros phi IN. eapply MODEL. now rewrite of_type_in_iff.
@@ -1403,7 +1404,7 @@ Qed.
 End CLASSICAL.
 
 (** The basic open for [phi] consists of the complete types containing it. *)
-Variant basic_set (U : ensemble (t L xs)) : Prop :=
+Variant basic_set (U : ensemble (FolStone.t L xs)) : Prop :=
   | basic_set_intro (phi : scoped_frm L xs)
     (EQ : U == basic phi)
     : basic_set U.
@@ -1412,20 +1413,20 @@ Lemma basic_axioms
   : AxiomsForBasis basic_set.
 Proof.
   econs.
-  - intros x. exists (basic top_scoped). split.
+  - intros p. exists (basic top_scoped). split.
     + econs. reflexivity.
     + rewrite basic_top. econs.
-  - intros U U' x [phi EQ] [phi' EQ'] IN IN'.
-    exists (basic (and_scoped phi phi')). splits.
+  - intros U U' p [phi EQ] [psi EQ'] IN IN'.
+    exists (basic (and_scoped phi psi)). splits.
     + econs. reflexivity.
     + rewrite basic_and. econs.
       * now rewrite <- EQ.
       * now rewrite <- EQ'.
-    + intros x' IN_AND. rewrite EQ, EQ', <- basic_and. exact IN_AND.
+    + intros q IN_AND. rewrite EQ, EQ', <- basic_and. exact IN_AND.
 Qed.
 
 #[global]
-Instance Stone_topology : topology (t L xs) :=
+Instance Stone_topology : topology (FolStone.t L xs) :=
   topologyFromBasis basic_set basic_axioms.
 
 Corollary basic_isBasis
@@ -1451,7 +1452,7 @@ Proof.
 Qed.
 
 Lemma Stone_isZeroDimensional
-  : @isZeroDimensional (t L xs) Stone_topology.
+  : @isZeroDimensional (FolStone.t L xs) Stone_topology.
 Proof.
   eapply clopen_basis_isZeroDimensional with (B := basic_set).
   - eapply basic_isBasis.
@@ -1459,14 +1460,14 @@ Proof.
 Qed.
 
 (** A set of scoped formulae cuts out its closed locus of complete extensions. *)
-Definition extensions (P : ensemble (scoped_frm L xs)) : ensemble (t L xs) :=
-  fun x : t L xs => P \subseteq theory x.
+Definition extensions (P : ensemble (scoped_frm L xs)) : ensemble (FolStone.t L xs) :=
+  fun p : FolStone.t L xs => P \subseteq theory p.
 
 Lemma extensions_isClosed (P : ensemble (scoped_frm L xs))
   : isClosed (extensions P).
 Proof.
   assert (EQ : extensions P == E.intersections (E.image basic P)).
-  { intros x. split.
+  { intros p. split.
     - intros EXT U [phi -> IN]. exact (EXT phi IN).
     - intros ALL phi IN. eapply ALL with (X := basic phi).
       econs; [reflexivity | exact IN].
@@ -1479,16 +1480,16 @@ Corollary extensions_antitone (P : ensemble (scoped_frm L xs)) (P' : ensemble (s
   (SUBSET : P \subseteq P')
   : extensions P' \subseteq extensions P.
 Proof.
-  intros x EXT phi IN. eapply EXT, SUBSET, IN.
+  intros p EXT phi IN. eapply EXT, SUBSET, IN.
 Qed.
 
 Section TOPOLOGY_CLASSICAL.
 
 Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
 
-Lemma basic_separates (x : t L xs) (x' : t L xs)
-  (NE : x ≠ x')
-  : exists phi : scoped_frm L xs, x \in basic phi /\ ~ x' \in basic phi.
+Lemma basic_separates (p : FolStone.t L xs) (q : FolStone.t L xs)
+  (NE : p ≠ q)
+  : exists phi : scoped_frm L xs, p \in basic phi /\ ~ q \in basic phi.
 Proof.
   eapply NNPP. intros NONE. contradiction NE. eapply point_eq.
   intros phi. split.
@@ -1499,30 +1500,30 @@ Proof.
 Qed.
 
 Lemma Stone_isHausdorff
-  : @isHausdorff (t L xs) Stone_topology.
+  : @isHausdorff (FolStone.t L xs) Stone_topology.
 Proof.
-  eapply totallySeparated_isHausdorff. intros x x' NE.
+  eapply totallySeparated_isHausdorff. intros p q NE.
   obtain (phi & IN & OUT) with NE by basic_separates.
   exists (basic phi). splits; try assumption. eapply basic_isClopen.
 Qed.
 
 Lemma extensions_inhabited_iff (P : ensemble (scoped_frm L xs))
-  : (exists x : t L xs, x \in extensions P) <-> of_type P ⊬ Bot_frm.
+  : (exists p : FolStone.t L xs, p \in extensions P) <-> of_type P ⊬ Bot_frm.
 Proof.
   split.
-  - intros (x & EXT) PROVE. eapply theory_consistent with (x := x).
+  - intros (p & EXT) PROVE. eapply theory_consistent with (p := p).
     eapply extend_infers; [exact PROVE | ].
-    intros p [phi -> IN]. econs; [reflexivity | now eapply EXT].
+    intros phi [psi -> IN]. econs; [reflexivity | now eapply EXT].
   - intros CONSISTENT. now eapply exists_extension.
 Qed.
 
 Lemma basic_inhabited_iff (phi : scoped_frm L xs)
-  : (exists x : t L xs, x \in basic phi) <-> of_type (E.singleton phi) ⊬ Bot_frm.
+  : (exists p : FolStone.t L xs, p \in basic phi) <-> of_type (E.singleton phi) ⊬ Bot_frm.
 Proof.
   rewrite <- extensions_inhabited_iff. split.
-  - intros (x & IN). exists x. intros phi' EQ.
-    rewrite E.in_singleton_iff in EQ. now subst phi'.
-  - intros (x & EXT). exists x. eapply EXT. econs.
+  - intros (p & IN). exists p. intros psi EQ.
+    rewrite E.in_singleton_iff in EQ. now subst psi.
+  - intros (p & EXT). exists p. eapply EXT. econs.
 Qed.
 
 End TOPOLOGY_CLASSICAL.
@@ -1531,28 +1532,28 @@ Section STONE_PROPERTIES.
 
 Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
 
-Variant cover_constraint (Os : ensemble (ensemble (t L xs))) (sigma : scoped_frm L xs) : Prop :=
-  | cover_constraint_intro (U : ensemble (t L xs))
+Variant cover_constraint (Os : ensemble (ensemble (FolStone.t L xs))) (phi : scoped_frm L xs) : Prop :=
+  | cover_constraint_intro (U : ensemble (FolStone.t L xs))
     (MEMBER : U \in Os)
-    (COVER : E.complement (basic sigma) \subseteq U)
-    : cover_constraint Os sigma.
+    (COVER : E.complement (basic phi) \subseteq U)
+    : cover_constraint Os phi.
 
-Lemma _finite_constraints_cover (Os : ensemble (ensemble (t L xs))) (ps : list (frm L))
-  (SUBSET : E.fromList ps \subseteq of_type (cover_constraint Os))
-  : exists Us : list (ensemble (t L xs)), L.is_finsubset_of Us Os /\ (forall x : t L xs, ~ x \in E.unions (E.fromList Us) -> E.fromList ps \subseteq of_type (theory x)).
+Lemma _finite_constraints_cover (Os : ensemble (ensemble (FolStone.t L xs))) (phis : list (frm L))
+  (SUBSET : E.fromList phis \subseteq of_type (cover_constraint Os))
+  : exists Us : list (ensemble (FolStone.t L xs)), L.is_finsubset_of Us Os /\ (forall p : FolStone.t L xs, ~ p \in E.unions (E.fromList Us) -> E.fromList phis \subseteq of_type (theory p)).
 Proof.
-  induction ps as [ | p ps IH].
-  - exists []. split; [intros U [] | intros x OUT p []].
-  - assert (MEMBER : p \in of_type (cover_constraint Os)).
+  induction phis as [ | phi phis IH].
+  - exists []. split; [intros U [] | intros p OUT phi []].
+  - assert (MEMBER : phi \in of_type (cover_constraint Os)).
     { apply SUBSET. now left. }
-    destruct MEMBER as [sigma EQ CONSTRAINT]. destruct CONSTRAINT as [U IN_U COVERS].
-    assert (SUBSET' : E.fromList ps \subseteq of_type (cover_constraint Os)).
-    { intros p' IN. apply SUBSET. now right. }
+    destruct MEMBER as [psi EQ CONSTRAINT]. destruct CONSTRAINT as [U IN_U COVERS].
+    assert (SUBSET' : E.fromList phis \subseteq of_type (cover_constraint Os)).
+    { intros phi' IN. apply SUBSET. now right. }
     obtain (Us & IN_Us & COVERS') with SUBSET' by IH.
     exists (U :: Us). split.
     + intros U' [EQ' | IN]; [now subst U' | now apply IN_Us].
-    + intros x OUT p' [EQ' | IN].
-      * subst p'. rewrite EQ. eapply E.In_image with (x := sigma); [reflexivity | ].
+    + intros p OUT phi' [EQ' | IN].
+      * subst phi'. rewrite EQ. eapply E.In_image with (x := psi); [reflexivity | ].
         apply NNPP. intros NOT_IN.
         apply OUT. exists U; [now apply COVERS | now left].
       * eapply COVERS'; [ | exact IN]. intros CONTRA. apply OUT.
@@ -1560,35 +1561,35 @@ Proof.
 Qed.
 
 Theorem Stone_isCompactSpace
-  : @isCompactSpace (t L xs) Stone_topology.
+  : @isCompactSpace (FolStone.t L xs) Stone_topology.
 Proof.
   intros Os OPEN COVER.
   assert (INCONSISTENT : ~ (of_type (cover_constraint Os) ⊬ Bot_frm)).
   { intros CONSISTENT.
-    obtain (x & EXTENSION) with CONSISTENT by exists_extension.
-    assert (IN : x \in E.unions Os) by now apply COVER.
+    obtain (p & EXTENSION) with CONSISTENT by exists_extension.
+    assert (IN : p \in E.unions Os) by now apply COVER.
     destruct IN as [U IN MEMBER].
     assert (OPEN_U : isOpen U) by now apply OPEN.
     pose proof basic_isBasis as BASIS.
     obtain (U' & IN_B & IN_U' & SUBSET) with BASIS OPEN_U IN by basis_refinement.
-    destruct IN_B as [sigma EQ].
-    assert (NEG_IN : sNeg sigma \in cover_constraint Os).
+    destruct IN_B as [phi EQ].
+    assert (NEG_IN : sNeg phi \in cover_constraint Os).
     { eapply cover_constraint_intro with (U := U); [exact MEMBER | ].
-      intros x' NOT_NEG. apply SUBSET. apply EQ. apply NNPP. intros NOT_IN.
+      intros q NOT_NEG. apply SUBSET. apply EQ. apply NNPP. intros NOT_IN.
       apply NOT_NEG. now rewrite basic_neg.
     }
-    assert (NEG_IN' : x \in basic (sNeg sigma)) by now apply EXTENSION.
+    assert (NEG_IN' : p \in basic (sNeg phi)) by now apply EXTENSION.
     rewrite basic_neg in NEG_IN'. apply NEG_IN'. now apply EQ.
   }
   assert (CONTRADICTION : of_type (cover_constraint Os) ⊢ Bot_frm) by now apply NNPP.
-  destruct CONTRADICTION as (ps & SUBSET & PF).
+  destruct CONTRADICTION as (phis & SUBSET & PF).
   obtain (Us & MEMBER & COVERS) with SUBSET by _finite_constraints_cover.
-  exists Us. split; [exact MEMBER | ]. intros x IN_FULL. apply NNPP. intros OUT.
-  eapply theory_consistent with (x := x). exists ps. split; [now apply COVERS | exact PF].
+  exists Us. split; [exact MEMBER | ]. intros p IN_FULL. apply NNPP. intros OUT.
+  eapply theory_consistent with (p := p). exists phis. split; [now apply COVERS | exact PF].
 Qed.
 
 Theorem Stone_isStoneSpace
-  : @isStoneSpace (t L xs) Stone_topology.
+  : @isStoneSpace (FolStone.t L xs) Stone_topology.
 Proof.
   split.
   - eapply Stone_isCompactSpace.
@@ -1611,10 +1612,10 @@ Proof.
   split.
   - intros SUBSET. eapply AdvancedFol2.HilbertCalculus_complete.
     intros M EQ env MODEL. change (of_model M env \in basic phi).
-    eapply SUBSET. intros phi' IN. eapply MODEL. now rewrite of_type_in_iff.
-  - intros PROVE x EXT. change (phi \in theory x). rewrite mem_iff_proves.
+    eapply SUBSET. intros psi IN. eapply MODEL. now rewrite of_type_in_iff.
+  - intros PROVE p EXT. change (phi \in theory p). rewrite mem_iff_proves.
     eapply extend_infers; [exact PROVE | ].
-    intros p [phi' -> IN]. econs; [reflexivity | now eapply EXT].
+    intros psi [psi' -> IN]. econs; [reflexivity | now eapply EXT].
 Qed.
 
 Lemma of_model_eq_on_scope (M : isStructureOf L) (env : ivar -> M.(domain_of_discourse)) (env' : ivar -> M.(domain_of_discourse))
@@ -1627,36 +1628,36 @@ Proof.
   intros z FREE. eapply AGREE. exact (proj2_sig phi z FREE).
 Qed.
 
-Lemma realized (x : t L xs)
-  : exists M : isStructureOf L, exists env : ivar -> M.(domain_of_discourse), of_model M env = x.
+Lemma realized (p : FolStone.t L xs)
+  : exists M : isStructureOf L, exists env : ivar -> M.(domain_of_discourse), of_model M env = p.
 Proof.
-  pose proof (theory_consistent x) as CONSISTENT.
+  pose proof (theory_consistent p) as CONSISTENT.
   obtain (M & env & EQ & MODEL) with CONSISTENT by AdvancedFol2.consistent_has_model.
   exists M. exists env. eapply point_eq. intros phi. split.
   - intros SAT. eapply NNPP. intros OUT.
-    assert (NEG : sNeg phi \in theory x).
-    { change (x \in basic (sNeg phi)). now rewrite basic_neg. }
+    assert (NEG : sNeg phi \in theory p).
+    { change (p \in basic (sNeg phi)). now rewrite basic_neg. }
     assert (FALSE : satisfies_frm M env (proj1_sig (sNeg phi))).
     { eapply MODEL. now rewrite of_type_in_iff. }
     exact (FALSE SAT).
   - intros IN. eapply MODEL. now rewrite of_type_in_iff.
 Qed.
 
-Lemma _finite_basic_union (Us : list (ensemble (t L xs)))
-  (BASIC : forall U : ensemble (t L xs), L.In U Us -> basic_set U)
+Lemma _finite_basic_union (Us : list (ensemble (FolStone.t L xs)))
+  (BASIC : forall U : ensemble (FolStone.t L xs), L.In U Us -> basic_set U)
   : exists phi : scoped_frm L xs, E.unions (E.fromList Us) == basic phi.
 Proof.
   induction Us as [ | U Us IH].
-  - exists bot_scoped. rewrite basic_bot. intros x.
+  - exists bot_scoped. rewrite basic_bot. intros p.
     rewrite E.in_unions_iff, E.in_empty_iff. split.
     + intros (U & IN & CONTRA). exact CONTRA.
     + intros CONTRA. contradiction.
   - assert (MEMBER : L.In U (U :: Us)) by now left.
     obtain [phi EQ] with MEMBER by BASIC.
-    assert (BASIC' : forall U' : ensemble (t L xs), L.In U' Us -> basic_set U').
+    assert (BASIC' : forall U' : ensemble (FolStone.t L xs), L.In U' Us -> basic_set U').
     { intros U' IN. eapply BASIC. now right. }
-    obtain (phi' & EQ') with BASIC' by IH.
-    exists (or_scoped phi phi'). rewrite basic_or. intros x.
+    obtain (psi & EQ') with BASIC' by IH.
+    exists (or_scoped phi psi). rewrite basic_or. intros p.
     rewrite E.in_union_iff. rewrite <- EQ, <- EQ'.
     rewrite !E.in_unions_iff. split.
     + intros (U' & IN & [SAME | MEMBER']).
@@ -1668,7 +1669,7 @@ Proof.
 Qed.
 
 (** Every clopen is defined by one scoped formula. *)
-Theorem clopen_iff_basic (U : ensemble (t L xs))
+Theorem clopen_iff_basic (U : ensemble (FolStone.t L xs))
   : isClopen U <-> (exists phi : scoped_frm L xs, U == basic phi).
 Proof.
   split.
@@ -1709,9 +1710,9 @@ Proof.
   pose proof (AdvancedFol2.exists_MCS Gamma CONSISTENT) as (MCS & HBsub & HCons & HMax).
   exists (restrict_structure (AdvancedFol2.trmModel MCS)), (AdvancedFol2.ivar_interpret MCS). splits.
   - now ii.
-  - intros p IN. red. rewrite <- restrict_structure_frm.
-    rewrite <- AdvancedFol2.trmModel_isModel with (MaxCS := MCS) (p := embed_frm p); eauto.
-    eapply HBsub. right. rewrite E.in_image_iff. exists p; eauto.
+  - intros phi IN. red. rewrite <- restrict_structure_frm.
+    rewrite <- AdvancedFol2.trmModel_isModel with (MaxCS := MCS) (phi := embed_frm phi); eauto.
+    eapply HBsub. right. rewrite E.in_image_iff. exists phi; eauto.
   - eapply AdvancedFol2.trmModel_cardinality_le_frm; eauto.
 Qed.
 
@@ -1734,7 +1735,7 @@ Proof.
 Qed.
 
 Corollary first_order_compactness (Gamma : ensemble (frm L))
-  (FINITE_SAT : forall ps : list (frm L), E.fromList ps \subseteq Gamma -> exists STRUCTURE : isStructureOf L, exists env : ivar -> STRUCTURE.(domain_of_discourse), satisfies_frms STRUCTURE env (E.fromList ps))
+  (FINITE_SAT : forall phis : list (frm L), E.fromList phis \subseteq Gamma -> exists STRUCTURE : isStructureOf L, exists env : ivar -> STRUCTURE.(domain_of_discourse), satisfies_frms STRUCTURE env (E.fromList phis))
   : exists STRUCTURE : isStructureOf L, exists env : ivar -> STRUCTURE.(domain_of_discourse), ⟪ eqProp_eq : forall x, forall x', @eqProp STRUCTURE.(domain_of_discourse) STRUCTURE.(equation_interpret) x x' -> x = x' ⟫ /\ satisfies_frms STRUCTURE env Gamma /\ Cardinality.ofType STRUCTURE.(domain_of_discourse) =< Cardinality.ofType (frm L).
 Proof.
   eapply downward_Löwenheim_Skolem. now eapply AdvancedFol2.finite_satisfiability_consistent.
@@ -1764,7 +1765,7 @@ Definition distinct_constants (c : C) (c' : C) : frm L' :=
   Neg_frm (Eqn_frm (@Con_trm (augmented_language L C) (inr c)) (@Con_trm (augmented_language L C) (inr c'))).
 
 Definition upward_theory (Gamma : ensemble (frm L)) : ensemble (frm L') :=
-  E.union (E.image embed_frm Gamma) { p : frm L' | exists c, exists c', c <> c' /\ p = distinct_constants c c' }.
+  E.union (E.image embed_frm Gamma) { phi : frm L' | exists c, exists c', c <> c' /\ phi = distinct_constants c c' }.
 
 Section FINITE_CONSTANTS.
 
@@ -1793,15 +1794,15 @@ Lemma upward_theory_consistent (Gamma : ensemble (frm L)) (STRUCTURE : isStructu
   (INFINITE : Cardinality.ofType nat =< Cardinality.ofType STRUCTURE.(domain_of_discourse))
   : upward_theory Gamma ⊬ Bot_frm.
 Proof.
-  eapply AdvancedFol2.finite_satisfiability_consistent. intros ps INCL.
+  eapply AdvancedFol2.finite_satisfiability_consistent. intros phis INCL.
   destruct INFINITE as [f f_cong f_inj].
-  pose (cs := flat_map accum_HCs_frm ps).
+  pose (cs := flat_map accum_HCs_frm phis).
   pose (STRUCTURE' := expand_structure STRUCTURE (fun c => f (constant_index cs c))).
-  enough (SAT : satisfies_frms STRUCTURE' env (E.fromList ps)).
+  enough (SAT : satisfies_frms STRUCTURE' env (E.fromList phis)).
   { exists STRUCTURE', env. exact SAT. }
-  intros p IN. obtain HIN with IN by INCL. destruct HIN as [HIN | [c [c' [NE ->]]]].
-  - rewrite E.in_image_iff in HIN. destruct HIN as [q [? Hq]]; subst p.
-    unfold satisfies_frm. erewrite @restrict_structure_frm with (L := L) (Henkin_constants := C). exact (MODEL q Hq).
+  intros phi IN. obtain HIN with IN by INCL. destruct HIN as [HIN | [c [c' [NE ->]]]].
+  - rewrite E.in_image_iff in HIN. destruct HIN as [psi [? Hpsi]]; subst phi.
+    unfold satisfies_frm. erewrite @restrict_structure_frm with (L := L) (Henkin_constants := C). exact (MODEL psi Hpsi).
   - simpl. intros HEQ. apply eqProp_eq in HEQ. apply f_inj in HEQ.
     contradiction NE. eapply constant_index_inj with (cs := cs); auto.
     + unfold cs. rewrite L.in_flat_map. exists (distinct_constants c c'). split.
@@ -1828,9 +1829,9 @@ Proof.
   obtain (STRUCTURE' & env' & eqProp_eq' & MODEL' & LE) with CONSISTENT by downward_Löwenheim_Skolem.
   exists (restrict_structure STRUCTURE'), env'. splits.
   - exact eqProp_eq'.
-  - intros p IN. unfold satisfies_frm.
+  - intros phi IN. unfold satisfies_frm.
     erewrite <- @restrict_structure_frm with (L := L) (Henkin_constants := C); eauto.
-    eapply MODEL'. left. rewrite E.in_image_iff. exists p. split; trivial.
+    eapply MODEL'. left. rewrite E.in_image_iff. exists phi. split; trivial.
   - eapply antisymmetry.
     + transitivity (Cardinality.ofType (frm (augmented_language L C))); auto.
       eapply FolCardinal.augmented_frm_le_bound; eauto with *.
@@ -1891,3 +1892,823 @@ Qed.
 End PUBLIC_API.
 
 End LöwenheimSkolem.
+
+Module FolDiagram.
+
+Import FolModel.
+Import FolTheory.
+Import ListNotations.
+
+#[local] Infix "\in" := E.In.
+
+Section DIAGRAM.
+
+Context {L : language}.
+
+Definition named_language (M : StructureOf L) : language :=
+  augmented_language L M.(domain_of_discourse).
+
+Definition expand {C : Type@{Set_u}} (M : StructureOf L) (names : C -> M.(domain_of_discourse)) : StructureOf (augmented_language L C) :=
+  {|
+    structure := LöwenheimSkolem.expand_structure M names;
+    eqProp_eq := M.(eqProp_eq);
+  |}.
+
+Definition reduct {C : Type@{Set_u}} (N : StructureOf (augmented_language L C)) : StructureOf L :=
+  {|
+    structure := @restrict_structure L C N;
+    eqProp_eq := N.(eqProp_eq);
+  |}.
+
+Definition is_literal_frm {L' : language} (phi : frm L') : bool :=
+  match phi with
+  | Neg_frm psi => is_atomic_frm psi
+  | _ => is_atomic_frm phi
+  end.
+
+Lemma is_literal_frm_qf {L' : language} (phi : frm L')
+  (LITERAL : is_literal_frm phi = true)
+  : is_qf_frm phi = true.
+Proof.
+  destruct phi as [ | | psi | | ]; try reflexivity; try discriminate.
+  destruct psi; try reflexivity; discriminate.
+Qed.
+
+Section NAMED.
+
+Context (M : StructureOf L).
+
+Definition diagram_map (N : StructureOf (named_language M)) (d : M.(domain_of_discourse)) : N.(domain_of_discourse) :=
+  N.(constant_interpret) (inr d).
+
+Definition elementary_diagram : Theory (named_language M) :=
+  FolModel.Th (expand M id).
+
+Variant atomic_diagram (sigma : sentence (named_language M)) : Prop :=
+  | atomic_diagram_intro
+    (LITERAL : is_literal_frm (proj1_sig sigma) = true)
+    (TRUE : sigma \in elementary_diagram)
+    : atomic_diagram sigma.
+
+Definition diagram_frm (rho : ivar -> M.(domain_of_discourse)) (phi : frm L) : frm (named_language M) :=
+  subst_frm (fun x => @Con_trm (named_language M) (inr (rho x))) (embed_frm phi).
+
+Lemma diagram_frm_closed (rho : ivar -> M.(domain_of_discourse)) (phi : frm L)
+  : L.null (fvs_frm (diagram_frm rho phi)) = true.
+Proof.
+  rewrite L.null_spec. destruct (fvs_frm (diagram_frm rho phi)) as [ | y ys] eqn: VARS; [reflexivity | ].
+  assert (IN : List.In y (fvs_frm (diagram_frm rho phi))).
+  { rewrite VARS. now left. }
+  rewrite fv_is_free_in_frm in IN. exfalso. revert IN. change (is_free_in_frm y (diagram_frm rho phi) ≠ true).
+  unfold diagram_frm. rewrite not_true_iff_false, <- frm_is_fresh_in_subst_iff.
+  unfold frm_is_fresh_in_subst. rewrite List.forallb_forall. intros x _. reflexivity.
+Qed.
+
+Corollary diagram_frm_atomic (rho : ivar -> M.(domain_of_discourse)) (phi : frm L)
+  (ATOM : is_atomic_frm phi = true)
+  : is_atomic_frm (diagram_frm rho phi) = true.
+Proof.
+  destruct phi; try discriminate; unfold diagram_frm; rewrite subst_frm_unfold; reflexivity.
+Qed.
+
+Lemma diagram_frm_spec (N : StructureOf (named_language M)) (eta : ivar -> N.(domain_of_discourse)) (rho : ivar -> M.(domain_of_discourse)) (phi : frm L)
+  : satisfies_frm N eta (diagram_frm rho phi) <-> satisfies_frm (reduct N) (fun x => diagram_map N (rho x)) phi.
+Proof.
+  unfold diagram_frm, satisfies_frm. rewrite <- substitution_lemma_frm.
+  exact (@restrict_structure_frm L M.(domain_of_discourse) N (fun x => diagram_map N (rho x)) phi).
+Qed.
+
+Lemma _diagram_transfer (N : StructureOf (named_language M)) (phi : frm (named_language M)) (rho : ivar -> M.(domain_of_discourse)) (eta : ivar -> N.(domain_of_discourse)) (T : Theory (named_language M))
+  (MODEL : N ⊧ T)
+  (CLOSED : L.null (fvs_frm phi) = true)
+  (POS : forall sigma, proj1_sig sigma = phi -> sigma \in elementary_diagram -> sigma \in T)
+  (NEG : forall sigma, proj1_sig sigma = Neg_frm phi -> sigma \in elementary_diagram -> sigma \in T)
+  : satisfies_frm (expand M id) rho phi <-> satisfies_frm N eta phi.
+Proof.
+  split; intros SAT.
+  - apply MODEL. apply E.In_image with (x := @exist _ _ phi CLOSED); [reflexivity | ].
+    apply POS; [reflexivity | ]. now exists rho.
+  - apply NNPP. intros NOT. assert (NOT' : satisfies_frm N eta (Neg_frm phi)).
+    { apply MODEL. apply E.In_image with (x := @exist _ _ (Neg_frm phi) CLOSED); [reflexivity | ].
+      apply NEG; [reflexivity | ]. now exists rho.
+    }
+    exact (NOT' SAT).
+Qed.
+
+Theorem elementary_diagram_isElementary (N : StructureOf (named_language M))
+  (MODEL : N ⊧ elementary_diagram)
+  : isElementary M (reduct N) (diagram_map N).
+Proof.
+  intros rho phi. pose proof N.(domain_is_nonempty) as [d].
+  rewrite <- diagram_frm_spec with (eta := fun _ => d).
+  rewrite <- _diagram_transfer with (rho := rho) (T := elementary_diagram) by auto using diagram_frm_closed.
+  exact (iff_sym (diagram_frm_spec (expand M id) rho rho phi)).
+Qed.
+
+Theorem atomic_diagram_isEmbedding (N : StructureOf (named_language M))
+  (MODEL : N ⊧ atomic_diagram)
+  : isEmbedding M (reduct N) (diagram_map N).
+Proof.
+  apply isEmbedding_of_atomic. intros rho phi ATOM. pose proof N.(domain_is_nonempty) as [d].
+  rewrite <- diagram_frm_spec with (eta := fun _ => d).
+  rewrite <- _diagram_transfer with (rho := rho) (T := atomic_diagram); [ | exact MODEL | apply diagram_frm_closed | | ].
+  - exact (iff_sym (diagram_frm_spec (expand M id) rho rho phi)).
+  - intros sigma EQ TRUE. econs; [ | exact TRUE]. rewrite EQ.
+    assert (ATOM' : is_atomic_frm (diagram_frm rho phi) = true) by now apply diagram_frm_atomic.
+    now destruct (diagram_frm rho phi).
+  - intros sigma EQ TRUE. econs; [ | exact TRUE]. rewrite EQ. now apply diagram_frm_atomic.
+Qed.
+
+End NAMED.
+
+Section PARAMETERS.
+
+Context {C : Type@{Set_u}}.
+
+#[local] Abbreviation L' := (augmented_language L C).
+
+(** Variables use the even slots. Each new constant gets its own odd slot,
+    so the translation does not compare elements of the carrier. *)
+Fixpoint erase_names_trm (k : nat) (t : trm L') {struct t} : trm L :=
+  match t with
+  | Var_trm x => Var_trm (2 * x)
+  | Fun_trm f ts => @Fun_trm L f (erase_names_trms k ts)
+  | Con_trm c =>
+    match c with
+    | inl c' => @Con_trm L c'
+    | inr _ => Var_trm (S (2 * k))
+    end
+  end
+with erase_names_trms {n : nat} (k : nat) (ts : trms L' n) {struct ts} : trms L n :=
+  match ts with
+  | O_trms => O_trms
+  | S_trms n' t ts' => S_trms n' (erase_names_trm k t) (erase_names_trms (k + List.length (accum_HCs_trm t)) ts')
+  end.
+
+Fixpoint erase_names (k : nat) (phi : frm L') {struct phi} : frm L :=
+  match phi with
+  | Rel_frm R ts => @Rel_frm L R (erase_names_trms k ts)
+  | Eqn_frm t t' => Eqn_frm (erase_names_trm k t) (erase_names_trm (k + List.length (accum_HCs_trm t)) t')
+  | Neg_frm psi => Neg_frm (erase_names k psi)
+  | Imp_frm psi psi' => Imp_frm (erase_names k psi) (erase_names (k + List.length (accum_HCs_frm psi)) psi')
+  | All_frm y psi => All_frm (2 * y) (erase_names k psi)
+  end.
+
+Section INTERPRETATION.
+
+Context (M : StructureOf L) (names : C -> M.(domain_of_discourse)).
+
+Definition _slots (eta : ivar -> M.(domain_of_discourse)) (k : nat) (cs : list C) : Prop :=
+  forall i : nat, forall c, List.nth_error cs i = Some c -> eta (S (2 * (k + i))) = names c.
+
+Lemma _slots_app (eta : ivar -> M.(domain_of_discourse)) (k : nat) (cs : list C) (cs' : list C)
+  (SLOTS : _slots eta k (cs ++ cs'))
+  : _slots eta k cs /\ _slots eta (k + List.length cs) cs'.
+Proof.
+  split; intros i c NTH.
+  - apply SLOTS. rewrite List.nth_error_app1; [exact NTH | ]. rewrite <- List.nth_error_Some. congruence.
+  - rewrite <- Nat.add_assoc. apply SLOTS. rewrite List.nth_error_app2 by lia.
+    replace (List.length cs + i - List.length cs) with i by lia. exact NTH.
+Qed.
+
+Lemma erase_names_trm_spec (rho : ivar -> M.(domain_of_discourse)) (eta : ivar -> M.(domain_of_discourse)) (k : nat) (t : trm L')
+  (ENV : forall x, eta (2 * x) = rho x)
+  (SLOTS : _slots eta k (accum_HCs_trm t))
+  : interpret_trm M eta (erase_names_trm k t) = interpret_trm (expand M names) rho t
+with erase_names_trms_spec (rho : ivar -> M.(domain_of_discourse)) (eta : ivar -> M.(domain_of_discourse)) (k : nat) (n : nat) (ts : trms L' n)
+  (ENV : forall x, eta (2 * x) = rho x)
+  (SLOTS : _slots eta k (accum_HCs_trms ts))
+  : interpret_trms M eta (erase_names_trms k ts) = interpret_trms (expand M names) rho ts.
+Proof.
+  - destruct t as [x | f ts | [c | c]].
+    + exact (ENV x).
+    + rewrite accum_HCs_trm_Fun_trm in SLOTS. simpl. f_equal. now apply erase_names_trms_spec.
+    + reflexivity.
+    + rewrite accum_HCs_trm_Con_trm in SLOTS.
+      pose proof (SLOTS 0 c eq_refl) as SLOT. rewrite Nat.add_0_r in SLOT. exact SLOT.
+  - revert k SLOTS. induction ts as [ | n t ts IH]; intros k SLOTS.
+    + reflexivity.
+    + rewrite accum_HCs_trms_S_trms in SLOTS. obtain (HEAD & TAIL) with SLOTS by _slots_app.
+      simpl. f_equal.
+      * now apply erase_names_trm_spec.
+      * now apply IH.
+Qed.
+
+Lemma erase_names_spec (rho : ivar -> M.(domain_of_discourse)) (eta : ivar -> M.(domain_of_discourse)) (k : nat) (phi : frm L')
+  (ENV : forall x, eta (2 * x) = rho x)
+  (SLOTS : _slots eta k (accum_HCs_frm phi))
+  : satisfies_frm M eta (erase_names k phi) <-> satisfies_frm (expand M names) rho phi.
+Proof.
+  unfold satisfies_frm. revert rho eta k ENV SLOTS.
+  induction phi as [R ts | t t' | phi IH | phi IH psi IH' | x phi IH]; intros rho eta k ENV SLOTS; simpl in SLOTS |- *.
+  - now rewrite erase_names_trms_spec with (rho := rho).
+  - obtain (LEFT & RIGHT) with SLOTS by _slots_app.
+    now rewrite !erase_names_trm_spec with (rho := rho).
+  - now rewrite IH with (rho := rho).
+  - obtain (LEFT & RIGHT) with SLOTS by _slots_app.
+    now rewrite IH with (rho := rho), IH' with (rho := rho).
+  - assert (BODY : forall d, interpret_frm M (upd_env (2 * x) d eta) (erase_names k phi) <-> interpret_frm (expand M names) (upd_env x d rho) phi).
+    { intros d. apply IH.
+      - intros y. unfold upd_env. destruct (B.decide ((2 * y : ivar) = 2 * x)), (B.decide ((y : ivar) = x)); try lia; try reflexivity. apply ENV.
+      - intros i c NTH. unfold upd_env.
+        destruct (B.decide ((S (2 * (k + i)) : ivar) = 2 * x)); [lia | ]. now apply SLOTS.
+    }
+    split; intros ALL d.
+    + exact (proj1 (BODY d) (ALL d)).
+    + exact (proj2 (BODY d) (ALL d)).
+Qed.
+
+Definition name_env (rho : ivar -> M.(domain_of_discourse)) (cs : list C) (x : ivar) : M.(domain_of_discourse) :=
+  if Nat.even x then rho (Nat.div2 x) else maybe (rho 0) names (List.nth_error cs (Nat.div2 x)).
+
+Corollary name_env_even (rho : ivar -> M.(domain_of_discourse)) (cs : list C) (x : ivar)
+  : name_env rho cs (2 * x) = rho x.
+Proof.
+  unfold name_env. rewrite Nat.div2_double, Nat.even_mul. reflexivity.
+Qed.
+
+Lemma name_env_odd (rho : ivar -> M.(domain_of_discourse)) (cs : list C)
+  : _slots (name_env rho cs) 0 cs.
+Proof.
+  intros i c NTH. unfold name_env. rewrite Nat.add_0_l, Nat.div2_succ_double, NTH.
+  rewrite Nat.even_succ, <- Nat.negb_even, Nat.even_mul. reflexivity.
+Qed.
+
+End INTERPRETATION.
+
+Theorem isElementary_expand (M : StructureOf L) (M' : StructureOf L) (h : M.(domain_of_discourse) -> M'.(domain_of_discourse)) (names : C -> M.(domain_of_discourse))
+  (ELEMENTARY : isElementary M M' h)
+  : isElementary (expand M names) (expand M' (fun d => h (names d))) h.
+Proof.
+  intros rho phi. set (cs := accum_HCs_frm phi).
+  set (eta := name_env M names rho cs).
+  pose proof (name_env_odd M names rho cs) as ODD.
+  rewrite <- erase_names_spec with (eta := eta) (k := 0); [ | apply name_env_even | exact ODD].
+  rewrite <- erase_names_spec with (M := M') (eta := fun x => h (eta x)) (k := 0).
+  - apply ELEMENTARY.
+  - intros x. unfold eta. now rewrite name_env_even.
+  - intros i c NTH. unfold eta. now rewrite ODD with (c := c).
+Qed.
+
+Lemma isEmbedding_expand (M : StructureOf L) (M' : StructureOf L) (h : M.(domain_of_discourse) -> M'.(domain_of_discourse)) (names : C -> M.(domain_of_discourse))
+  (EMBED : isEmbedding M M' h)
+  : isEmbedding (expand M names) (expand M' (fun d => h (names d))) h.
+Proof.
+  destruct EMBED as [INJ FUN CONST REL]. econs; [exact INJ | exact FUN | | exact REL].
+  intros [c | c]; [apply CONST | reflexivity].
+Qed.
+
+End PARAMETERS.
+
+Theorem isElementary_models_elementary_diagram (M : StructureOf L) (M' : StructureOf L) (h : M.(domain_of_discourse) -> M'.(domain_of_discourse))
+  (ELEMENTARY : isElementary M M' h)
+  : expand M' h ⊧ elementary_diagram M.
+Proof.
+  rewrite <- isElementary_models with (M := expand M id) (M' := expand M' h) (h := h); [apply models_Th | ].
+  exact (isElementary_expand M M' h id ELEMENTARY).
+Qed.
+
+Theorem isEmbedding_models_atomic_diagram (M : StructureOf L) (M' : StructureOf L) (h : M.(domain_of_discourse) -> M'.(domain_of_discourse))
+  (EMBED : isEmbedding M M' h)
+  : expand M' h ⊧ atomic_diagram M.
+Proof.
+  pose proof M.(domain_is_nonempty) as [d]. apply satisfies_frms_models with (M := expand M' h) (env := fun _ => h d).
+  intros phi IN. unfold ofTheory in IN. rewrite E.in_image_iff in IN.
+  destruct IN as (sigma & -> & IN). destruct IN as [LITERAL TRUE].
+  rewrite <- isEmbedding_satisfies_qf with (M := expand M id) (M' := expand M' h) (h := h) (rho := fun _ => d).
+  - apply models_Th. apply E.In_image with (x := sigma); [reflexivity | exact TRUE].
+  - exact (isEmbedding_expand M M' h id EMBED).
+  - now apply is_literal_frm_qf.
+Qed.
+
+End DIAGRAM.
+
+End FolDiagram.
+
+Module FolHull.
+
+Import FolModel.
+Import FolDiagram.
+Import TypeTheoreticImplementation.
+Import ListNotations.
+
+#[local] Infix "\in" := E.In.
+#[local] Infix "\subseteq" := E.isSubsetOf.
+
+Section EXTENSION.
+
+Context {L : language} (M : StructureOf L).
+
+Theorem upward_Löwenheim_Skolem_extension `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} (lambda : Cardinality.t)
+  (INFINITE : Cardinality.ofType nat =< size_of M)
+  (FRM_LE : Cardinality.ofType (frm L) =< lambda)
+  (MODEL_LE : size_of M =< lambda)
+  : exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), isElementary M N h /\ size_of N == lambda.
+Proof.
+  pose proof (Cardinal3.Cardinality_exists_ofType lambda) as [K EQ].
+  assert (BOUND : Cardinality.ofType (frm (named_language M)) =< lambda).
+  { rewrite <- EQ. apply FolCardinal.augmented_frm_le_bound; now rewrite EQ. }
+  pose proof (FolModel.models_Th (expand M id)) as MODEL.
+  assert (LE : lambda =< lambda) by reflexivity.
+  obtain (N & DIAGRAM & SIZE) with BOUND MODEL INFINITE LE by LöwenheimSkolem.upwardThm.
+  exists (reduct N), (diagram_map M N). split; [now apply elementary_diagram_isElementary | exact SIZE].
+Qed.
+
+Theorem upward_Löwenheim_Skolem_proper `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)} (lambda : Cardinality.t)
+  (INFINITE : Cardinality.ofType nat =< size_of M)
+  (FRM_LE : Cardinality.ofType (frm L) =< lambda)
+  (STRICT : Cardinality.lt (size_of M) lambda)
+  : exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), isElementary M N h /\ size_of N == lambda /\ (exists e, ~ e \in E.image h E.full).
+Proof.
+  destruct STRICT as [LE NE].
+  obtain (N & h & ELEMENTARY & SIZE) with INFINITE FRM_LE LE by upward_Löwenheim_Skolem_extension.
+  exists N, h. splits; [exact ELEMENTARY | exact SIZE | ].
+  apply NNPP. intros NONE.
+  assert (ONTO : forall e : N.(domain_of_discourse), exists d, e = h d).
+  { intros e. apply NNPP. intros MISS. apply NONE. exists e.
+    intros IN. rewrite E.in_image_iff in IN. destruct IN as (d & EQ & _). apply MISS. now exists d.
+  }
+  obtain [g RIGHT] with ONTO by Axiom_of_Choice.
+  apply NE. apply antisymmetry; [exact LE | ]. rewrite <- SIZE.
+  apply Cardinal2.Cardinality_ofType_le_ofType with (f := g). intros e e' EQ.
+  rewrite RIGHT with (x := e), RIGHT with (x := e'). now rewrite EQ.
+Qed.
+
+Section SUBSTRUCTURE.
+
+Context (A : ensemble M.(domain_of_discourse)).
+
+Definition has_witnesses : Prop :=
+  forall rho : ivar -> M.(domain_of_discourse), (forall y, rho y \in A) -> forall x : ivar, forall phi : frm L, (exists d, satisfies_frm M (upd_env x d rho) phi) -> exists d, d \in A /\ satisfies_frm M (upd_env x d rho) phi.
+
+Theorem TarskiVaught_subset_iff_witness
+  : TarskiVaught_subset M A <-> has_witnesses.
+Proof.
+  split.
+  - intros TV rho IMAGE x phi [d SAT]. apply NNPP. intros NONE.
+    assert (NEG : forall e, e \in A -> satisfies_frm M (upd_env x e rho) (Neg_frm phi)).
+    { intros e IN YES. apply NONE. now exists e. }
+    exact (TV rho IMAGE x (Neg_frm phi) NEG d SAT).
+  - intros W rho IMAGE x phi ALL d. apply NNPP. intros NEG.
+    assert (EX : exists e, satisfies_frm M (upd_env x e rho) (Neg_frm phi)) by now exists d.
+    obtain (e & IN & NO) with IMAGE EX by W. exact (NO (ALL e IN)).
+Qed.
+
+Lemma _term_in_subset (rho : ivar -> M.(domain_of_discourse)) (t : trm L) (d : M.(domain_of_discourse))
+  (W : has_witnesses)
+  (IMAGE : forall x, rho x \in A)
+  (TERM : forall e, interpret_trm M (upd_env 0 e rho) t = d)
+  : d \in A.
+Proof.
+  assert (EX : exists e, satisfies_frm M (upd_env 0 e rho) (Eqn_frm (Var_trm 0) t)).
+  { exists d. change (d == interpret_trm M (upd_env 0 d rho) t). now rewrite TERM. }
+  obtain (e & IN & EQ) with IMAGE EX by W.
+  change (e == interpret_trm M (upd_env 0 e rho) t) in EQ. rewrite TERM in EQ.
+  apply M.(eqProp_eq) in EQ. now rewrite <- EQ.
+Qed.
+
+Lemma Tarski_Vaught_subuniverse (d : M.(domain_of_discourse))
+  (IN : d \in A)
+  (TV : TarskiVaught_subset M A)
+  : isSubuniverse M A.
+Proof.
+  rewrite TarskiVaught_subset_iff_witness in TV. econs.
+  - now exists d.
+  - intros c. apply _term_in_subset with (rho := fun _ => d) (t := Con_trm c); [exact TV | now intros | reflexivity].
+  - intros f vs ALL.
+    set (rho := fun x => match x with O => d | S i => List.nth i (V.to_list vs) d end).
+    apply _term_in_subset with (rho := rho) (t := Fun_trm f (argument_vars _ 1)); [exact TV | | ].
+    + intros [ | i]; [exact IN | ]. unfold rho.
+      destruct (Nat.lt_ge_cases i (List.length (V.to_list vs))) as [LT | GE].
+      * assert (NTH : List.In (List.nth i (V.to_list vs) d) (V.to_list vs)) by now apply List.nth_In.
+        rewrite V.in_to_list_iff in NTH. destruct NTH as [j EQ]. now rewrite <- EQ.
+      * now rewrite List.nth_overflow.
+    + intros e. simpl. f_equal. transitivity (V.map id vs); [ | apply V.map_id].
+      apply interpret_argument_vars with (M := M) (d := d). reflexivity.
+Qed.
+
+Section INDUCED.
+
+Context (SUB : isSubuniverse M A).
+
+Definition induced_structure : StructureOf L.
+Proof.
+  unshelve refine (
+    {|
+      structure :=
+        {|
+          domain_of_discourse := { d : M.(domain_of_discourse) | d \in A };
+          equation_interpret := mkSetoid_from_eq;
+          function_interpret := fun f => fun vs => @exist _ _ (M.(function_interpret) f (V.map (@proj1_sig _ A) vs)) _;
+          constant_interpret := fun c => @exist _ _ (M.(constant_interpret) c) _;
+          relation_interpret := fun R => fun vs => M.(relation_interpret) R (V.map (@proj1_sig _ A) vs);
+          domain_is_nonempty := _;
+          function_interpret_preserves_eqProp := _;
+          relation_interpret_preserves_eqProp := _;
+        |};
+      eqProp_eq := _;
+    |}
+  ).
+  - destruct SUB as [_ _ FUN]. apply FUN. intros i. rewrite <- V.map_spec. exact (proj2_sig (V.nth vs i)).
+  - destruct SUB as [_ CONST _]. apply CONST.
+  - destruct SUB as [(d & IN) _ _]. exact (inhabits (@exist _ _ d IN)).
+  - intros f vs vs' EQ. assert (SAME : vs = vs') by now rewrite V.vec_ext_eq. now subst vs'.
+  - intros R vs vs' EQ. assert (SAME : vs = vs') by now rewrite V.vec_ext_eq. now subst vs'.
+  - intros d d' EQ. exact EQ.
+Defined.
+
+Corollary induced_structure_isEmbedding
+  : isEmbedding induced_structure M (@proj1_sig _ A).
+Proof.
+  econs; intros; try reflexivity. now apply Cardinal2.sig_eq_from_proj1.
+Qed.
+
+Lemma Tarski_Vaught_subset_criterion
+  (TV : TarskiVaught_subset M A)
+  : isElementary induced_structure M (@proj1_sig _ A).
+Proof.
+  apply Tarski_Vaught_criterion; [apply induced_structure_isEmbedding | ].
+  intros rho x phi IMAGE. apply TV.
+  - intros y. exact (proj2_sig (rho y)).
+  - intros d IN. exact (IMAGE (@exist _ _ d IN)).
+Qed.
+
+End INDUCED.
+
+End SUBSTRUCTURE.
+
+(** Only a finite tuple of values is needed to select a counterexample. *)
+Section WITNESSES.
+
+Context (d0 : M.(domain_of_discourse)).
+
+Definition witness_env (phi : frm L) (ds : list M.(domain_of_discourse)) (x : ivar) : M.(domain_of_discourse) :=
+  maybe d0 (fun i => List.nth i ds d0) (list_index x (fvs_frm phi)).
+
+Lemma witness_env_spec (rho : ivar -> M.(domain_of_discourse)) (phi : frm L) (x : ivar) (d : M.(domain_of_discourse))
+  : satisfies_frm M (upd_env x d (witness_env phi (List.map rho (fvs_frm phi)))) phi <-> satisfies_frm M (upd_env x d rho) phi.
+Proof.
+  unfold satisfies_frm. apply interpret_frm_ext. intros y FREE. unfold upd_env.
+  destruct (B.decide (y = x)); [reflexivity | ].
+  rewrite <- fv_is_free_in_frm in FREE. obtain (i & INDEX) with FREE by list_index_complete.
+  unfold witness_env. rewrite INDEX. simpl. apply List.nth_error_nth.
+  rewrite List.nth_error_map. obtain NTH with INDEX by list_index_sound. now rewrite NTH.
+Qed.
+
+Definition witness_request : Type@{Set_u} :=
+  (ivar * frm L * list M.(domain_of_discourse))%type.
+
+Definition counterexample (r : witness_request) (d : M.(domain_of_discourse)) : Prop :=
+  let '((x, phi), ds) := r in
+  let rho := witness_env phi ds in
+  satisfies_frm M (upd_env x d rho) phi -> forall e, satisfies_frm M (upd_env x e rho) phi.
+
+Lemma counterexample_exists (r : witness_request)
+  : exists d, counterexample r d.
+Proof.
+  destruct r as [[x phi] ds]. unfold counterexample. set (rho := witness_env phi ds).
+  pose proof (classic (exists e, ~ satisfies_frm M (upd_env x e rho) phi)) as [(d & NOT) | ALL].
+  - exists d. intros SAT. contradiction.
+  - exists d0. intros _ e. apply NNPP. intros NEG. apply ALL. now exists e.
+Qed.
+
+(** The leaves name parameters or witness requests. An equality with the
+    value of a term already requests a witness for a function or constant,
+    as proved in Tarski_Vaught_subuniverse. *)
+Section TREES.
+
+Context (A : ensemble M.(domain_of_discourse)) (pick : witness_request -> M.(domain_of_discourse)).
+
+Definition hull_label : Type@{Set_u} :=
+  ({ d : M.(domain_of_discourse) | d \in A } + (ivar * frm L))%type.
+
+Definition hull_entry : Type@{Set_u} :=
+  (M.(domain_of_discourse) + (ivar * frm L))%type.
+
+Definition hull_value : hull_entry -> M.(domain_of_discourse) :=
+  either id (fun _ => d0).
+
+Definition hull_seed : hull_label -> hull_entry :=
+  either (fun a => inl (proj1_sig a)) inr.
+
+Definition hull_node (args : list hull_entry) : hull_entry :=
+  match args with
+  | inr op :: rest => inl (pick (op, List.map hull_value rest))
+  | _ => inl d0
+  end.
+
+Definition hull_eval (t : B.rose hull_label) : M.(domain_of_discourse) :=
+  hull_value (B.eval_rose hull_node hull_seed t).
+
+Definition hull : ensemble M.(domain_of_discourse) :=
+  E.image hull_eval E.full.
+
+Lemma hull_in (d : M.(domain_of_discourse))
+  : d \in hull <-> exists t, d = hull_eval t.
+Proof.
+  unfold hull. rewrite E.in_image_iff. split.
+  - intros (t & EQ & _). now exists t.
+  - intros (t & EQ). exists t. split; [exact EQ | econs].
+Qed.
+
+Corollary hull_seed_subset
+  : A \subseteq hull.
+Proof.
+  intros d IN. rewrite hull_in. exists (B.leaf (inl (@exist _ _ d IN))). reflexivity.
+Qed.
+
+Corollary hull_default
+  : d0 \in hull.
+Proof.
+  rewrite hull_in. now exists (B.node []).
+Qed.
+
+Lemma hull_representatives (ds : list M.(domain_of_discourse))
+  (IN : forall d, List.In d ds -> d \in hull)
+  : exists ts : list (B.rose hull_label), List.map hull_eval ts = ds.
+Proof.
+  induction ds as [ | d ds IH].
+  - now exists [].
+  - assert (HEAD : d \in hull).
+    { apply IN. now left. }
+    rewrite hull_in in HEAD. destruct HEAD as [t EQ].
+    assert (TAIL : forall e, List.In e ds -> e \in hull).
+    { intros e IN'. apply IN. now right. }
+    obtain [ts TAIL'] with TAIL by IH. exists (t :: ts). simpl. now rewrite TAIL', EQ.
+Qed.
+
+Lemma hull_pick (op : ivar * frm L) (ds : list M.(domain_of_discourse))
+  (IN : forall d, List.In d ds -> d \in hull)
+  : pick (op, ds) \in hull.
+Proof.
+  obtain [ts EQ] with IN by hull_representatives. rewrite hull_in.
+  exists (B.node (B.leaf (inr op) :: ts)).
+  change (pick (op, ds) = pick (op, List.map hull_value (List.map (B.eval_rose hull_node hull_seed) ts))).
+  rewrite List.map_map. now rewrite <- EQ.
+Qed.
+
+Lemma hull_Tarski_Vaught
+  (PICK : forall r, counterexample r (pick r))
+  : TarskiVaught_subset M hull.
+Proof.
+  intros rho IMAGE x phi ALL d. set (ds := List.map rho (fvs_frm phi)).
+  assert (IN : forall e, List.In e ds -> e \in hull).
+  { intros e IN. unfold ds in IN. rewrite List.in_map_iff in IN.
+    destruct IN as (y & <- & _). apply IMAGE.
+  }
+  pose proof (PICK (x, phi, ds)) as STEP. unfold counterexample in STEP.
+  rewrite <- witness_env_spec. apply STEP. unfold ds. rewrite witness_env_spec.
+  apply ALL. now apply hull_pick.
+Qed.
+
+End TREES.
+
+End WITNESSES.
+
+Section DOWNWARD.
+
+Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
+Context (kappa : Cardinality.t) (FRM_LE : Cardinality.ofType (frm L) =< kappa).
+
+Lemma hull_bound (A : ensemble M.(domain_of_discourse)) (d0 : M.(domain_of_discourse)) (pick : witness_request -> M.(domain_of_discourse))
+  (A_LE : Cardinality.ofType { d : M.(domain_of_discourse) | d \in A } =< kappa)
+  : Cardinality.ofType { d : M.(domain_of_discourse) | d \in hull d0 A pick } =< kappa.
+Proof.
+  transitivity (Cardinality.ofType (B.rose (hull_label A))).
+  - apply Cardinal2.Cardinality_ofType_image_le with (f := hull_eval d0 A pick). apply hull_in.
+  - pose proof (Cardinal3.Cardinality_exists_ofType kappa) as [K EQ].
+    assert (NAT_LE : Cardinality.ofType nat =< Cardinality.ofType K).
+    { rewrite EQ. transitivity (Cardinality.ofType (frm L)); [apply FolCardinal.frm_nat_le | exact FRM_LE]. }
+    rewrite <- EQ. apply rose_le_infinite; [exact NAT_LE | ].
+    apply sum_le_infinite; [exact NAT_LE | now rewrite EQ | ].
+    rewrite EQ. transitivity (Cardinality.ofType (frm L)); [ | exact FRM_LE].
+    apply HenkinCardinal.ivar_prod_le_frm. reflexivity.
+Qed.
+
+Theorem downward_Löwenheim_Skolem_subset (A : ensemble M.(domain_of_discourse))
+  (A_LE : Cardinality.ofType { d : M.(domain_of_discourse) | d \in A } =< kappa)
+  : exists H : ensemble M.(domain_of_discourse), A \subseteq H /\ isSubuniverse M H /\ TarskiVaught_subset M H /\ Cardinality.ofType { d : M.(domain_of_discourse) | d \in H } =< kappa.
+Proof.
+  pose proof M.(domain_is_nonempty) as [d0].
+  pose proof (counterexample_exists d0) as EXISTS. obtain [pick PICK] with EXISTS by Axiom_of_Choice.
+  exists (hull d0 A pick). obtain TV with PICK by hull_Tarski_Vaught.
+  splits.
+  - apply hull_seed_subset.
+  - apply Tarski_Vaught_subuniverse with (d := d0); [apply hull_default | exact TV].
+  - exact TV.
+  - now apply hull_bound.
+Qed.
+
+Theorem downward_Löwenheim_Skolem_substructure (A : ensemble M.(domain_of_discourse))
+  (A_LE : Cardinality.ofType { d : M.(domain_of_discourse) | d \in A } =< kappa)
+  : exists N : StructureOf L, exists h : N.(domain_of_discourse) -> M.(domain_of_discourse), isElementary N M h /\ A \subseteq E.image h E.full /\ size_of N =< kappa.
+Proof.
+  obtain (H & SUB & STRUCT & TV & LE) with A_LE by downward_Löwenheim_Skolem_subset.
+  exists (induced_structure H STRUCT), (@proj1_sig _ H). splits.
+  - now apply Tarski_Vaught_subset_criterion.
+  - intros d IN. apply E.In_image with (x := @exist _ _ d (SUB d IN)); [reflexivity | econs].
+  - exact LE.
+Qed.
+
+Theorem downward_Löwenheim_Skolem_exact (A : ensemble M.(domain_of_discourse))
+  (A_LE : Cardinality.ofType { d : M.(domain_of_discourse) | d \in A } =< kappa)
+  (LE_M : kappa =< size_of M)
+  : exists N : StructureOf L, exists h : N.(domain_of_discourse) -> M.(domain_of_discourse), isElementary N M h /\ A \subseteq E.image h E.full /\ size_of N == kappa.
+Proof.
+  pose proof (Cardinal3.Cardinality_exists_ofType kappa) as [K EQ].
+  rewrite <- EQ in LE_M. destruct LE_M as [f _ INJ].
+  set (seed := either (@proj1_sig _ A) (f : K -> M.(domain_of_discourse))).
+  set (A' := E.image seed E.full).
+  assert (A'_LE : Cardinality.ofType { d : M.(domain_of_discourse) | d \in A' } =< kappa).
+  { transitivity (Cardinality.ofType ({ d : M.(domain_of_discourse) | d \in A } + K)).
+    - apply Cardinal2.Cardinality_ofType_image_le with (f := seed). intros d.
+      change (d \in A' <-> exists a, d = seed a). unfold A'. rewrite E.in_image_iff. split.
+      + intros (a & SAME & _). now exists a.
+      + intros (a & SAME). exists a. split; [exact SAME | econs].
+    - rewrite <- EQ. apply sum_le_infinite; [ | now rewrite EQ | reflexivity].
+      rewrite EQ. transitivity (Cardinality.ofType (frm L)); [apply FolCardinal.frm_nat_le | exact FRM_LE].
+  }
+  obtain (H & SUB & STRUCT & TV & LE) with A'_LE by downward_Löwenheim_Skolem_subset.
+  exists (induced_structure H STRUCT), (@proj1_sig _ H). splits.
+  - now apply Tarski_Vaught_subset_criterion.
+  - intros d IN. assert (IN' : d \in H).
+    { apply SUB. apply E.In_image with (x := inl (@exist _ _ d IN)); [reflexivity | econs]. }
+    apply E.In_image with (x := @exist _ _ d IN'); [reflexivity | econs].
+  - apply antisymmetry; [exact LE | ]. rewrite <- EQ.
+    assert (IN : forall a : K, f a \in H).
+    { intros a. apply SUB. apply E.In_image with (x := inr a); [reflexivity | econs]. }
+    apply Cardinal2.Cardinality_ofType_le_ofType with (f := fun a : K => @exist _ _ (f a) (IN a)).
+    intros a a' SAME. apply INJ. exact (f_equal (@proj1_sig _ H) SAME).
+Qed.
+
+End DOWNWARD.
+
+Section TYPE_PRESERVATION.
+
+Context (N : StructureOf L) (h : M.(domain_of_discourse) -> N.(domain_of_discourse)).
+Context (ELEMENTARY : isElementary M N h).
+
+Corollary isElementary_model_type (xs : list ivar) (rho : ivar -> M.(domain_of_discourse)) (phi : scoped_frm L xs)
+  : phi \in FolStone.model_type M rho <-> phi \in FolStone.model_type N (fun x => h (rho x)).
+Proof.
+  exact (ELEMENTARY rho (proj1_sig phi)).
+Qed.
+
+Lemma _lift_parameters (xs : list ivar) (rho : ivar -> N.(domain_of_discourse))
+  (IMAGE : forall x, List.In x xs -> rho x \in E.image h E.full)
+  : exists eta : ivar -> M.(domain_of_discourse), forall x, List.In x xs -> h (eta x) = rho x.
+Proof.
+  induction xs as [ | x xs IH].
+  - pose proof M.(domain_is_nonempty) as [d]. exists (fun _ => d). intros y [].
+  - assert (IN : rho x \in E.image h E.full).
+    { apply IMAGE. now left. }
+    rewrite E.in_image_iff in IN. destruct IN as (d & EQ & _).
+    assert (TAIL : forall y, List.In y xs -> rho y \in E.image h E.full).
+    { intros y IN. apply IMAGE. now right. }
+    obtain (eta & AGREES) with TAIL by IH. exists (upd_env x d eta). intros y IN.
+    unfold upd_env. destruct (B.decide (y = x)) as [-> | NE]; [now symmetry | ].
+    destruct IN as [EQ' | IN]; [congruence | now apply AGREES].
+Qed.
+
+Theorem isElementary_lift_type (xs : list ivar) (rho : ivar -> N.(domain_of_discourse))
+  (IMAGE : forall x, List.In x xs -> rho x \in E.image h E.full)
+  : exists eta : ivar -> M.(domain_of_discourse), (forall x, List.In x xs -> h (eta x) = rho x) /\ (forall phi : scoped_frm L xs, phi \in FolStone.model_type M eta <-> phi \in FolStone.model_type N rho).
+Proof.
+  obtain (eta & AGREES) with IMAGE by _lift_parameters. exists eta. split; [exact AGREES | ].
+  intros phi. rewrite isElementary_model_type. apply interpret_frm_ext.
+  intros x FREE. apply AGREES. exact (proj2_sig phi x FREE).
+Qed.
+
+End TYPE_PRESERVATION.
+
+End EXTENSION.
+
+End FolHull.
+
+Module ClassicalFolProofTheory.
+
+Import FolHilbert.
+Import FolProofTheory.
+Import FolSequent.
+Import ListNotations.
+
+Section SEMANTICS.
+
+Context {L : language}.
+
+Corollary entails_implies_entails' (Gamma : ensemble (frm L)) (phi : frm L)
+  (VALID : entails Gamma phi)
+  : AdvancedFol2.entails' Gamma phi.
+Proof.
+  intros S _ rho SAT. exact (VALID S rho SAT).
+Qed.
+
+Corollary nd_sound (Gamma : ensemble (frm L)) (phi : frm L)
+  (PROVE : nd_proves Gamma phi)
+  : entails Gamma phi.
+Proof.
+  now apply HilbertCalculus_sound, nd_proves_implies_proves.
+Qed.
+
+Lemma lk_sound (CUT : bool) (n : nat) (Gamma : list (frm L)) (Delta : list (frm L)) (PF : lk_proof CUT n Gamma Delta) (S : isStructureOf L) (rho : ivar -> S.(domain_of_discourse))
+  (SAT : forall phi, L.In phi Gamma -> satisfies_frm S rho phi)
+  : exists phi, L.In phi Delta /\ satisfies_frm S rho phi.
+Proof.
+  apply NNPP. intros NONE.
+  eapply lk_no_counterexample with (sat := satisfies_frm S) (rho := rho); [ | | | | | exact PF | exact SAT | ].
+  - intros rho' phi. apply NNPP.
+  - intros rho' phi. reflexivity.
+  - intros rho' phi psi. reflexivity.
+  - intros rho' x t phi ALL. unfold satisfies_frm. rewrite <- substitution_lemma_frm.
+    rewrite <- interpret_frm_ext with (env := upd_env x (interpret_trm S rho' t) rho').
+    + exact (ALL (interpret_trm S rho' t)).
+    + intros z _. unfold "∘", upd_env, one_subst, cons_subst, nil_subst. destruct (B.decide (z = x)); reflexivity.
+  - intros rho' x y phi FREE STEP d.
+    rewrite rotate_witness with (y := y).
+    + apply STEP. intros psi OUT. now apply not_free_no_effect_on_interpret_frm.
+    + rewrite is_free_in_frm_unfold, andb_false_iff, negb_false_iff, Nat.eqb_eq in FREE. exact FREE.
+  - intros phi IN H. apply NONE. now exists phi.
+Qed.
+
+Corollary eq_axm_valid (c : eq_axm L)
+  : entails E.empty (eq_axm_frm c).
+Proof.
+  apply HilbertCalculus_sound. exists []. split; [easy | ]. econs. apply eq_axm_proof.
+Qed.
+
+Theorem lk_proves_sound (Gamma : ensemble (frm L)) (phi : frm L)
+  (PROVE : lk_proves Gamma phi)
+  : entails Gamma phi.
+Proof.
+  destruct PROVE as [n ps SUB PF]. intros S rho SAT.
+  assert (LEFT : forall psi, L.In psi ps -> satisfies_frm S rho psi).
+  { intros psi IN. obtain [HYP | AX] with IN by SUB.
+    - now apply SAT.
+    - destruct AX as [c <-]. apply eq_axm_valid. intros psi IN'. contradiction.
+  }
+  obtain (psi & IN & H) with PF LEFT by lk_sound.
+  destruct IN as [-> | IN]; [exact H | contradiction].
+Qed.
+
+Section CHOICE.
+
+Context `{Axms : ClassicalAxioms (b_AC := true)}.
+
+#[local] Tactic Notation "compare_symbols" :=
+  pose proof (AC_implies_inhabited_hasEqDec L.(function_symbols)) as [F];
+  pose proof (AC_implies_inhabited_hasEqDec L.(constant_symbols)) as [C];
+  pose proof (AC_implies_inhabited_hasEqDec L.(relation_symbols)) as [R].
+
+Corollary nd_proves_iff_proves (Gamma : ensemble (frm L)) (phi : frm L)
+  : nd_proves Gamma phi <-> Gamma ⊢ phi.
+Proof.
+  compare_symbols. now apply nd_proves_iff_proves'.
+Qed.
+
+Corollary lk_proves_iff_proves (Gamma : ensemble (frm L)) (phi : frm L)
+  : lk_proves Gamma phi <-> Gamma ⊢ phi.
+Proof.
+  compare_symbols. now apply lk_proves_iff_proves'.
+Qed.
+
+Corollary proves_iff_lk_cutfree_proves (Gamma : ensemble (frm L)) (phi : frm L)
+  : Gamma ⊢ phi <-> lk_cutfree_proves Gamma phi.
+Proof.
+  compare_symbols. now apply proves_iff_lk_cutfree_proves'.
+Qed.
+
+End CHOICE.
+
+Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
+
+Corollary HilbertCalculus_complete_setoid (Gamma : ensemble (frm L)) (phi : frm L)
+  (VALID : entails Gamma phi)
+  : Gamma ⊢ phi.
+Proof.
+  apply AdvancedFol2.HilbertCalculus_complete. now apply entails_implies_entails'.
+Qed.
+
+Theorem entails_iff_entails' (Gamma : ensemble (frm L)) (phi : frm L)
+  : entails Gamma phi <-> AdvancedFol2.entails' Gamma phi.
+Proof.
+  split; [apply entails_implies_entails' | ]. intros VALID.
+  apply HilbertCalculus_sound. now apply AdvancedFol2.HilbertCalculus_complete.
+Qed.
+
+Corollary nd_complete (Gamma : ensemble (frm L)) (phi : frm L)
+  (VALID : entails Gamma phi)
+  : nd_proves Gamma phi.
+Proof.
+  rewrite nd_proves_iff_proves. now apply HilbertCalculus_complete_setoid.
+Qed.
+
+Corollary lk_proves_complete (Gamma : ensemble (frm L)) (phi : frm L)
+  (VALID : entails Gamma phi)
+  : lk_proves Gamma phi.
+Proof.
+  rewrite lk_proves_iff_proves. now apply HilbertCalculus_complete_setoid.
+Qed.
+
+End SEMANTICS.
+
+End ClassicalFolProofTheory.

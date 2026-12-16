@@ -38,7 +38,7 @@ Instance alist_is_similar_to_option_kleisli {K : Type@{U_alist_key}} {V : Type@{
 
 #[local]
 Instance alist_isSetoid {K : Type@{U_alist_key}} {V : Type@{U_alist_val}} (K_hasEqDec : hasEqDec K) (V_isSetoid : isSetoid V) : isSetoid (alist K V) :=
-  { eqProp (lhs : alist K V) (rhs : alist K V) := forall k : K, eqProp (isSetoid := option_isSetoid V_isSetoid) (L.lookup k (kvlist lhs)) (L.lookup k (kvlist rhs))
+  { eqProp (lhs : alist K V) (rhs : alist K V) := forall k : K, L.lookup k (kvlist lhs) == L.lookup k (kvlist rhs)
   ; eqProp_Equivalence := relation_on_image_liftsEquivalence (pi_isSetoid (fun _ => option_isSetoid V_isSetoid)).(eqProp_Equivalence) (fun al : alist K V => fun k : K => L.lookup k (kvlist al))
   }.
 
@@ -283,6 +283,14 @@ Qed.
 
 End BASICS.
 
+#[global]
+Instance fpmap_callable {K : Type} {V : Type} {PROSET : isProset K} {ORD : hsOrd K} : B.callable (fpmap K V) (fun _ => K) (fun _ => fun _ : K => option V) :=
+  { call (m : fpmap K V) (k : K) := lookup k m }.
+
+(** For [(insert k v m) .@ k] fix the key type before unifying
+    the partially instantiated [Arg] and the order carried by the map. *)
+#[global] Hint Extern 10 (B.callable ?F ?Arg _) => has_evar Arg; lazymatch eval cbv beta in F with FinitePartialMap.t ?K _ _ => autoapply (@fpmap_callable K) with typeclass_instances end : typeclass_instances.
+
 Section SETOID.
 
 Context {K : Type} {V : Type} {PROSET : isProset K} {ORD : hsOrd K} {SETOID : isSetoid V}.
@@ -295,8 +303,6 @@ Let list_setoid : isSetoid (list (K * V)) :=
 
 Let option_setoid : isSetoid (option V) :=
   option_isSetoid SETOID.
-
-#[local] Existing Instance option_setoid.
 
 #[global]
 Instance fpmap_isSetoid : isSetoid (fpmap K V) :=
