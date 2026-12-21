@@ -826,6 +826,17 @@ Proof.
       exists (alpha ++ omega ++ map inr z). now rewrite <- !L.app_assoc.
 Qed.
 
+Lemma rm_derives_start_production (omega : list V')
+  (RULE : L.In (of_N G.(CFG.start_symbol), omega) (production_rules (G_aug G)))
+  : rtc rm_derive [inl start_symbol'] (omega ++ [inr EOF]).
+Proof.
+  eapply rtc_step with (y := [inl (of_N G.(CFG.start_symbol)); inr EOF]).
+  - econs 2; [econs 1 | ].
+    eapply rm_derive_intro with (alpha := []) (z := []) (omega := [inl (of_N G.(CFG.start_symbol)); inr EOF]); [econs | econs | now left].
+  - eapply rm_derive_intro with (alpha := []) (z := [EOF]) (omega := omega); [econs | | exact RULE].
+    econs; [now left | econs].
+Qed.
+
 Lemma rm_derives_nonstart_suffix_nonempty (alpha : list V') (A : N_aug N) (z : list (T_aug T))
   (SOURCE : A ≠ start_symbol')
   (DERIVES : rtc rm_derive [inl start_symbol'] (alpha ++ inl A :: map inr z))
@@ -2206,6 +2217,14 @@ Proof.
   - intros EQ. now inv EQ.
 Qed.
 
+Lemma rules_succ_nonstart (r : nat) (A : N_aug N) (omega : list Sigma)
+  (RULE : L.nth_error rules (S r) = Some (A, omega))
+  : A ≠ start_symbol'.
+Proof.
+  unfold rules in RULE. simpl in RULE. unfold V in RULE. rewrite L.nth_error_map in RULE.
+  destruct (L.nth_error G.(CFG.production_rules) r) as [[B omega'] | ]; inv RULE. discriminate.
+Qed.
+
 End ITEMS.
 
 Section CLOSURE.
@@ -2974,6 +2993,68 @@ Proof.
   rewrite L.app_nil_r. exact INDEX.
 Qed.
 
+(** Complete the suffix of an item by rightmost steps. The last step
+    of the resulting derivation ends its handle at or beyond the dot. *)
+Lemma valid_prefix_realization_last_step (gamma : list Sigma) (I : LR0Item.t)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (PREFIX : LR0Item.valid_prefix G gamma I)
+  : exists z, exists alpha, exists A, exists y, L.Forall (fun t => L.In t (terminal_symbols (G_aug G))) z /\ rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr y) /\ rm_derive G (alpha ++ inl A :: map inr y) (gamma ++ map inr z) /\ length y <= length z.
+Proof.
+  destruct PREFIX as [A beta omega alpha z RULE DOT -> ALPHA TERMINALS DERIVES].
+  assert (PRODUCTION : L.In (A, beta ++ omega) (production_rules (G_aug G))).
+  { eapply L.nth_error_In. exact RULE. }
+  obtain [_ RULES] with GOOD by G_aug_isCFG. obtain [_ RHS] with PRODUCTION by RULES.
+  rewrite L.Forall_app in RHS. destruct RHS as (BETA & OMEGA).
+  obtain (x & WORD & FINISH) with GOOD PRODUCTIVE OMEGA by all_productive_word.
+  obtain STEP with ALPHA TERMINALS PRODUCTION by rm_derive_intro. rewrite word_terminal_string in STEP.
+  rewrite <- L.app_assoc with (l := beta), L.app_assoc with (l := alpha) (m := beta) in STEP.
+  pose proof (rm_derives_closure G [] _ _ _ (L.Forall_nil _) TERMINALS FINISH) as [_ SUFFIX].
+  rewrite word_terminal_string, <- L.map_app in SUFFIX.
+  exists (x ++ z). remember (map (@inr (N_aug N) _) (x ++ z)) as gamma' eqn: EQ.
+  destruct SUFFIX as [ | gamma' gamma'' PATH LAST].
+  - exists alpha, A, z. splits; [now rewrite L.Forall_app | exact DERIVES | exact STEP | ].
+    rewrite L.length_app. lia.
+  - destruct LAST as [alpha' y B omega' ALPHA' TERMINALS' RULE'].
+    rewrite word_terminal_string in EQ, PATH.
+    exists ((alpha ++ beta) ++ alpha'), B, y. splits; [now rewrite L.Forall_app | | | ].
+    + assert (CONTEXT : L.Forall (fun X => L.In X (vocabulary (G_aug G))) (alpha ++ beta)) by now rewrite L.Forall_app.
+      obtain [REST _] with CONTEXT TERMINALS PATH by rm_derives_closure.
+      rewrite <- L.app_assoc. eapply rtc_trans; [ | exact REST]. econs 2; [exact DERIVES | exact STEP].
+    + rewrite word_terminal_string, L.app_assoc with (m := alpha').
+      assert (SYMBOLS : L.Forall (fun X => L.In X (vocabulary (G_aug G))) ((alpha ++ beta) ++ alpha')) by now rewrite !L.Forall_app.
+      obtain LAST with SYMBOLS TERMINALS' RULE' by rm_derive_intro.
+      now rewrite word_terminal_string in LAST.
+    + pose proof (f_equal (@length Sigma) EQ) as SIZE.
+      rewrite !L.length_app, !L.length_map in SIZE. lia.
+Qed.
+
+Theorem isLR1_actions_unique
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (LR1 : isLR1)
+  : lr1_actions_unique.
+Proof.
+  econs.
+  - intros gamma t A omega A' omega' SYMBOLS REDUCE REDUCE'.
+    destruct REDUCE as [alpha x RULE SOURCE ALPHA TERMINALS -> CONTEXT].
+    destruct REDUCE' as [alpha' y RULE' SOURCE' ALPHA' TERMINALS' EQ CONTEXT'].
+    obtain STEP with ALPHA TERMINALS RULE by rm_derive_intro.
+    obtain STEP' with ALPHA' TERMINALS' RULE' by rm_derive_intro.
+    rewrite word_terminal_string in STEP, STEP'.
+    rewrite L.app_assoc with (m := omega'), <- EQ, <- L.app_assoc in STEP'.
+    pose proof (LR1 alpha omega alpha' A A' (t :: x) (t :: y) (t :: y) CONTEXT STEP CONTEXT' STEP' eq_refl) as (SAME & <- & _).
+    split; [exact SAME | now obtain SAME' with EQ by L.app_inv_head].
+  - intros gamma t A omega I SYMBOLS REDUCE PREFIX NEXT.
+    obtain SHIFT with PREFIX NEXT by LR0Item.valid_prefix_advance.
+    obtain (z & alpha' & B & y & _ & CONTEXT' & STEP' & BOUND) with GOOD PRODUCTIVE SHIFT by valid_prefix_realization_last_step.
+    destruct REDUCE as [alpha x RULE SOURCE ALPHA TERMINALS -> CONTEXT].
+    obtain STEP with ALPHA TERMINALS RULE by rm_derive_intro.
+    rewrite word_terminal_string in STEP. rewrite <- !L.app_assoc in STEP'.
+    pose proof (LR1 alpha omega alpha' A B (t :: x) y (t :: z) CONTEXT STEP CONTEXT' STEP' eq_refl) as (_ & _ & ->).
+    simpl in BOUND. lia.
+Qed.
+
 Context {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
 
 Lemma lr1_prefix_shift (gamma : list Sigma) (t : T_aug T) (omega : list Sigma) (I : LR0Item.t)
@@ -3073,6 +3154,16 @@ Proof.
       exfalso. eapply SHIFT_REDUCE; [exact SYMBOLS | exact REDUCE | exact ITEM' | exact NEXT].
 Qed.
 
+Theorem isLR1_iff_lr1_actions_unique
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : isLR1 <-> lr1_actions_unique.
+Proof.
+  split.
+  - exact (isLR1_actions_unique GOOD PRODUCTIVE).
+  - exact (lr1_actions_unique_isLR1 GOOD PRODUCTIVE).
+Qed.
+
 End LR1_GRAMMAR.
 
 Lemma valid_prefix_realization {N : Type} {T : Type} (G : CFG.t N T) (gamma : list (N_aug N + T_aug T)) (i : LR0Item.t)
@@ -3081,23 +3172,8 @@ Lemma valid_prefix_realization {N : Type} {T : Type} (G : CFG.t N T) (gamma : li
   (PREFIX : LR0Item.valid_prefix G gamma i)
   : exists z, L.Forall (fun t => L.In t (terminal_symbols (G_aug G))) z /\ rtc (rm_derive G) [inl start_symbol'] (gamma ++ map inr z).
 Proof.
-  destruct PREFIX as [A beta omega alpha z RULE DOT -> ALPHA Z DERIVES].
-  assert (PRODUCTION : L.In (A, beta ++ omega) (production_rules (G_aug G))).
-  { eapply L.nth_error_In. exact RULE. }
-  obtain [_ RULES] with GOOD by G_aug_isCFG. obtain [_ RHS] with PRODUCTION by RULES.
-  rewrite L.Forall_app in RHS. destruct RHS as [BETA OMEGA].
-  obtain (w & W & FINISH) with GOOD PRODUCTIVE OMEGA by all_productive_word.
-  exists (w ++ z). split; [now rewrite L.Forall_app | ].
-  assert (CONTEXT : L.Forall (fun X => L.In X (vocabulary (G_aug G))) (alpha ++ beta)) by now rewrite L.Forall_app.
-  assert (EMPTY : L.Forall (fun t => L.In t (terminal_symbols (G_aug G))) []) by econs.
-  pose proof (rm_derives_closure G [] _ _ _ (L.Forall_nil _) Z FINISH) as [_ SUFFIX].
-  obtain [PREFIX _] with CONTEXT EMPTY SUFFIX by rm_derives_closure.
-  rewrite !word_terminal_string in PREFIX. rewrite L.map_app.
-  eapply rtc_trans; [exact DERIVES | ].
-  eapply rtc_cons with (y := alpha ++ (beta ++ omega) ++ map inr z).
-  - obtain STEP with ALPHA Z PRODUCTION by rm_derive_intro.
-    now rewrite word_terminal_string in STEP.
-  - rewrite <- !L.app_assoc in *. exact PREFIX.
+  obtain (z & alpha & A & y & TERMINALS & DERIVES & STEP & _) with GOOD PRODUCTIVE PREFIX by valid_prefix_realization_last_step.
+  exists z. split; [exact TERMINALS | ]. econs 2; [exact DERIVES | exact STEP].
 Qed.
 
 #[global] Hint Constructors isCFG derive rm_derive source_derive generating generating_star : simplication_hints.
@@ -3195,6 +3271,544 @@ Qed.
 
 End FIRST.
 
+Section COMPUTATION.
+
+Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+
+Fixpoint heads (gamma : list Sigma) : list Sigma :=
+  match gamma with
+  | [] => []
+  | inr t :: _ => [inr t]
+  | inl A :: beta => inl A :: (if Nullable.nonterminal G A then heads beta else [])
+  end.
+
+Definition children (X : Sigma) : list Sigma :=
+  L.flat_map (fun rho => if Prelude.eqb (inl (fst rho)) X then heads (snd rho) else []) (production_rules (G_aug G)).
+
+Definition reachable_heads : list Sigma -> list Sigma :=
+  let close := Worklist.finite_closure (vocabulary (G_aug G)) children in
+  fun gamma => close (heads gamma).
+
+Definition first_set : list Sigma -> list (T_aug T) :=
+  let reach := reachable_heads in
+  fun gamma => L.mapMaybe (either (fun _ => None) (@Some _)) (reach gamma).
+
+Lemma first_set_in (gamma : list Sigma) (t : T_aug T)
+  : L.In t (first_set gamma) <-> L.In (inr t) (X.finite_closure (vocabulary (G_aug G)) children (heads gamma)).
+Proof.
+  unfold first_set, reachable_heads. rewrite L.in_mapMaybe_iff, Worklist.finite_closure_eq. split.
+  - intros ([A | t'] & IN & EQ); inv EQ. exact IN.
+  - intros IN. exists (inr t). now split.
+Qed.
+
+Lemma first_set_terminal (gamma : list Sigma) (t : T_aug T)
+  (IN : L.In t (first_set gamma))
+  : L.In t (terminal_symbols (G_aug G)).
+Proof.
+  rewrite first_set_in in IN. obtain DECLARED with IN by finite_closure_in_universe.
+  rewrite in_vocabulary_iff with (G := G_aug G) in DECLARED. exact DECLARED.
+Qed.
+
+Lemma head_first (gamma : list Sigma) (X : Sigma) (t : T_aug T)
+  (GOOD : isCFG G)
+  (HEAD : L.In X (heads gamma))
+  (FIRST : first G [X] t)
+  : first G gamma t.
+Proof.
+  induction gamma as [ | [A | t'] gamma IH]; simpl in HEAD; [contradiction | | ].
+  - destruct HEAD as [<- | HEAD].
+    + inv FIRST.
+      * eapply first_production; eauto.
+      * match goal with F : first _ [] _ |- _ => inv F end.
+    + destruct (Nullable.nonterminal G A) eqn: NULL; [ | contradiction].
+      rewrite Nullable.nonterminal_spec in NULL by exact GOOD.
+      eapply first_nullable; [exact (proj2 NULL) | now eapply IH].
+  - destruct HEAD as [<- | []]. inv FIRST. now econs.
+Qed.
+
+Theorem first_set_spec (gamma : list Sigma) (t : T_aug T)
+  (GOOD : isCFG G)
+  : L.In t (first_set gamma) <-> first G gamma t.
+Proof.
+  rewrite first_set_in. split.
+  - intros IN. pose proof IN as REACH. eapply finite_closure_least with (P := fun X => first G [X] t -> first G gamma t) in IN.
+    + eapply IN. econs. eapply first_set_terminal with (gamma := gamma). now rewrite first_set_in.
+    + intros X DECLARED HEAD FIRST. eapply head_first; eauto.
+    + intros X Y DECLARED IH EDGE DECLARED' FIRST. unfold children in EDGE. rewrite L.in_flat_map in EDGE.
+      destruct EDGE as ([A omega] & RULE & EDGE). simpl in EDGE.
+      destruct (Prelude.eqb (inl A) X) eqn: EQ; [ | contradiction]. rewrite eqb_eq in EQ. subst X.
+      eapply IH. eapply first_production; [exact RULE | ]. eapply head_first; eauto.
+  - intros FIRST. remember (heads gamma) as seeds eqn: EQ.
+    assert (COVER : forall X, L.In X (heads gamma) -> L.In X (vocabulary (G_aug G)) -> L.In X (X.finite_closure (vocabulary (G_aug G)) children seeds)).
+    { subst seeds. intros X IN DECLARED. now eapply finite_closure_contains. }
+    clear EQ. induction FIRST as [t gamma TERMINAL | A omega gamma t RULE FIRST IH | A gamma t NULL FIRST IH].
+    + eapply COVER; [now left | ]. rewrite in_vocabulary_iff with (G := G_aug G). exact TERMINAL.
+    + obtain [_ RULES] with GOOD by G_aug_isCFG. obtain [DECLARED _] with RULE by RULES.
+      eapply IH. intros X IN VALID. eapply finite_closure_closed with (x := inl A); [ | | exact VALID].
+      * eapply COVER; [now left | ]. rewrite in_vocabulary_iff with (G := G_aug G). exact DECLARED.
+      * unfold children. rewrite L.in_flat_map. exists (A, omega). split; [exact RULE | ]. simpl.
+        destruct (Prelude.eqb (inl A : Sigma) (inl A)) eqn: EQ; [exact IN | now rewrite eqb_neq in EQ].
+    + assert (DECLARED : L.In A (nonterminal_symbols (G_aug G))).
+      { unfold isNullable in NULL. rewrite rtc_iff_rtcn in NULL. destruct NULL as [n DERIVES].
+        change (rtcn (derive G) n [inl A] (word [])) in DERIVES.
+        pose proof (nonterminal_derives_inv G n A [] DERIVES) as (m & omega & COUNT & RULE & STEP).
+        obtain [_ RULES] with GOOD by G_aug_isCFG. now obtain [DECLARED _] with RULE by RULES.
+      }
+      assert (TEST : Nullable.nonterminal G A = true) by now rewrite Nullable.nonterminal_spec.
+      eapply IH. intros X IN VALID. eapply COVER; [ | exact VALID].
+      simpl. rewrite TEST. now right.
+Qed.
+
+End COMPUTATION.
+
+Section REALIZATION.
+
+Context {N : Type} {T : Type} (G : CFG.t N T).
+
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+
+Lemma rm_derives_cons (X : Sigma) (alpha : list Sigma) (beta : list Sigma)
+  (SYMBOL : L.In X (vocabulary (G_aug G)))
+  (PATH : rtc (rm_derive G) alpha beta)
+  : rtc (rm_derive G) (X :: alpha) (X :: beta).
+Proof.
+  assert (SINGLE : [X] ∈* vocabulary (G_aug G)) by now econs.
+  exact (proj1 (rm_derives_closure G [X] alpha beta [] SINGLE (L.Forall_nil _) PATH)).
+Qed.
+
+Lemma first_realizes (gamma : list Sigma) (t : T_aug T)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (SYMBOLS : gamma ∈* vocabulary (G_aug G))
+  (FIRST : first G gamma t)
+  : exists z, (t :: z) ∈* terminal_symbols (G_aug G) /\ rtc (rm_derive G) gamma (map inr (t :: z)).
+Proof.
+  induction FIRST as [t gamma TERMINAL | A omega gamma t RULE FIRST IH | A gamma t NULL FIRST IH];
+    rewrite L.Forall_cons_iff in SYMBOLS; destruct SYMBOLS as [HEAD TAIL].
+  - obtain (z & Z & PATH) with GOOD PRODUCTIVE TAIL by all_productive_word.
+    exists z. split; [now econs | ].
+    exact (rm_derives_cons _ _ _ HEAD PATH).
+  - obtain [_ RULES] with GOOD by G_aug_isCFG. obtain [_ RHS] with RULE by RULES.
+    obtain (x & X & PATH) with RHS by IH.
+    obtain (y & Y & REST) with GOOD PRODUCTIVE TAIL by all_productive_word.
+    assert (WORD : (t :: x ++ y) ∈* terminal_symbols (G_aug G)).
+    { change ((t :: x) ++ y ∈* terminal_symbols (G_aug G)). now rewrite L.Forall_app. }
+    exists (x ++ y). split; [exact WORD | ].
+    eapply rtc_trans with (y := [inl A] ++ map inr y).
+    + exact (rm_derives_cons _ _ _ HEAD REST).
+    + eapply rtc_cons with (y := omega ++ map inr y).
+      * pose proof (rm_derive_intro G [] y A omega (L.Forall_nil _) Y RULE) as STEP.
+        now rewrite word_terminal_string in STEP.
+      * pose proof (rm_derives_closure G [] _ _ _ (L.Forall_nil _) Y PATH) as [_ APPEND].
+        rewrite word_terminal_string, <- L.map_app in APPEND. exact APPEND.
+  - obtain (z & Z & PATH) with TAIL by IH. exists z. split; [exact Z | ].
+    eapply rtc_trans with (y := [inl A] ++ map inr (t :: z)).
+    + exact (rm_derives_cons _ _ _ HEAD PATH).
+    + eapply nullable_rightmost_context with (alpha := []) (gamma := [inl A]) (z := t :: z); eauto.
+Qed.
+
+End REALIZATION.
+
 End First.
+
+Module LR1Item.
+
+Section CONSTRUCTION.
+
+Context {N : Type} {T : Type} (G : CFG.t N T) {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
+
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+#[local] Abbreviation Item := (LR0Item.t * T_aug T)%type.
+
+Definition all : list Item :=
+  L.list_prod (LR0Item.all G) (terminal_symbols (G_aug G)).
+
+Definition tail (i : LR0Item.t) : list Sigma :=
+  maybe [] (fun rho => L.skipn (S (snd i)) (snd rho)) (LR0Item.rule G i).
+
+Definition predictions (i : LR0Item.t) : list Item * list LR0Item.t :=
+  let js := LR0Item.epsilon G i in
+  if L.null js then
+    ([], [])
+  else
+    (L.list_prod js (First.first_set G (tail i)), if Nullable.word G (tail i) then js else []).
+
+Definition epsilon : Item -> list Item :=
+  let table := FPM.tabulate predictions (LR0Item.all G) in
+  fun '(i, t) =>
+  match FPM.lookup i table with
+  | Some (fixed, inherited) => fixed ++ map (fun j => (j, t)) inherited
+  | None => []
+  end.
+
+Lemma epsilon_spec (i : LR0Item.t) (j : LR0Item.t) (t : T_aug T) (t' : T_aug T)
+  : L.In (j, t') (epsilon (i, t)) <-> (L.In j (LR0Item.epsilon G i) /\ (L.In t' (First.first_set G (tail i)) \/ Nullable.word G (tail i) = true /\ t' = t)).
+Proof.
+  unfold epsilon. rewrite FPM.lookup_tabulate.
+  destruct (L.in_dec _ i (LR0Item.all G)) as [VALID | INVALID].
+  - unfold predictions, L.null. destruct (LR0Item.epsilon G i) as [ | k js].
+    + simpl. tauto.
+    + rewrite L.in_app_iff, L.in_prod_iff, L.in_map_iff. destruct (Nullable.word G (tail i)).
+      * split.
+        { intros [(IN & FIRST) | (k' & EQ & IN)]; [tauto | ].
+          inv EQ. tauto.
+        }
+        { intros (IN & [FIRST | (_ & ->)]); [tauto | ].
+          right. now exists j.
+        }
+      * split.
+        { intros [(IN & FIRST) | (k' & EQ & [])]. tauto. }
+        { intros (IN & [FIRST | (EQ & _)]); [tauto | discriminate]. }
+  - split; [intros [] | ]. intros [EDGE _]. rewrite LR0Item.epsilon_spec in EDGE.
+    destruct EDGE as (A & NEXT & _). obtain [VALID _] with NEXT by LR0Item.next_valid.
+    eapply INVALID. now rewrite LR0Item.all_spec.
+Qed.
+
+Lemma epsilon_in_all (p : Item)
+  (VALID : L.In p all)
+  : forall q, L.In q (epsilon p) -> L.In q all.
+Proof.
+  destruct p as [i t]. intros [j t'] EDGE. unfold all in VALID |- *. rewrite L.in_prod_iff in VALID |- *.
+  rewrite epsilon_spec in EDGE. destruct EDGE as (IN & [FIRST | (_ & ->)]); split; eauto using LR0Item.epsilon_in_all, First.first_set_terminal.
+  exact (proj2 VALID).
+Qed.
+
+Definition seeds : list Item -> fset Item :=
+  let items := FS.fromList (LR0Item.all G) in
+  let tokens := FS.fromList (terminal_symbols (G_aug G)) in
+  fun I => FS.fromList (L.filter (fun '(i, t) => FS.mem i items && FS.mem t tokens) I).
+
+Lemma seeds_spec (I : list Item) (p : Item)
+  : L.In p (FSet.data (seeds I)) <-> (L.In p I /\ L.In p all).
+Proof.
+  destruct p as [i t]. unfold seeds, all.
+  now rewrite FS.in_fromList_eq_iff, L.filter_In, Bool.andb_true_iff, !FS.mem_eq_spec, !FS.in_fromList_eq_iff, L.in_prod_iff.
+Qed.
+
+Corollary seeds_in_all (I : list Item)
+  : forall p, L.In p (FSet.data (seeds I)) -> L.In p all.
+Proof.
+  intros p IN. now rewrite seeds_spec in IN.
+Qed.
+
+Definition closure_set : list Item -> fset Item :=
+  let edges := epsilon in
+  let init := seeds in
+  let close := Worklist.closure edges (fun p => L.In p all) epsilon_in_all (Worklist.domain_finite_of_list all) in
+  fun I => close (init I) (seeds_in_all I).
+
+Definition closure : list Item -> list Item :=
+  let close := closure_set in
+  fun I => FSet.data (close I).
+
+Corollary closure_in_all (I : list Item) (p : Item)
+  (IN : L.In p (closure I))
+  : L.In p all.
+Proof.
+  eapply Worklist.closure_in_domain with (domain := fun p : Item => L.In p all). exact IN.
+Qed.
+
+Lemma closure_complete (I : list Item)
+  : (forall p, L.In p I -> L.In p all -> L.In p (closure I)) /\ (forall p, forall q, L.In p (closure I) -> L.In q (epsilon p) -> L.In q (closure I)).
+Proof.
+  pose proof (Worklist.closure_complete epsilon (fun p => L.In p all) epsilon_in_all (Worklist.domain_finite_of_list all) (seeds I) (seeds_in_all I)) as [START STEP].
+  split; [ | exact STEP]. intros p IN VALID. eapply START. now rewrite seeds_spec.
+Qed.
+
+Definition shift (I : list Item) : Sigma -> list Item :=
+  let moves := map (fun '(i, t) => (LR0Item.next G i, (LR0Item.advance i, t))) I in
+  fun X => L.mapMaybe (fun '(Y, p) => if Prelude.eqb Y (Some X) then Some p else None) moves.
+
+Definition goto : list Item -> Sigma -> list Item :=
+  let close := closure in
+  fun I => let step := shift I in fun X => close (step X).
+
+Definition initial : list Item :=
+  closure [((0, 0), EOF)].
+
+Definition goto_word (gamma : list Sigma) : list Item :=
+  L.fold_left goto gamma initial.
+
+Lemma goto_contains (I : list Item) (X : Sigma) (i : LR0Item.t) (t : T_aug T)
+  (IN : L.In (i, t) I)
+  (TOKEN : L.In t (terminal_symbols (G_aug G)))
+  (NEXT : LR0Item.next G i = Some X)
+  : L.In (LR0Item.advance i, t) (goto I X).
+Proof.
+  pose proof (closure_complete (shift I X)) as [START _]. eapply START.
+  - unfold shift. rewrite L.in_mapMaybe_iff. exists (LR0Item.next G i, (LR0Item.advance i, t)). split.
+    + rewrite L.in_map_iff. now exists (i, t).
+    + destruct (Prelude.eqb (LR0Item.next G i) (Some X)) eqn: EQ; [reflexivity | now rewrite eqb_neq in EQ].
+  - unfold all. rewrite L.in_prod_iff, LR0Item.all_spec. split; [ | exact TOKEN]. now obtain [_ VALID] with NEXT by LR0Item.next_valid.
+Qed.
+
+Variant valid_prefix (gamma : list Sigma) (i : LR0Item.t) (t : T_aug T) : Prop :=
+  | valid_prefix_intro (A : N_aug N) (beta : list Sigma) (omega : list Sigma) (alpha : list Sigma) (z : list (T_aug T))
+    (LOOK : t = L.hd EOF z)
+    (RULE : LR0Item.rule G i = Some (A, beta ++ omega))
+    (DOT : snd i = length beta)
+    (EQ : gamma = alpha ++ beta)
+    (ALPHA : alpha ∈* vocabulary (G_aug G))
+    (Z : z ∈* terminal_symbols (G_aug G))
+    (DERIVES : rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z))
+    : valid_prefix gamma i t.
+
+Corollary initial_valid_prefix
+  : valid_prefix [] (0, 0) EOF.
+Proof.
+  eapply valid_prefix_intro with (beta := []) (alpha := []) (z := []); try reflexivity; econs.
+Qed.
+
+Lemma valid_prefix_advance (gamma : list Sigma) (i : LR0Item.t) (t : T_aug T) (X : Sigma)
+  (PREFIX : valid_prefix gamma i t)
+  (NEXT : LR0Item.next G i = Some X)
+  : valid_prefix (gamma ++ [X]) (LR0Item.advance i) t.
+Proof.
+  destruct PREFIX as [A beta omega alpha z LOOK RULE DOT EQ ALPHA Z DERIVES].
+  unfold LR0Item.next, B.dollar in NEXT. rewrite RULE in NEXT. simpl in NEXT.
+  rewrite DOT, L.nth_error_app2, Nat.sub_diag in NEXT by lia.
+  destruct omega as [ | Y omega]; inv NEXT.
+  eapply valid_prefix_intro with (beta := beta ++ [X]) (omega := omega) (alpha := alpha); eauto.
+  - change (LR0Item.rule G i = Some (A, (beta ++ [X]) ++ omega)). now rewrite <- L.app_assoc.
+  - simpl. rewrite L.length_app. simpl. lia.
+  - now rewrite L.app_assoc.
+Qed.
+
+Lemma valid_prefix_predict (gamma : list Sigma) (i : LR0Item.t) (t : T_aug T) (j : LR0Item.t) (t' : T_aug T)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (PREFIX : valid_prefix gamma i t)
+  (EDGE : L.In (j, t') (epsilon (i, t)))
+  : valid_prefix gamma j t'.
+Proof.
+  destruct PREFIX as [A beta omega alpha z LOOK RULE DOT EQ ALPHA Z DERIVES].
+  rewrite epsilon_spec in EDGE. destruct EDGE as [EDGE PREDICT]. rewrite LR0Item.epsilon_spec in EDGE. destruct EDGE as (B & NEXT & ZERO & omega' & RULE').
+  unfold LR0Item.next, B.dollar in NEXT. rewrite RULE in NEXT. simpl in NEXT.
+  rewrite DOT, L.nth_error_app2, Nat.sub_diag in NEXT by lia.
+  destruct omega as [ | Y omega]; inv NEXT.
+  assert (PRODUCTION : L.In (A, beta ++ inl B :: omega) (production_rules (G_aug G))).
+  { eapply L.nth_error_In. exact RULE. }
+  obtain [_ RULES] with GOOD by G_aug_isCFG. obtain [_ RHS] with PRODUCTION by RULES.
+  rewrite L.Forall_app, L.Forall_cons_iff in RHS. destruct RHS as (BETA & B_IN & OMEGA).
+  assert (SUFFIX : tail i = omega).
+  { unfold tail. rewrite RULE, DOT. cbn [maybe B.maybe snd].
+    rewrite L.skipn_app, L.skipn_all2 by lia. replace (S (length beta) - length beta) with 1 by lia. reflexivity.
+  }
+  rewrite SUFFIX, First.first_set_spec, Nullable.word_spec in PREDICT by assumption.
+  assert (REAL : exists y, t' = L.hd EOF (y ++ z) /\ y ∈* terminal_symbols (G_aug G) /\ rtc (rm_derive G) omega (map inr y)).
+  { destruct PREDICT as [FIRST | (NULL & ->)].
+    - obtain (x & X & PATH) with GOOD PRODUCTIVE OMEGA FIRST by First.first_realizes.
+      exists (t' :: x). now splits.
+    - exists []. splits; [reflexivity | econs | ].
+      unfold isNullable in NULL. rewrite rtc_iff_rtcn in NULL. destruct NULL as [n PATH].
+      eapply rightmost_normalization with (z := []) (n := n); eauto.
+  }
+  destruct REAL as (y & HD & Y & TAIL).
+  assert (CONTEXT : L.Forall (fun X => L.In X (vocabulary (G_aug G))) (alpha ++ beta ++ [inl B])).
+  { rewrite !L.Forall_app. splits; eauto. }
+  assert (EXPAND : rm_derive G (alpha ++ inl A :: map inr z) (alpha ++ beta ++ inl B :: omega ++ map inr z)).
+  { replace (alpha ++ beta ++ inl B :: omega ++ map inr z) with (alpha ++ (beta ++ inl B :: omega) ++ map inr z) by now rewrite <- !L.app_assoc.
+    obtain STEP with ALPHA Z PRODUCTION by rm_derive_intro.
+    now rewrite word_terminal_string in STEP.
+  }
+  assert (FINISH : rtc (rm_derive G) (alpha ++ beta ++ inl B :: omega ++ map inr z) (alpha ++ beta ++ inl B :: map inr (y ++ z))).
+  { rewrite <- word_terminal_string with (G := G) in TAIL.
+    pose proof (rm_derives_closure G [] _ _ _ (L.Forall_nil _) Z TAIL) as [_ APPEND].
+    assert (EMPTY : [] ∈* terminal_symbols (G_aug G)) by econs.
+    obtain [PREPEND _] with CONTEXT EMPTY APPEND by rm_derives_closure.
+    rewrite !word_terminal_string in PREPEND. rewrite L.map_app.
+    simpl in PREPEND. rewrite <- !L.app_assoc in PREPEND. exact PREPEND.
+  }
+  eapply valid_prefix_intro with (beta := []) (alpha := alpha ++ beta) (z := y ++ z); simpl; eauto.
+  - now rewrite L.app_nil_r.
+  - now rewrite L.Forall_app.
+  - now rewrite L.Forall_app.
+  - rewrite <- L.app_assoc. eapply rtc_trans; [exact DERIVES | ].
+    eapply rtc_cons; eauto.
+Qed.
+
+Lemma closure_valid (I : list Item) (gamma : list Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (SEED : forall i, forall t, L.In (i, t) I -> valid_prefix gamma i t)
+  : forall i, forall t, L.In (i, t) (closure I) -> valid_prefix gamma i t.
+Proof.
+  intros i t IN. eapply Worklist.closure_sound with (P := fun p => valid_prefix gamma (fst p) (snd p)) (x := (i, t)); [ | | exact IN].
+  - intros [j t'] [k t''] PREFIX EDGE. eapply valid_prefix_predict; eauto.
+  - intros [j t'] START. rewrite seeds_spec in START. now eapply SEED.
+Qed.
+
+Lemma goto_word_valid (gamma : list Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : forall i, forall t, L.In (i, t) (goto_word gamma) -> valid_prefix gamma i t.
+Proof.
+  unfold goto_word. induction gamma as [ | X gamma IH] using L.rev_ind.
+  - eapply closure_valid; [exact GOOD | exact PRODUCTIVE | ].
+    intros i t [EQ | []]. inv EQ. eapply initial_valid_prefix.
+  - rewrite L.fold_left_app. cbn [L.fold_left]. eapply closure_valid; [exact GOOD | exact PRODUCTIVE | ].
+    intros i t IN. unfold shift in IN. rewrite L.in_mapMaybe_iff in IN.
+    destruct IN as (p & EDGE & EQ). rewrite L.in_map_iff in EDGE. destruct EDGE as ([j t'] & <- & IN).
+    destruct (Prelude.eqb (LR0Item.next G j) (Some X)) eqn: NEXT; [ | discriminate].
+    rewrite eqb_eq in NEXT. inv EQ. eapply valid_prefix_advance; eauto.
+Qed.
+
+Lemma goto_rule_prefix (I : list Item) (r : nat) (A : N_aug N) (beta : list Sigma) (omega : list Sigma) (t : T_aug T)
+  (RULE : L.nth_error (LR0Item.rules G) r = Some (A, beta ++ omega))
+  (TOKEN : L.In t (terminal_symbols (G_aug G)))
+  (IN : L.In ((r, 0), t) I)
+  : L.In ((r, length beta), t) (L.fold_left goto beta I).
+Proof.
+  revert omega RULE. induction beta as [ | X beta IH] using L.rev_ind; intros omega RULE.
+  - exact IN.
+  - rewrite L.fold_left_app, L.length_app. simpl.
+    replace (length beta + 1) with (S (length beta)) by lia.
+    change (L.In (LR0Item.advance (r, length beta), t) (goto (L.fold_left goto beta I) X)).
+    eapply goto_contains; [ | exact TOKEN | ].
+    + eapply IH with (omega := X :: omega). now rewrite <- L.app_assoc in RULE.
+    + unfold LR0Item.next, LR0Item.rule, B.dollar. simpl. rewrite RULE. simpl.
+      rewrite <- L.app_assoc, L.nth_error_app2 by lia. now rewrite Nat.sub_diag.
+Qed.
+
+Lemma goto_word_closed (gamma : list Sigma) (p : Item) (q : Item)
+  (IN : L.In p (goto_word gamma))
+  (EDGE : L.In q (epsilon p))
+  : L.In q (goto_word gamma).
+Proof.
+  unfold goto_word in IN |- *. destruct gamma as [ | X gamma _] using L.rev_ind.
+  - pose proof (closure_complete [((0, 0), EOF)]) as [_ NEXT]. eapply NEXT; eauto.
+  - rewrite L.fold_left_app in IN |- *.
+    pose proof (closure_complete (shift (L.fold_left goto gamma initial) X)) as [_ NEXT]. eapply NEXT; eauto.
+Qed.
+
+Corollary hd_terminal (z : list (T_aug T))
+  (Z : z ∈* terminal_symbols (G_aug G))
+  : L.In (L.hd EOF z) (terminal_symbols (G_aug G)).
+Proof.
+  destruct z; [now left | now inv Z].
+Qed.
+
+Definition predicts (gamma : list Sigma) : Prop :=
+  forall alpha, forall A, forall beta, gamma = alpha ++ inl A :: beta -> forall r, forall omega, L.nth_error (LR0Item.rules G) r = Some (A, omega) -> forall t, forall z, (t :: z) ∈* terminal_symbols (G_aug G) -> rtc (derive G) (beta ++ [inr EOF]) (map inr (t :: z)) -> L.In ((r, 0), t) (goto_word alpha).
+
+Lemma initial_predicts
+  : predicts [inl start_symbol'].
+Proof.
+  intros alpha A beta EQ r omega RULE t z Z PATH. destruct alpha as [ | X alpha]; simpl in EQ.
+  - inv EQ. destruct r as [ | r].
+    + rewrite rtc_iff_rtcn in PATH. destruct PATH as [n PATH].
+      pose proof (terminal_string_derives_inv G n [EOF] _ PATH) as [_ EQ]. simpl in EQ. inv EQ.
+      pose proof (closure_complete [((0, 0), EOF)]) as [START _]. eapply START; [now left | ].
+      unfold all. rewrite L.in_prod_iff, LR0Item.all_spec. split; [ | now left].
+      econs; [reflexivity | ]. simpl. lia.
+    + obtain NONSTART with RULE by LR0Item.rules_succ_nonstart. contradiction.
+  - destruct alpha; discriminate EQ.
+Qed.
+
+Lemma predicts_terminal_suffix (alpha : list Sigma) (A : N_aug N) (z : list (T_aug T)) (r : nat) (omega : list Sigma)
+  (PREDICTS : predicts (alpha ++ inl A :: map inr z))
+  (Z : z ∈* terminal_symbols (G_aug G))
+  (RULE : L.nth_error (LR0Item.rules G) r = Some (A, omega))
+  : L.In ((r, 0), L.hd EOF z) (goto_word alpha).
+Proof.
+  assert (EXT : (z ++ [EOF]) ∈* terminal_symbols (G_aug G)).
+  { rewrite L.Forall_app. split; [exact Z | ]. econs; [now left | econs]. }
+  assert (EQ : z ++ [EOF] = L.hd EOF z :: L.tl (z ++ [EOF])) by now destruct z.
+  eapply PREDICTS with (A := A) (beta := map inr z) (omega := omega) (z := L.tl (z ++ [EOF])); [reflexivity | exact RULE | | ].
+  - now rewrite <- EQ.
+  - rewrite <- EQ, L.map_app. econs.
+Qed.
+
+Lemma rm_derive_predicts (gamma : list Sigma) (gamma' : list Sigma)
+  (GOOD : isCFG G)
+  (PREDICTS : predicts gamma)
+  (STEP : rm_derive G gamma gamma')
+  : predicts gamma'.
+Proof.
+  destruct STEP as [alpha z A omega ALPHA Z RULE].
+  rewrite word_terminal_string in PREDICTS |- *.
+  change (predicts (alpha ++ inl A :: map inr z)) in PREDICTS.
+  intros alpha' B beta' EQ r omega' RULE' t x X PATH.
+  obtain [(beta & EARLIER) | (alpha'' & PREFIX & RHS)] with EQ by split_occurrence_app.
+  - eapply PREDICTS with (A := B) (beta := beta ++ inl A :: map inr z) (omega := omega') (z := x); [ | exact RULE' | exact X | ].
+    + rewrite EARLIER. now rewrite <- L.app_assoc.
+    + rewrite EARLIER, <- L.app_assoc in EQ. apply L.app_inv_head in EQ. injection EQ as <-.
+      rewrite <- !L.app_assoc in PATH |- *. simpl in PATH |- *.
+      rewrite EARLIER, L.Forall_app, L.Forall_cons_iff in ALPHA. destruct ALPHA as (_ & _ & BETA).
+      assert (END : (map inr z ++ [inr EOF]) ∈* vocabulary (G_aug G)).
+      { rewrite L.Forall_app. split.
+        - rewrite <- word_terminal_string with (G := G). now eapply terminal_string_in_vocabulary.
+        - econs; [ | econs]. rewrite in_vocabulary_iff. now left.
+      }
+      eapply rtc_cons; [exact (derive_intro G beta _ A omega BETA END RULE) | now rewrite <- L.app_assoc in PATH].
+  - obtain [(beta & INSIDE) | (alpha''' & PREFIX' & IMPOSSIBLE)] with RHS by split_occurrence_app.
+    + obtain (s & INDEX) with RULE by L.In_nth_error.
+      obtain START with PREDICTS Z INDEX by predicts_terminal_suffix.
+      assert (ITEM : L.In ((s, length alpha''), L.hd EOF z) (goto_word alpha')).
+      { unfold goto_word. rewrite PREFIX, L.fold_left_app. eapply goto_rule_prefix; [ | now eapply hd_terminal | exact START].
+        rewrite <- INSIDE. exact INDEX.
+      }
+      eapply goto_word_closed; [exact ITEM | ]. rewrite epsilon_spec.
+      assert (ITEM_RULE : LR0Item.rule G (s, length alpha'') = Some (A, omega)) by exact INDEX.
+      split.
+      * rewrite LR0Item.epsilon_spec. exists B. splits.
+        { unfold LR0Item.next, B.dollar. rewrite ITEM_RULE, INSIDE. simpl.
+          rewrite L.nth_error_app2 by lia. now rewrite Nat.sub_diag.
+        }
+        { reflexivity. }
+        { now exists omega'. }
+      * assert (SUFFIX : tail (s, length alpha'') = beta).
+        { unfold tail. rewrite ITEM_RULE, INSIDE. cbn [maybe B.maybe snd].
+          rewrite L.skipn_app, L.skipn_all2 by lia. replace (S (length alpha'') - length alpha'') with 1 by lia. reflexivity.
+        }
+        rewrite INSIDE, <- L.app_assoc in RHS. apply L.app_inv_head in RHS. injection RHS as <-.
+        replace ((beta ++ map inr z) ++ [inr EOF]) with (beta ++ map inr (z ++ [EOF])) in PATH by now rewrite L.map_app, <- L.app_assoc.
+        rewrite SUFFIX. obtain [(NULL & SAME) | (y & Y & DERIVES)] with X PATH by derives_before_terminal_suffix.
+        { right. split.
+          - rewrite Nullable.word_spec; [exact NULL | exact GOOD | ].
+            obtain [_ RULES] with GOOD by G_aug_isCFG. obtain [_ SYMBOLS] with RULE by RULES.
+            now rewrite INSIDE, L.Forall_app, L.Forall_cons_iff in SYMBOLS.
+          - now destruct z; inv SAME.
+        }
+        { left. rewrite First.first_set_spec by exact GOOD. eapply First.first_derives; eauto. }
+    + assert (IN : L.In (inl B) (map inr z)).
+      { rewrite IMPOSSIBLE, L.in_app_iff. right. now left. }
+      rewrite L.in_map_iff in IN. destruct IN as (t' & EQ' & IN). discriminate.
+Qed.
+
+Theorem goto_word_valid_iff (gamma : list Sigma) (i : LR0Item.t) (a : T_aug T)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : L.In (i, a) (goto_word gamma) <-> valid_prefix gamma i a.
+Proof.
+  split; [now eapply goto_word_valid | ].
+  intros [A beta omega alpha z -> RULE DOT -> ALPHA Z DERIVES].
+  assert (PREDICTS : predicts (alpha ++ inl A :: map inr z)).
+  { induction DERIVES as [ | gamma gamma' PATH IH STEP].
+    - eapply initial_predicts.
+    - eapply rm_derive_predicts; eauto.
+  }
+  unfold goto_word. rewrite L.fold_left_app. destruct i as [r d]. simpl in DOT. subst d.
+  eapply goto_rule_prefix; [exact RULE | now eapply hd_terminal | ].
+  eapply predicts_terminal_suffix; eauto.
+Qed.
+
+Theorem goto_word_core (gamma : list Sigma) (i : LR0Item.t)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : L.In i (map fst (goto_word gamma)) <-> LR0Item.valid_prefix G gamma i.
+Proof.
+  rewrite L.in_map_iff. split.
+  - intros ([j t] & EQ & IN). simpl in EQ. subst j. rewrite goto_word_valid_iff in IN by assumption.
+    destruct IN as [A beta omega alpha z LOOK RULE DOT EQ ALPHA Z DERIVES]. econs; eauto.
+  - intros [A beta omega alpha z RULE DOT EQ ALPHA Z DERIVES].
+    exists (i, L.hd EOF z). split; [reflexivity | ]. rewrite goto_word_valid_iff by assumption. econs; eauto.
+Qed.
+
+End CONSTRUCTION.
+
+End LR1Item.
 
 End FactsAboutCFG.

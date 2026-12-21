@@ -805,6 +805,49 @@ Proof.
   apply GEN; [ | exact H]. intros q IN. apply FRESH. now apply INCL.
 Defined.
 
+Fixpoint proof_nodes {ps : list (frm L)} {A : frm L} (PF : proof ps A) : nat :=
+  match PF with
+  | MP _ _ _ _ pf pf' => S (proof_nodes pf + proof_nodes pf')
+  | GEN _ _ _ _ pf => S (proof_nodes pf)
+  | _ => 1
+  end.
+
+Definition hproof_nodes {Gamma : list (frm L)} {A : frm L} (PF : hproof Gamma A) : nat :=
+  proof_nodes (fst (projT2 PF)).
+
+Corollary hproof_nodes_weaken (Gamma : list (frm L)) (Gamma' : list (frm L)) (A : frm L) (PF : hproof Gamma A)
+  (INCL : L.incl Gamma Gamma')
+  : hproof_nodes (hproof_weaken Gamma Gamma' A INCL PF) = hproof_nodes PF.
+Proof.
+  destruct PF as (ps & pf & SUB). reflexivity.
+Qed.
+
+Corollary hproof_nodes_axiom (Gamma : list (frm L)) (A : frm L) (PF : proof [] A)
+  : hproof_nodes (hproof_axiom Gamma A PF) = proof_nodes PF.
+Proof.
+  reflexivity.
+Qed.
+
+Corollary hproof_nodes_hyp (Gamma : list (frm L)) (A : frm L)
+  (IN : L.In A Gamma)
+  : hproof_nodes (hproof_hyp Gamma A IN) = 1.
+Proof.
+  reflexivity.
+Qed.
+
+Corollary hproof_nodes_mp (Gamma : list (frm L)) (A : frm L) (A' : frm L) (PF : hproof Gamma (Imp_frm A A')) (PF' : hproof Gamma A)
+  : hproof_nodes (hproof_mp Gamma A A' PF PF') = S (hproof_nodes PF + hproof_nodes PF').
+Proof.
+  destruct PF as (ps & pf & INCL), PF' as (ps' & pf' & INCL'). reflexivity.
+Qed.
+
+Corollary hproof_nodes_gen (Gamma : list (frm L)) (x : ivar) (A : frm L) (PF : hproof Gamma A)
+  (FRESH : forall p : frm L, L.In p Gamma -> is_free_in_frm x p = false)
+  : hproof_nodes (hproof_gen Gamma x A FRESH PF) = S (hproof_nodes PF).
+Proof.
+  destruct PF as (ps & pf & INCL). reflexivity.
+Qed.
+
 Definition hproof_specialize (Gamma : list (frm L)) (x : ivar) (t : trm L) (p : frm L) : hproof Gamma (All_frm x p) -> hproof Gamma (subst_frm (one_subst x t) p) :=
   hproof_mp Gamma _ _ (hproof_axiom Gamma _ (FA1 p x t)).
 
@@ -820,6 +863,41 @@ Definition hproof_recast (Gamma : list (frm L)) (A : frm L) (A' : frm L) (EQ : A
   | left EQ' => @eq_rect _ A (hproof Gamma) PF A' EQ'
   | right NE => False_rect _ (NE EQ)
   end.
+
+Corollary proof_nodes_id (A : frm L)
+  : proof_nodes (proof_id A) = 5.
+Proof.
+  reflexivity.
+Qed.
+
+Corollary proof_nodes_compose (A : frm L) (B : frm L) (C : frm L)
+  : proof_nodes (proof_compose A B C) = 7.
+Proof.
+  reflexivity.
+Qed.
+
+Lemma hproof_nodes_const (Gamma : list (frm L)) (A : frm L) (B : frm L) (PF : hproof Gamma B)
+  : hproof_nodes (_hproof_const Gamma A B PF) = hproof_nodes PF + 2.
+Proof.
+  unfold _hproof_const. rewrite hproof_nodes_mp, hproof_nodes_axiom.
+  cbn [proof_nodes]. lia.
+Qed.
+
+Corollary proof_nodes_positive (ps : list (frm L)) (A : frm L) (PF : proof ps A)
+  : 1 <= proof_nodes PF.
+Proof.
+  destruct PF; cbn [proof_nodes]; lia.
+Qed.
+
+Lemma hproof_nodes_recast (Gamma : list (frm L)) (A : frm L) (A' : frm L) (PF : hproof Gamma A)
+  (EQ : A = A')
+  : hproof_nodes (hproof_recast Gamma A A' EQ PF) = hproof_nodes PF.
+Proof.
+  unfold hproof_recast.
+  destruct (B.decide (A = A')) as [EQ' | NE].
+  - destruct EQ'. reflexivity.
+  - contradiction.
+Qed.
 
 Section DEDUCTION.
 
@@ -892,6 +970,66 @@ Proof.
   - apply _hproof_const. apply hproof_axiom. apply EQN_REL.
 Defined.
 
+Fixpoint deduction_nodes {ps : list (frm L)} {B : frm L} (PF : proof ps B) : nat :=
+  match PF with
+  | AXM p => if B.decide (p = A) then 5 else 3
+  | MP ps1 ps2 p q pf pf' => if L.in_dec dec A (ps1 ++ ps2) then deduction_nodes pf + deduction_nodes pf' + 3 else S (proof_nodes pf + proof_nodes pf') + 2
+  | GEN ps q x NOT_FREE pf => if L.in_dec dec A ps then deduction_nodes pf + 13 else S (proof_nodes pf) + 2
+  | _ => 3
+  end.
+
+Lemma deduction_nodes_spec (ps : list (frm L)) (B : frm L) (PF : proof ps B) (Gamma : list (frm L))
+  (INCL : L.incl ps (A :: Gamma))
+  : hproof_nodes (_hproof_deduce Gamma ps B PF INCL) = deduction_nodes PF.
+Proof.
+  revert Gamma INCL. induction PF; intros Gamma INCL; cbn [_hproof_deduce deduction_nodes].
+  all: try solve [rewrite hproof_nodes_const, hproof_nodes_axiom; reflexivity].
+  - destruct (B.decide (p = A)) as [EQ | NE].
+    + rewrite hproof_nodes_recast, hproof_nodes_axiom, proof_nodes_id. reflexivity.
+    + rewrite hproof_nodes_const, hproof_nodes_hyp. reflexivity.
+  - destruct (L.in_dec dec A (ps1 ++ ps2)) as [USED | NOT_IN].
+    + rewrite !hproof_nodes_mp, hproof_nodes_axiom, IHPF1, IHPF2.
+      cbn [proof_nodes]. lia.
+    + rewrite hproof_nodes_const. reflexivity.
+  - destruct (L.in_dec dec A ps) as [USED | NOT_IN].
+    + rewrite hproof_nodes_weaken, !hproof_nodes_mp, !hproof_nodes_axiom, hproof_nodes_gen, IHPF, proof_nodes_compose.
+      cbn [proof_nodes]. lia.
+    + rewrite hproof_nodes_const. reflexivity.
+Qed.
+
+Lemma deduction_nodes_lower (ps : list (frm L)) (B : frm L) (PF : proof ps B)
+  : proof_nodes PF + 2 <= deduction_nodes PF.
+Proof.
+  induction PF; cbn [deduction_nodes proof_nodes]; try lia.
+  - destruct (B.decide (p = A)); lia.
+  - destruct (L.in_dec dec A (ps1 ++ ps2)); lia.
+  - destruct (L.in_dec dec A ps); lia.
+Qed.
+
+Lemma deduction_nodes_upper (ps : list (frm L)) (B : frm L) (PF : proof ps B)
+  : deduction_nodes PF + 8 <= 13 * proof_nodes PF.
+Proof.
+  induction PF; cbn [deduction_nodes proof_nodes]; try lia.
+  - destruct (B.decide (p = A)); lia.
+  - pose proof (proof_nodes_positive _ _ PF1) as POS1.
+    pose proof (proof_nodes_positive _ _ PF2) as POS2.
+    destruct (L.in_dec dec A (ps1 ++ ps2)); lia.
+  - pose proof (proof_nodes_positive _ _ PF) as POS.
+    destruct (L.in_dec dec A ps); lia.
+Qed.
+
+Lemma deduction_nodes_unused (ps : list (frm L)) (B : frm L) (PF : proof ps B)
+  (NOT_IN : ~ L.In A ps)
+  : deduction_nodes PF = proof_nodes PF + 2.
+Proof.
+  destruct PF; cbn [deduction_nodes proof_nodes]; try reflexivity.
+  - destruct (B.decide (p = A)) as [EQ | NE].
+    + exfalso. apply NOT_IN. simpl. now left.
+    + reflexivity.
+  - destruct (L.in_dec dec A (ps1 ++ ps2)) as [USED | UNUSED]; [contradiction | reflexivity].
+  - destruct (L.in_dec dec A ps) as [USED | UNUSED]; [contradiction | reflexivity].
+Qed.
+
 End DEDUCTION.
 
 Definition hproof_deduction (Gamma : list (frm L)) (A : frm L) (p : frm L) (PF : hproof (A :: Gamma) p)
@@ -902,6 +1040,28 @@ Defined.
 
 Definition hproof_cut (Gamma : list (frm L)) (A : frm L) (p : frm L) (PF : hproof (A :: Gamma) p) : hproof Gamma A -> hproof Gamma p :=
   hproof_mp Gamma _ _ (hproof_deduction Gamma A p PF).
+
+Definition hproof_deduction_nodes (A : frm L) (Gamma : list (frm L)) (B : frm L) (PF : hproof Gamma B) : nat :=
+  deduction_nodes A (fst (projT2 PF)).
+
+Corollary hproof_deduction_nodes_spec (Gamma : list (frm L)) (A : frm L) (B : frm L) (PF : hproof (A :: Gamma) B)
+  : hproof_nodes (hproof_deduction Gamma A B PF) = hproof_deduction_nodes A (A :: Gamma) B PF.
+Proof.
+  destruct PF as (ps & pf & INCL). apply deduction_nodes_spec.
+Qed.
+
+Corollary hproof_nodes_cut (Gamma : list (frm L)) (A : frm L) (B : frm L) (PF : hproof (A :: Gamma) B) (PF' : hproof Gamma A)
+  : hproof_nodes (hproof_cut Gamma A B PF PF') = hproof_deduction_nodes A (A :: Gamma) B PF + hproof_nodes PF' + 1.
+Proof.
+  unfold hproof_cut. rewrite hproof_nodes_mp, hproof_deduction_nodes_spec. lia.
+Qed.
+
+Corollary hproof_deduction_nodes_weaken (Gamma : list (frm L)) (Gamma' : list (frm L)) (A : frm L) (B : frm L) (PF : hproof Gamma B)
+  (INCL : L.incl Gamma Gamma')
+  : hproof_deduction_nodes A Gamma' B (hproof_weaken Gamma Gamma' B INCL PF) = hproof_deduction_nodes A Gamma B PF.
+Proof.
+  destruct PF as (ps & pf & SUB). reflexivity.
+Qed.
 
 Definition _hproof_extend (Gamma : list (frm L)) (A : frm L) (p : frm L) : hproof Gamma p -> hproof (A :: Gamma) p :=
   hproof_weaken Gamma (A :: Gamma) p (L.incl_tl _ (L.incl_refl Gamma)).
@@ -1870,6 +2030,69 @@ Proof.
               end; subst; eauto 9 using isSubformulaInstance, L.in_or_app.
 Qed.
 
+(** An atomic head is either a relation symbol or logical equality. Unlike
+    function and constant symbols in the arguments, it survives instantiation. *)
+Section HEAD.
+
+Context (a : option L.(relation_symbols)).
+
+Fixpoint occurs_atom_head (phi : frm L) : Prop :=
+  match phi with
+  | Rel_frm R _ => a = Some R
+  | Eqn_frm _ _ => a = None
+  | Neg_frm psi | All_frm _ psi => occurs_atom_head psi
+  | Imp_frm psi psi' => occurs_atom_head psi \/ occurs_atom_head psi'
+  end.
+
+Lemma occurs_atom_head_subst (s : subst L) (phi : frm L)
+  : occurs_atom_head (subst_frm s phi) <-> occurs_atom_head phi.
+Proof.
+  revert s. induction phi; intros s; rewrite subst_frm_unfold; simpl; try reflexivity.
+  - apply IHphi.
+  - now rewrite IHphi1, IHphi2.
+  - apply IHphi.
+Qed.
+
+Lemma subformula_instance_occurs (phi : frm L) (psi : frm L)
+  (SUB : isSubformulaInstance phi psi)
+  (OCC : occurs_atom_head phi)
+  : occurs_atom_head psi.
+Proof.
+  induction SUB; simpl; auto.
+  now rewrite occurs_atom_head_subst in IHSUB.
+Qed.
+
+End HEAD.
+
+Theorem lk_cutfree_occurs (n : nat) (Gamma : list (frm L)) (Delta : list (frm L)) (PF : lk_proof false n Gamma Delta) (phi : frm L) (a : option L.(relation_symbols))
+  (MEM : L.In phi (lk_formulae PF))
+  (OCC : occurs_atom_head a phi)
+  : exists psi : frm L, L.In psi (Gamma ++ Delta) /\ occurs_atom_head a psi.
+Proof.
+  obtain (psi & IN & SUB) with MEM by lk_cutfree_subformula_property.
+  exists psi. split; [exact IN | now apply subformula_instance_occurs with (phi := phi)].
+Qed.
+
+Corollary lk_cutfree_equality_free (n : nat) (Gamma : list (frm L)) (Delta : list (frm L)) (PF : lk_proof false n Gamma Delta)
+  (FREE : forall psi, L.In psi (Gamma ++ Delta) -> ~ occurs_atom_head None psi)
+  : forall phi, L.In phi (lk_formulae PF) -> ~ occurs_atom_head None phi.
+Proof.
+  intros phi MEM OCC. obtain (psi & IN & OCC') with MEM OCC by lk_cutfree_occurs.
+  exact (FREE psi IN OCC').
+Qed.
+
+Context {function_symbols_hasEqDec : hasEqDec L.(function_symbols)}.
+Context {constant_symbols_hasEqDec : hasEqDec L.(constant_symbols)}.
+Context {relation_symbols_hasEqDec : hasEqDec L.(relation_symbols)}.
+
+Corollary lk_cut_elimination_occurs (n : nat) (Gamma : list (frm L)) (Delta : list (frm L)) (PF : lk_proof true n Gamma Delta) (phi : frm L) (a : option L.(relation_symbols))
+  (MEM : L.In phi (lk_formulae (projT2 (lk_cut_elimination n Gamma Delta PF))))
+  (OCC : occurs_atom_head a phi)
+  : exists psi : frm L, L.In psi (Gamma ++ Delta) /\ occurs_atom_head a psi.
+Proof.
+  exact (lk_cutfree_occurs _ _ _ _ phi a MEM OCC).
+Qed.
+
 End SUBFORMULAE.
 
 Section RAW_SEMANTICS.
@@ -1981,6 +2204,8 @@ Section AXIOMS.
 
 Context {L : language}.
 
+#[local] Abbreviation varcouples := (varcouples (L := L)).
+
 Definition _eq_axm_open (c : eq_axm L) : frm L :=
   match c with
   | EqnRefl => Eqn_frm (Var_trm 0) (Var_trm 0)
@@ -2029,6 +2254,96 @@ Proof.
   - apply EQN_FUN.
   - apply EQN_REL.
 Defined.
+
+Lemma proof_nodes_close (A : frm L) (PF : proof [] A) (xs : list ivar)
+  : proof_nodes (_close_proof A PF xs) = proof_nodes PF + L.length xs.
+Proof.
+  induction xs as [ | x xs IH].
+  - cbn [_close_proof L.length]. now rewrite Nat.add_0_r.
+  - change (S (proof_nodes (_close_proof A PF xs)) = proof_nodes PF + S (L.length xs)).
+    rewrite IH. lia.
+Qed.
+
+Definition eq_axm_nodes (c : eq_axm L) : nat :=
+  S (L.length (L.nodup ivar_hasEqDec (fvs_frm (_eq_axm_open c)))).
+
+Corollary eq_axm_nodes_spec (c : eq_axm L)
+  : proof_nodes (eq_axm_proof c) = eq_axm_nodes c.
+Proof.
+  unfold eq_axm_proof, eq_axm_frm, closed_frm. rewrite proof_nodes_close. destruct c; reflexivity.
+Qed.
+
+Corollary eq_axm_nodes_refl
+  : eq_axm_nodes (@EqnRefl L) = 2.
+Proof.
+  reflexivity.
+Qed.
+
+Corollary eq_axm_nodes_sym
+  : eq_axm_nodes (@EqnSym L) = 3.
+Proof.
+  reflexivity.
+Qed.
+
+Corollary eq_axm_nodes_trans
+  : eq_axm_nodes (@EqnTrans L) = 4.
+Proof.
+  reflexivity.
+Qed.
+
+Corollary _lt_next_pair (n : nat) (x : ivar)
+  : x < 2 * S n <-> n + n = x \/ S (n + n) = x \/ x < 2 * n.
+Proof.
+  lia.
+Qed.
+
+Lemma _varcouples_fvs (n : nat) (x : ivar)
+  : L.In x (fvs_trms (fst (varcouples n)) ++ fvs_trms (snd (varcouples n))) <-> x < 2 * n.
+Proof.
+  induction n as [ | n IH].
+  - simpl. rewrite fvs_trms_unfold. simpl. lia.
+  - rewrite _lt_next_pair. simpl. destruct (varcouples n) as [ts ts'].
+    simpl in IH |- *. rewrite fvs_trms_unfold, fvs_trms_unfold with (ts := S_trms _ _ ts').
+    rewrite fvs_trm_unfold, fvs_trm_unfold with (t := Var_trm (S (n + n))).
+    simpl. rewrite L.in_app_iff in IH |- *. simpl. tauto.
+Qed.
+
+Lemma _eqns_imp_fvs (n : nat) (phi : frm L) (x : ivar)
+  : L.In x (fvs_frm (eqns_imp phi n)) <-> x < 2 * n \/ L.In x (fvs_frm phi).
+Proof.
+  induction n as [ | n IH].
+  - simpl. intuition lia.
+  - rewrite _lt_next_pair. simpl. rewrite fvs_trm_unfold, fvs_trm_unfold with (t := Var_trm (S (n + n))).
+    simpl in IH |- *. rewrite IH. tauto.
+Qed.
+
+Lemma _eqns_imp_count (n : nat) (phi : frm L)
+  (BODY : forall x, L.In x (fvs_frm phi) <-> x < 2 * n)
+  : L.length (L.nodup ivar_hasEqDec (fvs_frm (eqns_imp phi n))) = 2 * n.
+Proof.
+  assert (EQ : forall x, L.In x (L.nodup ivar_hasEqDec (fvs_frm (eqns_imp phi n))) <-> L.In x (L.seq 0 (2 * n))).
+  { intros x. rewrite L.nodup_In, _eqns_imp_fvs, BODY, L.in_seq. lia. }
+  transitivity (L.length (L.seq 0 (2 * n))); [ | apply L.length_seq].
+  apply Nat.le_antisymm.
+  - apply L.NoDup_incl_length; [apply L.NoDup_nodup | ].
+    intros x IN. now rewrite <- EQ.
+  - apply L.NoDup_incl_length; [apply L.seq_NoDup | ].
+    intros x IN. now rewrite EQ.
+Qed.
+
+Corollary eq_axm_nodes_fun (f : L.(function_symbols))
+  : eq_axm_nodes (EqnFun f) = S (2 * L.(function_arity_table) f).
+Proof.
+  unfold eq_axm_nodes. simpl. unfold Fun_eqAxm. f_equal. apply _eqns_imp_count.
+  intros x. rewrite <- _varcouples_fvs. now destruct (varcouples (L.(function_arity_table) f)).
+Qed.
+
+Corollary eq_axm_nodes_rel (R : L.(relation_symbols))
+  : eq_axm_nodes (EqnRel R) = S (2 * L.(relation_arity_table) R).
+Proof.
+  unfold eq_axm_nodes. simpl. unfold Rel_eqAxm. f_equal. apply _eqns_imp_count.
+  intros x. rewrite <- _varcouples_fvs. now destruct (varcouples (L.(relation_arity_table) R)).
+Qed.
 
 Definition lk_bot_l (Gamma : list (frm L)) (Delta : list (frm L)) (BOT : L.In Bot_frm Gamma) (REFL : L.In (eq_axm_frm EqnRefl) Gamma)
   : lk_tree false Gamma Delta.
@@ -2307,12 +2622,12 @@ Section REMOVE_AXIOMS.
 
 Context (ps : list (frm L)) (A : frm L).
 
-Fixpoint _discharge (cs : list (eq_axm L)) (PF : hproof (ps ++ L.map eq_axm_frm cs) A) {struct cs}
+Fixpoint discharge (cs : list (eq_axm L)) (PF : hproof (ps ++ L.map eq_axm_frm cs) A) {struct cs}
   : hproof ps A.
 Proof.
   destruct cs as [ | c cs].
   - eapply hproof_weaken; [ | exact PF]. simpl. rewrite L.app_nil_r. apply L.incl_refl.
-  - apply _discharge with (cs := cs). apply hproof_cut with (A := eq_axm_frm c).
+  - apply discharge with (cs := cs). apply hproof_cut with (A := eq_axm_frm c).
     + eapply hproof_weaken; [ | exact PF].
       intros p IN. simpl in IN |- *. rewrite L.in_app_iff in IN |- *. simpl in IN. tauto.
     + apply hproof_axiom. apply eq_axm_proof.
@@ -2321,7 +2636,7 @@ Defined.
 End REMOVE_AXIOMS.
 
 Definition lk_to_hilbert (CUT : bool) (n : nat) (ps : list (frm L)) (cs : list (eq_axm L)) (A : frm L) (PF : lk_proof CUT n (ps ++ L.map eq_axm_frm cs) [A]) : hproof ps A :=
-  _discharge ps A cs (nd_to_hilbert _ _ (lk_single_to_nd CUT n _ _ PF)).
+  discharge ps A cs (nd_to_hilbert _ _ (lk_single_to_nd CUT n _ _ PF)).
 
 Theorem lk_proves_iff_proves' (Gamma : ensemble (frm L)) (A : frm L)
   : lk_proves Gamma A <-> Gamma ⊢ A.
@@ -2338,6 +2653,74 @@ Proof.
     destruct IN as [IN | (c & <- & IN)].
     + left. now apply INCL.
     + right. now apply isEqAxm_intro with (c := c).
+Qed.
+
+Corollary hproof_nodes_discharge_nil (ps : list (frm L)) (A : frm L) (PF : hproof (ps ++ L.map eq_axm_frm []) A)
+  : hproof_nodes (discharge ps A [] PF) = hproof_nodes PF.
+Proof.
+  cbn [discharge]. apply hproof_nodes_weaken.
+Qed.
+
+Corollary lk_to_hilbert_nil_nodes (CUT : bool) (n : nat) (ps : list (frm L)) (A : frm L) (PF : lk_proof CUT n (ps ++ L.map eq_axm_frm []) [A])
+  : hproof_nodes (lk_to_hilbert CUT n ps [] A PF) = hproof_nodes (nd_to_hilbert _ _ (lk_single_to_nd CUT n _ _ PF)).
+Proof.
+  apply hproof_nodes_discharge_nil.
+Qed.
+
+Lemma lk_package_nil_nodes (CUT : bool) (ps : list (frm L)) (A : frm L) (PKG : sigT (fun cs : list (eq_axm L) => lk_tree CUT (ps ++ L.map eq_axm_frm cs) [A]))
+  (NIL : projT1 PKG = [])
+  : hproof_nodes (let '(@existT _ _ cs (@existT _ _ n pf)) := PKG in lk_to_hilbert CUT n ps cs A pf) = (let '(@existT _ _ cs (@existT _ _ n pf)) := PKG in hproof_nodes (nd_to_hilbert _ _ (lk_single_to_nd CUT n _ _ pf))).
+Proof.
+  destruct PKG as (cs & n & pf). change (cs = []) in NIL. subst cs.
+  apply lk_to_hilbert_nil_nodes.
+Qed.
+
+Corollary hproof_nodes_discharge_singleton (ps : list (frm L)) (B : frm L) (c : eq_axm L) (PF : hproof (ps ++ L.map eq_axm_frm [c]) B)
+  : hproof_nodes (discharge ps B [c] PF) = hproof_deduction_nodes (eq_axm_frm c) (ps ++ L.map eq_axm_frm [c]) B PF + eq_axm_nodes c + 1.
+Proof.
+  cbn [discharge]. rewrite hproof_nodes_weaken, hproof_nodes_cut, hproof_deduction_nodes_weaken, hproof_nodes_axiom, eq_axm_nodes_spec. reflexivity.
+Qed.
+
+Theorem hproof_nodes_discharge_lower (ps : list (frm L)) (B : frm L) (cs : list (eq_axm L)) (PF : hproof (ps ++ L.map eq_axm_frm cs) B)
+  : hproof_nodes PF + L.fold_right (fun c => Nat.add (eq_axm_nodes c + 3)) 0 cs <= hproof_nodes (discharge ps B cs PF).
+Proof.
+  induction cs as [ | c cs IH].
+  - rewrite hproof_nodes_discharge_nil. simpl. lia.
+  - cbn [discharge L.fold_right]. eapply Nat.le_trans; [ | apply IH].
+    rewrite hproof_nodes_cut, hproof_deduction_nodes_weaken, hproof_nodes_axiom, eq_axm_nodes_spec.
+    unfold hproof_deduction_nodes, hproof_nodes.
+    pose proof (deduction_nodes_lower (eq_axm_frm c) _ _ (fst (projT2 PF))) as LOWER. lia.
+Qed.
+
+Corollary hproof_nodes_discharge_singleton_lower (ps : list (frm L)) (B : frm L) (c : eq_axm L) (PF : hproof (ps ++ L.map eq_axm_frm [c]) B)
+  : hproof_nodes PF + eq_axm_nodes c + 3 <= hproof_nodes (discharge ps B [c] PF).
+Proof.
+  pose proof (hproof_nodes_discharge_lower ps B [c] PF) as LOWER. cbn [L.fold_right] in LOWER. lia.
+Qed.
+
+Lemma hproof_nodes_discharge_singleton_upper (ps : list (frm L)) (B : frm L) (c : eq_axm L) (PF : hproof (ps ++ L.map eq_axm_frm [c]) B)
+  : hproof_nodes (discharge ps B [c] PF) + 7 <= 13 * hproof_nodes PF + eq_axm_nodes c.
+Proof.
+  rewrite hproof_nodes_discharge_singleton.
+  destruct PF as (qs & pf & INCL).
+  pose proof (deduction_nodes_upper (eq_axm_frm c) qs B pf) as UPPER.
+  unfold hproof_nodes, hproof_deduction_nodes. simpl. lia.
+Qed.
+
+Lemma hproof_nodes_discharge_unused (ps : list (frm L)) (B : frm L) (c : eq_axm L) (PF : hproof (ps ++ L.map eq_axm_frm [c]) B)
+  (NOT_IN : ~ L.In (eq_axm_frm c) (projT1 PF))
+  : hproof_nodes (discharge ps B [c] PF) = hproof_nodes PF + eq_axm_nodes c + 3.
+Proof.
+  rewrite hproof_nodes_discharge_singleton. unfold hproof_deduction_nodes.
+  rewrite deduction_nodes_unused by exact NOT_IN. unfold hproof_nodes. lia.
+Qed.
+
+Lemma lk_package_singleton_nodes (CUT : bool) (ps : list (frm L)) (A : frm L) (c : eq_axm L) (PKG : sigT (fun cs : list (eq_axm L) => lk_tree CUT (ps ++ L.map eq_axm_frm cs) [A]))
+  (SINGLETON : projT1 PKG = [c])
+  : hproof_nodes (let '(@existT _ _ cs (@existT _ _ n pf)) := PKG in lk_to_hilbert CUT n ps cs A pf) = (let '(@existT _ _ cs (@existT _ _ n pf)) := PKG in hproof_deduction_nodes (eq_axm_frm c) (ps ++ L.map eq_axm_frm cs) A (nd_to_hilbert _ _ (lk_single_to_nd CUT n _ _ pf))) + eq_axm_nodes c + 1.
+Proof.
+  destruct PKG as (cs & n & pf). change (cs = [c]) in SINGLETON. subst cs.
+  apply hproof_nodes_discharge_singleton.
 Qed.
 
 End BACKWARD.

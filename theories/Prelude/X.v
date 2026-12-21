@@ -926,6 +926,12 @@ Definition sn_inv (x : A) (H_sn : sn R x) : forall x' : A, R x x' -> sn R x' :=
   | sn_intro _ _ sn_inv => sn_inv
   end.
 
+Definition sn_rtc_inv (x : A) (x' : A) (STEPS : rtc R x x') (H_sn : sn R x) : sn R x'.
+Proof.
+  induction STEPS as [ | y z STEPS IH STEP]; [exact H_sn | ].
+  exact (sn_inv y IH z STEP).
+Defined.
+
 Fixpoint sn_guard {x : A} (n : nat) (H_sn : sn R x) {struct n} : sn R x :=
   match n with
   | O => H_sn
@@ -948,7 +954,7 @@ Fixpoint sn_intro_deferred_generator (log_depth : nat) (NEXT : forall x : A, (un
   | S n => fun x : A => fun NORMAL : unit -> sn R x => sn_intro R x (fun x' : A => fun STEP : R x x' => sn_intro_deferred_generator n (sn_intro_deferred_generator n NEXT) x' (fun _ : unit => sn_inv x (NORMAL tt) x' STEP))
   end.
 
-Definition sn_intro_deferred (log_depth : nat) {x : A} : (unit -> sn R x) -> sn R x :=
+Definition sn_intro_deferred {x : A} (log_depth : nat) : (unit -> sn R x) -> sn R x :=
   sn_intro_deferred_generator log_depth (fun x' : A => fun NORMAL' : unit -> sn R x' => NORMAL' tt) x.
 
 #[local] Abbreviation flip_R := (fun x' : A => fun x : A => R x x').
@@ -1518,6 +1524,35 @@ Proof.
   induction EVALUATES as [x result STOP | x x' result STEP REST IH]; econs; intros x'' NEXT; unfold step_relation in NEXT.
   - congruence.
   - rewrite STEP in NEXT. injection NEXT as <-. exact IH.
+Qed.
+
+Lemma evaluates_after_step (x : A) (x' : A) (result : A')
+  (STEP : step x = inl x')
+  (RUN : evaluates x result)
+  : evaluates x' result.
+Proof.
+  inv RUN.
+  - congruence.
+  - rewrite STEP in NEXT. injection NEXT as <-. exact REST.
+Qed.
+
+Lemma evaluates_after_steps (x : A) (x' : A) (result : A')
+  (STEPS : rtc step_relation x x')
+  (RUN : evaluates x result)
+  : evaluates x' result.
+Proof.
+  induction STEPS as [ | x' x'' STEPS IH STEP].
+  - exact RUN.
+  - eapply evaluates_after_step; [exact STEP | exact IH].
+Qed.
+
+Lemma evaluates_before_steps (x : A) (x' : A) (result : A')
+  (STEPS : rtc step_relation x x')
+  (RUN : evaluates x' result)
+  : evaluates x result.
+Proof.
+  induction STEPS as [ | x' x'' STEPS IH STEP]; [exact RUN | ].
+  apply IH. eapply evaluates_next; [exact STEP | exact RUN].
 Qed.
 
 End ITERATION.

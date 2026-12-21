@@ -1479,6 +1479,278 @@ Definition factor (r : row) : Z :=
 Definition modulus : list row -> Z :=
   fold_right (fun r => Z.lcm (factor r)) 1.
 
+Definition period (a : Z) (b : Z) : Z :=
+  a / Z.gcd a (Z.abs b).
+
+Definition column_modulus (rs : list row) (j : nat) : Z :=
+  fold_right (fun r => Z.lcm (period (factor r) (nth j (tl r.(coeff)) 0))) 1 rs.
+
+Definition accumulate_periods (a : Z) : list Z -> list Z -> list Z :=
+  fix go (bs : list Z) (ds : list Z) {struct ds} : list Z :=
+    match ds, bs with
+    | [], _ => []
+    | d :: ds', [] => Z.lcm (period a 0) d :: go [] ds'
+    | d :: ds', b :: bs' => Z.lcm (period a b) d :: go bs' ds'
+    end.
+
+Definition column_moduli (n : nat) : list row -> list Z :=
+  fold_right (fun r => accumulate_periods (factor r) (tl r.(coeff))) (repeat 1 n).
+
+Definition uniform_policy (n : nat) (rs : list row) : list Z :=
+  repeat (modulus rs) n.
+
+Variant valid_moduli (n : nat) (rs : list row) (ds : list Z) : Prop :=
+  | valid_moduli_intro
+      (LENGTH : length ds = n)
+      (POS : Forall (Z.lt 0) ds)
+      (DIVIDES : forall r : row, In r rs -> Forall2 (fun d => fun b => (factor r | b * d)) ds (tl r.(coeff)))
+      : valid_moduli n rs ds.
+
+Corollary _lcm_positive (a : Z) (b : Z)
+  (POS : 0 < a)
+  (POS' : 0 < b)
+  : 0 < Z.lcm a b.
+Proof.
+  pose proof (Z.lcm_nonneg a b) as LE. pose proof (Z.lcm_eq_0 a b) as ZERO. lia.
+Qed.
+
+Lemma modulus_positive (rs : list row)
+  : 0 < modulus rs.
+Proof.
+  induction rs as [ | r rs IH]; [reflexivity | ].
+  change (0 < Z.lcm (factor r) (modulus rs)).
+  apply _lcm_positive; [ | exact IH]. unfold factor. lia.
+Qed.
+
+Lemma modulus_divides (rs : list row) (r : row)
+  (IN : In r rs)
+  : (factor r | modulus rs).
+Proof.
+  induction rs as [ | r' rs IH]; [contradiction | ].
+  change (factor r | Z.lcm (factor r') (modulus rs)).
+  destruct IN as [<- | IN]; [apply Z.divide_lcm_l | ].
+  apply Z.divide_trans with (m := modulus rs); [now apply IH | apply Z.divide_lcm_r].
+Qed.
+
+Lemma normalized_width (n : nat) (rs : list row)
+  (WIDTH : width n rs)
+  : width n (normalized rs).
+Proof.
+  intros a IN. unfold normalized in IN. rewrite in_map_iff in IN. destruct IN as (r & <- & IN).
+  rewrite normalize_width. now apply WIDTH.
+Qed.
+
+Corollary tail_length (n : nat) (r : row)
+  (WIDTH : length r.(coeff) = S n)
+  : length (tl r.(coeff)) = n.
+Proof.
+  destruct r as [[ | a xs] b]; [discriminate | ]. simpl in *. now injection WIDTH.
+Qed.
+
+Lemma factor_spec (r : row)
+  : 0 < factor r /\ (factor r | head r) /\ -1 <= head r / factor r <= 1.
+Proof.
+  unfold factor. destruct (Z.lt_trichotomy (head r) 0) as [NEG | [ZERO | POS]].
+  - rewrite Z.abs_neq by lia. rewrite Z.max_r by lia.
+    assert (EQ : head r / - head r = -1).
+    { replace (head r) with (-1 * - head r) at 1 by ring. apply Z.div_mul. lia. }
+    rewrite EQ.
+    splits; try lia. exists (-1). ring.
+  - rewrite ZERO. splits; try reflexivity; [apply Z.divide_0_r | | ]; now compute.
+  - rewrite Z.abs_eq by lia. rewrite Z.max_r by lia. rewrite Z.div_same by lia.
+    splits; [lia | apply Z.divide_refl | lia | lia].
+Qed.
+
+Lemma period_positive (a : Z) (b : Z)
+  (POS : 0 < a)
+  : 0 < period a b.
+Proof.
+  unfold period. rewrite Z.gcd_abs_r. apply Z.div_str_pos. split.
+  - pose proof (Z.gcd_nonneg a b) as LE. pose proof (Z.gcd_eq_0_l a b) as ZERO. lia.
+  - apply Z.divide_pos_le; [exact POS | apply Z.gcd_divide_l].
+Qed.
+
+(** A step of size t in a tail variable with coefficient b preserves
+    divisibility by the leading factor a precisely at multiples of
+    this period. No sign restriction on b or t is needed. *)
+Theorem period_spec (a : Z) (b : Z) (t : Z)
+  (POS : 0 < a)
+  : (period a b | t) <-> (a | b * t).
+Proof.
+  unfold period. rewrite Z.gcd_abs_r. pose proof (Z.gcd_eq_0_l a b) as ZERO.
+  set (g := Z.gcd a b) in *. assert (NZ : g ≠ 0) by lia.
+  assert (FIRST : a = g * (a / g)).
+  { rewrite Z.div_exact, Z.mod_divide by exact NZ. apply Z.gcd_divide_l. }
+  assert (SECOND : b = g * (b / g)).
+  { rewrite Z.div_exact, Z.mod_divide by exact NZ. apply Z.gcd_divide_r. }
+  rewrite FIRST at 2. rewrite SECOND. rewrite <- Z.mul_assoc, Z.mul_divide_cancel_l by exact NZ.
+  split; [apply Z.divide_mul_r | ]. intros DIV. apply Z.gauss with (m := b / g); [exact DIV | ].
+  now apply Z.gcd_div_gcd.
+Qed.
+
+Corollary period_divides (a : Z) (b : Z)
+  (POS : 0 < a)
+  : (period a b | a).
+Proof.
+  now rewrite period_spec by exact POS; apply Z.divide_mul_r; apply Z.divide_refl.
+Qed.
+
+Lemma period_one (a : Z) (b : Z)
+  (POS : 0 < a)
+  (DIV : (a | b))
+  : period a b = 1.
+Proof.
+  pose proof (period_positive a b POS) as LT. apply Z.divide_1_r_nonneg; [lia | ].
+  now rewrite period_spec, Z.mul_1_r.
+Qed.
+
+Corollary period_zero (a : Z)
+  (POS : 0 < a)
+  : period a 0 = 1.
+Proof.
+  apply period_one; [exact POS | apply Z.divide_0_r].
+Qed.
+
+Corollary period_zero_head (r : row) (b : Z)
+  (ZERO : head r = 0)
+  : period (factor r) b = 1.
+Proof.
+  unfold factor. rewrite ZERO. apply period_one; [reflexivity | apply Z.divide_1_l].
+Qed.
+
+Lemma column_modulus_positive (rs : list row) (j : nat)
+  : 0 < column_modulus rs j.
+Proof.
+  induction rs as [ | r rs IH]; [reflexivity | ].
+  change (0 < Z.lcm (period (factor r) (nth j (tl r.(coeff)) 0)) (column_modulus rs j)).
+  pose proof (factor_spec r) as (POS & _).
+  apply _lcm_positive; [ | exact IH]. now apply period_positive.
+Qed.
+
+Theorem column_modulus_spec (rs : list row) (j : nat) (t : Z)
+  : (column_modulus rs j | t) <-> forall r, In r rs -> (factor r | nth j (tl r.(coeff)) 0 * t).
+Proof.
+  induction rs as [ | r rs IH].
+  - split.
+    + intros _ r IN. contradiction.
+    + intros _. apply Z.divide_1_l.
+  - change ((Z.lcm (period (factor r) (nth j (tl r.(coeff)) 0)) (column_modulus rs j) | t) <-> forall a, In a (r :: rs) -> (factor a | nth j (tl a.(coeff)) 0 * t)).
+    pose proof (factor_spec r) as (POS & _).
+    split.
+    + intros DIV r' [<- | IN].
+      * rewrite <- period_spec by exact POS. eapply Z.divide_trans; [apply Z.divide_lcm_l | exact DIV].
+      * assert (REST : (column_modulus rs j | t)).
+        { eapply Z.divide_trans; [apply Z.divide_lcm_r | exact DIV]. }
+        rewrite IH in REST. now apply REST.
+    + intros ALL. apply Z.lcm_least.
+      * rewrite period_spec by exact POS. apply ALL. now left.
+      * rewrite IH. intros r' IN. apply ALL. now right.
+Qed.
+
+Corollary column_modulus_divides (rs : list row) (j : nat)
+  : (column_modulus rs j | modulus rs).
+Proof.
+  rewrite column_modulus_spec. intros r IN. apply Z.divide_mul_r. now apply modulus_divides.
+Qed.
+
+Corollary accumulate_periods_length (a : Z) (bs : list Z) (ds : list Z)
+  : length (accumulate_periods a bs ds) = length ds.
+Proof.
+  revert bs. induction ds as [ | d ds IH]; intros [ | b bs]; simpl; auto.
+Qed.
+
+Lemma accumulate_periods_nth (a : Z) (bs : list Z) (ds : list Z) (j : nat)
+  (INDEX : (j < length ds)%nat)
+  : nth j (accumulate_periods a bs ds) 1 = Z.lcm (period a (nth j bs 0)) (nth j ds 1).
+Proof.
+  revert bs j INDEX. induction ds as [ | d ds IH]; intros [ | b bs] [ | j] INDEX; simpl in *; try lia; try reflexivity.
+  - rewrite IH by lia. now destruct j.
+  - apply IH. lia.
+Qed.
+
+Lemma column_moduli_length (n : nat) (rs : list row)
+  : length (column_moduli n rs) = n.
+Proof.
+  induction rs as [ | r rs IH]; [apply repeat_length | ].
+  cbn [column_moduli fold_right]. now rewrite accumulate_periods_length.
+Qed.
+
+Theorem column_moduli_nth (n : nat) (rs : list row) (j : nat)
+  (INDEX : (j < n)%nat)
+  : nth j (column_moduli n rs) 1 = column_modulus rs j.
+Proof.
+  induction rs as [ | r rs IH]; [apply nth_repeat | ].
+  change (nth j (accumulate_periods (factor r) (tl r.(coeff)) (column_moduli n rs)) 1 = column_modulus (r :: rs) j).
+  rewrite accumulate_periods_nth by now rewrite column_moduli_length. now rewrite IH.
+Qed.
+
+Lemma column_moduli_bound (n : nat) (rs : list row)
+  : Forall (fun d => 0 < d <= modulus rs) (column_moduli n rs).
+Proof.
+  rewrite Forall_forall. intros d IN. pose proof (In_nth _ _ 1 IN) as INDEX.
+  destruct INDEX as (j & INDEX & <-). rewrite column_moduli_length in INDEX. rewrite column_moduli_nth by exact INDEX.
+  split; [apply column_modulus_positive | ]. apply Z.divide_pos_le; [apply modulus_positive | apply column_modulus_divides].
+Qed.
+
+Corollary column_moduli_positive (n : nat) (rs : list row)
+  : Forall (Z.lt 0) (column_moduli n rs).
+Proof.
+  pose proof (column_moduli_bound n rs) as ALL. rewrite Forall_forall in ALL |- *.
+  intros d IN. exact (proj1 (ALL d IN)).
+Qed.
+
+Lemma _scaled_divisibility (a : Z) (ds : list Z) (bs : list Z)
+  (LEN : length ds = length bs)
+  (DIV : forall j : nat, (j < length ds)%nat -> (a | nth j bs 0 * nth j ds 1))
+  : Forall2 (fun d => fun b => (a | b * d)) ds bs.
+Proof.
+  revert bs LEN DIV. induction ds as [ | d ds IH]; intros [ | b bs] LEN DIV; try discriminate; econs.
+  - exact (DIV O (Nat.lt_0_succ _)).
+  - apply IH; [now injection LEN | ]. intros j LT. apply DIV with (j := S j). simpl. lia.
+Qed.
+
+Theorem column_moduli_valid (n : nat) (rs : list row)
+  (WIDTH : width (S n) rs)
+  : valid_moduli n rs (column_moduli n rs).
+Proof.
+  econs; [apply column_moduli_length | apply column_moduli_positive | ].
+  intros r IN. apply _scaled_divisibility.
+  - now rewrite column_moduli_length, tail_length with (WIDTH := WIDTH r IN).
+  - intros j LT. rewrite column_moduli_length in LT. rewrite column_moduli_nth by exact LT.
+    pose proof (Z.divide_refl (column_modulus rs j)) as DIV. rewrite column_modulus_spec in DIV. now apply DIV.
+Qed.
+
+Corollary _repeat_divides (a : Z) (d : Z) (bs : list Z)
+  (DIV : (a | d))
+  : Forall2 (fun d' => fun b => (a | b * d')) (repeat d (length bs)) bs.
+Proof.
+  induction bs as [ | b bs IH]; econs; [now apply Z.divide_mul_r | exact IH].
+Qed.
+
+Theorem uniform_policy_valid (n : nat) (rs : list row)
+  (WIDTH : width (S n) rs)
+  : valid_moduli n rs (uniform_policy n rs).
+Proof.
+  unfold uniform_policy. econs; [apply repeat_length | | ].
+  - apply L.Forall_repeat. apply modulus_positive.
+  - intros r IN. obtain LEN with IN by WIDTH. rewrite <- tail_length with (WIDTH := LEN).
+    obtain DIV with IN by modulus_divides. now apply _repeat_divides.
+Qed.
+
+Definition scale_by (ds : list Z) (bs : list Z) : list Z :=
+  map (fun '(d, b) => d * b) (combine ds bs).
+
+Fixpoint residues_by (ds : list Z) {struct ds} : list (list Z) :=
+  match ds with
+  | [] => [[]]
+  | d :: ds' =>
+    let rems := residues_by ds' in
+    flat_map (fun i => map (cons (Z.of_nat i)) rems) (seq O (Z.to_nat d))
+  end.
+
+Definition inflate_by (ds : list Z) (rem : list Z) (qs : list Z) : list Z :=
+  weighted 1 1 rem (scale_by ds qs).
+
 Definition residues (d : Z) : nat -> list (list Z) :=
   fix go (n : nat) : list (list Z) :=
     match n with
@@ -1518,37 +1790,14 @@ Definition check_all {A : Type} {A' : Type} (f : A -> A' -> bool) : list A -> li
     | _, _ => false
     end.
 
-Fixpoint check_tree (n : nat) (rs : list row) (c : tree) {struct n} : bool :=
-  match c with
-  | Trace steps => check_leaf n rs steps
-  | Residues cs =>
-    match n with
-    | O => false
-    | S n' =>
-      let rs' := normalized rs in
-      let d := modulus rs' in
-      check_all (fun rem => check_tree n' (child d rem rs')) (residues d n') cs
-    end
-  end.
+Definition instantiate_by (ds : list Z) (rem : list Z) (r : row) : row :=
+  mkRow (head r :: scale_by ds (tl r.(coeff))) (r.(bound) - dot (tl r.(coeff)) rem).
 
-Definition check_full (natural : bool) (p : formula) (cs : list tree) : bool :=
-  maybe false (fun bs => check_all (check_tree (length (columns p))) bs cs) (prepare natural p).
+Definition reduce_by (ds : list Z) (rem : list Z) (r : row) : row :=
+  let r' := instantiate_by ds rem r in maybe r' id (round (factor r) r').
 
-Lemma residues_spec (d : Z) (n : nat) (rem : list Z)
-  : In rem (residues d n) <-> length rem = n /\ Forall (fun z => 0 <= z < d) rem.
-Proof.
-  revert rem. induction n as [ | n IH]; intros rem.
-  - destruct rem; simpl.
-    + split; intros _; auto.
-    + intuition discriminate.
-  - cbn [residues]. rewrite in_flat_map. split.
-    + intros (i & RANGE & IN). rewrite in_seq in RANGE. rewrite in_map_iff in IN.
-      destruct IN as (rem' & <- & IN). rewrite IH in IN. destruct IN as (LEN & ALL).
-      simpl. rewrite LEN. split; [reflexivity | ]. econs; [lia | exact ALL].
-    + destruct rem as [ | z rem]; [now simpl | ]. intros (LEN & ALL).
-      rewrite Forall_cons_iff in ALL. destruct ALL as (RANGE & ALL). exists (Z.to_nat z).
-      rewrite in_seq, in_map_iff. split; [lia | ]. exists rem. rewrite IH, Z2Nat.id by lia. simpl in LEN. intuition congruence.
-Qed.
+Definition child_by (ds : list Z) (rem : list Z) (rs : list row) : list row :=
+  project (map (reduce_by ds rem) rs).
 
 Lemma project_in (rs : list row) (a : row)
   : In a (project rs) <-> (exists r, In r rs /\ head r = 0 /\ a = drop r) \/ (exists r, exists r', In r rs /\ head r = 1 /\ In r' rs /\ head r' = -1 /\ a = pair r r').
@@ -1564,59 +1813,154 @@ Proof.
       exists r'. rewrite filter_In, Z.eqb_eq. tauto.
 Qed.
 
-Lemma modulus_positive (rs : list row)
-  : 0 < modulus rs.
+Lemma residues_by_spec (ds : list Z) (rem : list Z)
+  : In rem (residues_by ds) <-> Forall2 (fun d => fun z => 0 <= z < d) ds rem.
 Proof.
-  induction rs as [ | r rs IH]; [reflexivity | ].
-  change (0 < Z.lcm (factor r) (modulus rs)).
-  pose proof (Z.lcm_nonneg (factor r) (modulus rs)) as LE.
-  assert (NZ : Z.lcm (factor r) (modulus rs) ≠ 0) by now rewrite Z.lcm_eq_0; unfold factor; lia.
-  lia.
+  revert rem. induction ds as [ | d ds IH]; intros rem.
+  - simpl. split.
+    + intros [<- | IN]; [apply Forall2_nil | contradiction].
+    + intros ALL. inv ALL. now left.
+  - cbn [residues_by]. rewrite in_flat_map. split.
+    + intros (i & RANGE & IN). rewrite in_seq in RANGE. rewrite in_map_iff in IN.
+      destruct IN as (rem' & <- & IN). rewrite IH in IN. econs; [lia | exact IN].
+    + intros ALL. destruct rem as [ | z rem']; inv ALL. exists (Z.to_nat z). rewrite in_seq, in_map_iff. split; [lia | ].
+      exists rem'. rewrite IH, Z2Nat.id by lia. now split.
 Qed.
 
-Lemma modulus_divides (rs : list row) (r : row)
-  (IN : In r rs)
-  : (factor r | modulus rs).
+Corollary residues_by_size (ds : list Z) (rem : list Z)
+  (IN : In rem (residues_by ds))
+  : length rem = length ds.
 Proof.
-  induction rs as [ | r' rs IH]; [contradiction | ].
-  change (factor r | Z.lcm (factor r') (modulus rs)).
-  destruct IN as [<- | IN]; [apply Z.divide_lcm_l | ].
-  apply Z.divide_trans with (m := modulus rs); [now apply IH | apply Z.divide_lcm_r].
+  rewrite residues_by_spec in IN. symmetry. eapply Forall2_length. exact IN.
 Qed.
 
-Lemma normalized_width (n : nat) (rs : list row)
-  (WIDTH : width n rs)
-  : width n (normalized rs).
+Definition residue_count : list Z -> nat :=
+  fold_right (fun d => Nat.mul (Z.to_nat d)) 1%nat.
+
+Lemma residues_by_length (ds : list Z)
+  : length (residues_by ds) = residue_count ds.
 Proof.
-  intros a IN. unfold normalized in IN. rewrite in_map_iff in IN. destruct IN as (r & <- & IN).
-  rewrite normalize_width. now apply WIDTH.
+  induction ds as [ | d ds IH]; [reflexivity | ].
+  unfold residue_count in *. cbn [fold_right residues_by]. rewrite <- IH.
+  rewrite <- length_seq with (start := O) (len := Z.to_nat d) at 2.
+  induction (seq O (Z.to_nat d)) as [ | i is REST]; [reflexivity | ].
+  cbn [flat_map length Nat.mul]. now rewrite length_app, length_map, REST.
 Qed.
 
-Corollary tail_length (n : nat) (r : row)
+Lemma residues_by_nodup (ds : list Z)
+  : NoDup (residues_by ds).
+Proof.
+  induction ds as [ | d ds IH].
+  - econs; [now simpl | econs].
+  - cbn [residues_by]. pose proof (seq_NoDup (Z.to_nat d) O) as NODUP.
+    induction NODUP as [ | i is FRESH NODUP REST]; [econs | ]. simpl. apply NoDup_app.
+    + apply L.NoDup_map_injective_on; [ | exact IH]. intros rem rem' _ _ EQ. congruence.
+    + exact REST.
+    + intros rem IN IN'. rewrite in_map_iff in IN. destruct IN as (rem' & <- & _).
+      rewrite in_flat_map in IN'. destruct IN' as (j & MEM & IN').
+      rewrite in_map_iff in IN'. destruct IN' as (rem'' & EQ & _). injection EQ as EQ _.
+      assert (j = i) by lia. congruence.
+Qed.
+
+Theorem column_count_bound (n : nat) (rs : list row)
+  : (residue_count (column_moduli n rs) <= Nat.pow (Z.to_nat (modulus rs)) n)%nat.
+Proof.
+  pose proof (column_moduli_bound n rs) as ALL. pose proof (column_moduli_length n rs) as LEN.
+  generalize dependent (column_moduli n rs). induction n as [ | n IH]; intros [ | d ds] ALL LEN; try discriminate; [reflexivity | ].
+  rewrite Forall_cons_iff in ALL. destruct ALL as (LE & ALL).
+  apply Nat.mul_le_mono; [lia | ]. apply IH; [exact ALL | now injection LEN].
+Qed.
+
+Corollary scale_by_length (ds : list Z) (bs : list Z)
+  (LEN : length ds = length bs)
+  : length (scale_by ds bs) = length bs.
+Proof.
+  unfold scale_by. now rewrite length_map, length_combine, LEN, Nat.min_id.
+Qed.
+
+Corollary inflate_by_length (ds : list Z) (rem : list Z) (qs : list Z)
+  (SIZE : length ds = length qs)
+  (LEN : length rem = length qs)
+  : length (inflate_by ds rem qs) = length qs.
+Proof.
+  unfold inflate_by. rewrite weighted_length; [exact LEN | ]. now rewrite scale_by_length.
+Qed.
+
+Lemma dot_inflate_by (ds : list Z) (rem : list Z) (qs : list Z) (xs : list Z)
+  (SIZE : length ds = length qs)
+  (LEN : length rem = length qs)
+  : dot xs (inflate_by ds rem qs) = dot xs rem + dot (scale_by ds xs) qs.
+Proof.
+  unfold inflate_by, scale_by. revert rem qs xs SIZE LEN.
+  induction ds as [ | d ds IH]; intros [ | r rem] [ | q qs] [ | x xs] SIZE LEN; try discriminate; try reflexivity.
+  cbn [dot weighted map combine]. simpl in SIZE, LEN. rewrite IH by congruence. ring.
+Qed.
+
+Lemma inflate_by_decompose (ds : list Z) (vs : list Z)
+  (SIZE : length ds = length vs)
+  (POS : Forall (Z.lt 0) ds)
+  : exists rem, exists qs, In rem (residues_by ds) /\ length qs = length vs /\ vs = inflate_by ds rem qs.
+Proof.
+  revert vs SIZE. induction POS as [ | d ds LT POS IH]; intros [ | v vs] SIZE; try discriminate.
+  - exists [], []. splits; [now left | reflexivity | reflexivity].
+  - injection SIZE as SIZE. obtain (rem & qs & IN & LEN & EQ) with SIZE by IH.
+    exists ((v mod d) :: rem), ((v / d) :: qs). rewrite residues_by_spec in IN |- *.
+    splits.
+    + econs; [now apply Z.mod_pos_bound | exact IN].
+    + exact (f_equal S LEN).
+    + cbn [inflate_by weighted scale_by combine map]. f_equal; [ | exact EQ].
+      rewrite !Z.mul_1_l, Z.add_comm. apply Z.div_mod. lia.
+Qed.
+
+Lemma inflate_by_nonnegative (ds : list Z) (rem : list Z) (qs : list Z)
+  (IN : In rem (residues_by ds))
+  (LEN : length rem = length qs)
+  : Forall (Z.le 0) (inflate_by ds rem qs) <-> Forall (Z.le 0) qs.
+Proof.
+  rewrite residues_by_spec in IN. revert qs LEN. unfold inflate_by, scale_by.
+  induction IN as [ | d r ds rem RANGE IN IH]; intros [ | q qs] LEN; try discriminate; [reflexivity | ].
+  cbn [weighted map combine]. injection LEN as LEN. rewrite !Forall_cons_iff, IH by exact LEN. split.
+  - intros (LE & ALL). split; [nia | exact ALL].
+  - intros (LE & ALL). split; [nia | exact ALL].
+Qed.
+
+Lemma instantiate_by_spec (n : nat) (ds : list Z) (rem : list Z) (qs : list Z) (v : Z) (r : row)
+  (SIZE : length ds = length qs)
+  (LEN : length rem = length qs)
   (WIDTH : length r.(coeff) = S n)
-  : length (tl r.(coeff)) = n.
+  : holds (v :: qs) (instantiate_by ds rem r) <-> holds (v :: inflate_by ds rem qs) r.
 Proof.
-  destruct r as [[ | a xs] b]; [discriminate | ]. simpl in *. now injection WIDTH.
+  destruct r as [[ | a xs] b]; [discriminate | ]. unfold holds, instantiate_by, head. cbn [coeff bound dot hd tl].
+  rewrite dot_inflate_by by assumption. lia.
 Qed.
 
-Lemma reduce_width (n : nat) (d : Z) (rem : list Z) (r : row)
+Corollary instantiate_by_width (n : nat) (ds : list Z) (rem : list Z) (r : row)
+  (SIZE : length ds = n)
   (WIDTH : length r.(coeff) = S n)
-  : length (reduce d rem r).(coeff) = S n.
+  : length (instantiate_by ds rem r).(coeff) = S n.
 Proof.
-  assert (LEN : length (instantiate d rem r).(coeff) = S n).
-  { cbn [instantiate coeff length]. rewrite length_map. f_equal. now apply tail_length. }
-  unfold reduce, round. destruct (_ && _)%bool; [ | exact LEN]. cbn [maybe B.maybe id coeff]. now rewrite length_map.
+  obtain LEN with WIDTH by tail_length. cbn [instantiate_by coeff length]. now rewrite scale_by_length by congruence; rewrite LEN.
 Qed.
 
-Lemma child_width (n : nat) (d : Z) (rem : list Z) (rs : list row)
+Lemma reduce_by_width (n : nat) (ds : list Z) (rem : list Z) (r : row)
+  (SIZE : length ds = n)
+  (WIDTH : length r.(coeff) = S n)
+  : length (reduce_by ds rem r).(coeff) = S n.
+Proof.
+  pose proof (instantiate_by_width n ds rem r SIZE WIDTH) as LEN.
+  unfold reduce_by, round. destruct (_ && _)%bool; [ | exact LEN]. cbn [maybe B.maybe id coeff]. now rewrite length_map.
+Qed.
+
+Lemma child_by_width (n : nat) (ds : list Z) (rem : list Z) (rs : list row)
+  (SIZE : length ds = n)
   (WIDTH : width (S n) rs)
-  : width n (child d rem rs).
+  : width n (child_by ds rem rs).
 Proof.
-  assert (LEN : forall a, In a (map (reduce d rem) rs) -> length (tl a.(coeff)) = n).
+  assert (LEN : forall a, In a (map (reduce_by ds rem) rs) -> length (tl a.(coeff)) = n).
   { intros a IN. rewrite in_map_iff in IN. destruct IN as (r & <- & IN).
-    apply tail_length. apply reduce_width. now apply WIDTH.
+    apply tail_length. apply reduce_by_width; [exact SIZE | ]. now apply WIDTH.
   }
-  intros a IN. unfold child in IN. rewrite project_in in IN.
+  intros a IN. unfold child_by in IN. rewrite project_in in IN.
   destruct IN as [(r & IN & ZERO & ->) | (r & r' & IN & EQ & IN' & EQ' & ->)].
   - now apply LEN.
   - cbn [pair coeff]. obtain FIRST with IN by LEN. obtain SECOND with IN' by LEN.
@@ -1642,15 +1986,16 @@ Proof.
   cbn [head coeff hd] in POS, NEG. subst a a'. rewrite !Z.mul_1_l. reflexivity.
 Qed.
 
-Lemma child_preserves (P : row -> Prop) (P' : row -> Prop) (P'' : row -> Prop) (n : nat) (rs : list row) (d : Z) (rem : list Z)
+Lemma child_preserves_by (P : row -> Prop) (P' : row -> Prop) (P'' : row -> Prop) (n : nat) (rs : list row) (ds : list Z) (rem : list Z)
+  (SIZE : length ds = n)
   (WIDTH : width (S n) rs)
   (INIT : Forall P rs)
   (ROUND : forall d, forall r, forall r', P r -> round d r = Some r' -> P r')
-  (SUBST : forall r, length r.(coeff) = S n -> P r -> P' (instantiate d rem r))
+  (SUBST : forall r, length r.(coeff) = S n -> P r -> P' (instantiate_by ds rem r))
   (ROUND' : forall d, forall r, forall r', P' r -> round d r = Some r' -> P' r')
   (ADD : forall r, forall r', forall r'', P' r -> P' r' -> lin 1 1 r r' = Some r'' -> P' r'')
   (DROP : forall xs, forall b, P' (mkRow (0 :: xs) b) -> P'' (mkRow xs b))
-  : Forall P'' (child d rem (normalized rs)).
+  : Forall P'' (child_by ds rem (normalized rs)).
 Proof.
   rewrite Forall_forall in INIT |- *.
   assert (NORMAL : forall a, In a (normalized rs) -> P a).
@@ -1658,13 +2003,13 @@ Proof.
     obtain VALID with IN by INIT. unfold normalize. destruct (1 <? _); [ | exact VALID].
     destruct (round _ _) as [r' | ] eqn: DIV; [ | exact VALID]. eapply ROUND; [exact VALID | exact DIV].
   }
-  assert (REDUCED : forall a, In a (map (reduce d rem) (normalized rs)) -> length a.(coeff) = S n /\ P' a).
+  assert (REDUCED : forall a, In a (map (reduce_by ds rem) (normalized rs)) -> length a.(coeff) = S n /\ P' a).
   { intros a IN. rewrite in_map_iff in IN. destruct IN as (r & <- & IN).
     obtain VALID with IN by NORMAL. obtain LEN with WIDTH IN by normalized_width.
-    split; [now apply reduce_width | ]. obtain VALID' with LEN VALID by SUBST.
-    unfold reduce. destruct (round _ _) as [r' | ] eqn: DIV; [ | exact VALID']. eapply ROUND'; [exact VALID' | exact DIV].
+    split; [now apply reduce_by_width | ]. obtain VALID' with LEN VALID by SUBST.
+    unfold reduce_by. destruct (round _ _) as [r' | ] eqn: DIV; [ | exact VALID']. eapply ROUND'; [exact VALID' | exact DIV].
   }
-  intros a IN. unfold child in IN. rewrite project_in in IN.
+  intros a IN. unfold child_by in IN. rewrite project_in in IN.
   destruct IN as [(r & IN & ZERO & ->) | (r & r' & IN & EQ & IN' & EQ' & ->)].
   - obtain (LEN & VALID) with IN by REDUCED. apply DROP.
     rewrite <- ZERO, <- head_cons with (WIDTH := LEN). exact VALID.
@@ -1688,115 +2033,36 @@ Qed.
 
 End CHECK_ALL.
 
-Theorem check_tree_ind (P : nat -> list row -> Prop)
-  (TRACE : forall n, forall rs, forall steps, check_leaf n rs steps = true -> P n rs)
-  (STEP : forall n, forall rs, width (S n) rs -> (forall rem, In rem (residues (modulus (normalized rs)) n) -> P n (child (modulus (normalized rs)) rem (normalized rs))) -> P (S n) rs)
-  : forall n, forall rs, forall c, width n rs -> check_tree n rs c = true -> P n rs.
-Proof.
-  induction n as [ | n IH]; intros rs [steps | cs] WIDTH CHECK.
-  - eapply TRACE. exact CHECK.
-  - discriminate.
-  - eapply TRACE. exact CHECK.
-  - apply STEP; [exact WIDTH | ]. intros rem IN. cbn [check_tree] in CHECK.
-    obtain (c & CHILD) with CHECK IN by check_all_in. eapply IH; [ | exact CHILD].
-    apply child_width. now apply normalized_width.
-Qed.
-
-Theorem check_full_ind (P : nat -> list row -> Prop) (natural : bool) (p : formula) (cs : list tree)
-  (TRACE : forall n, forall rs, forall steps, check_leaf n rs steps = true -> P n rs)
-  (STEP : forall n, forall rs, width (S n) rs -> (forall rem, In rem (residues (modulus (normalized rs)) n) -> P n (child (modulus (normalized rs)) rem (normalized rs))) -> P (S n) rs)
-  (CHECK : check_full natural p cs = true)
-  : exists bs, prepare natural p = Some bs /\ forall rs, In rs bs -> P (length (columns p)) rs.
-Proof.
-  unfold check_full in CHECK. destruct (prepare natural p) as [bs | ] eqn: READ; [ | discriminate].
-  exists bs. split; [reflexivity | ]. intros rs IN. obtain (c & ACCEPT) with CHECK IN by check_all_in.
-  eapply check_tree_ind; [exact TRACE | exact STEP | | exact ACCEPT]. exact (prepare_width _ _ _ READ _ IN).
-Qed.
-
-Definition inflate : Z -> list Z -> list Z -> list Z :=
-  weighted 1.
-
-Lemma dot_inflate (d : Z) (rem : list Z) (qs : list Z) (xs : list Z)
-  (LEN : length rem = length qs)
-  : dot xs (inflate d rem qs) = dot xs rem + dot (map (Z.mul d) xs) qs.
-Proof.
-  unfold inflate. revert qs xs LEN. induction rem as [ | r rem IH]; intros [ | q qs] [ | x xs] LEN; try discriminate; try reflexivity.
-  cbn [dot weighted map]. rewrite IH by now injection LEN. ring.
-Qed.
-
-Lemma inflate_decompose (d : Z) (vs : list Z)
-  (POS : 0 < d)
-  : exists rem, exists qs, In rem (residues d (length vs)) /\ length qs = length vs /\ vs = inflate d rem qs.
-Proof.
-  induction vs as [ | v vs IH].
-  - exists [], []. splits; [now left | reflexivity | reflexivity].
-  - destruct IH as (rem & qs & IN & LEN & EQ). exists ((v mod d) :: rem), ((v / d) :: qs).
-    rewrite residues_spec in IN |- *. destruct IN as (WIDTH & ALL). cbn [length]. rewrite LEN, WIDTH.
-    splits; try reflexivity.
-    + econs; [now apply Z.mod_pos_bound | exact ALL].
-    + cbn [inflate weighted]. f_equal; [ | exact EQ]. rewrite Z.mul_1_l, Z.add_comm. apply Z.div_mod. lia.
-Qed.
-
-Lemma instantiate_spec (n : nat) (d : Z) (rem : list Z) (qs : list Z) (v : Z) (r : row)
-  (LEN : length rem = length qs)
-  (WIDTH : length r.(coeff) = S n)
-  : holds (v :: qs) (instantiate d rem r) <-> holds (v :: inflate d rem qs) r.
-Proof.
-  destruct r as [[ | a xs] b]; [discriminate | ]. unfold holds, instantiate, head. cbn [coeff bound dot hd tl].
-  rewrite dot_inflate by exact LEN. lia.
-Qed.
-
-Lemma children_inconsistent (n : nat) (rs : list row)
+Lemma child_by_holds (n : nat) (rs : list row) (ds : list Z) (rem : list Z) (qs : list Z) (v : Z)
   (WIDTH : width (S n) rs)
-  (UNSAT : forall rem, In rem (residues (modulus (normalized rs)) n) -> inconsistent n (child (modulus (normalized rs)) rem (normalized rs)))
-  : inconsistent (S n) rs.
+  (SIZE : length ds = n)
+  (LEN : length rem = n)
+  (LEN' : length qs = n)
+  (SAT : Forall (holds (v :: inflate_by ds rem qs)) rs)
+  : Forall (holds qs) (child_by ds rem (normalized rs)).
 Proof.
-  intros [ | v vs] LEN SAT; [discriminate | ]. simpl in LEN. injection LEN as <-.
-  set (d := modulus (normalized rs)) in *. assert (POS : 0 < d) by apply modulus_positive.
-  pose proof (inflate_decompose d vs POS) as (rem & qs & IN & SIZE & EQ).
-  eapply UNSAT; [exact IN | exact SIZE | ]. rewrite residues_spec in IN. destruct IN as (ALL & _).
-  eapply child_preserves with (P' := holds (v :: qs)); [exact WIDTH | exact SAT | | | | | ].
-  - intros d' r r' FIRST ROUND. eapply round_holds; [exact FIRST | exact ROUND].
-  - intros r WIDTH' FIRST. rewrite instantiate_spec with (n := length vs) by congruence. now rewrite <- EQ.
-  - intros d' r r' FIRST ROUND. eapply round_holds; [exact FIRST | exact ROUND].
+  eapply child_preserves_by with (P' := holds (v :: qs)); [exact SIZE | exact WIDTH | exact SAT | | | | | ].
+  - intros d r r' FIRST ROUND. eapply round_holds; [exact FIRST | exact ROUND].
+  - intros r WIDTH' FIRST. now rewrite instantiate_by_spec with (WIDTH := WIDTH') by congruence.
+  - intros d r r' FIRST ROUND. eapply round_holds; [exact FIRST | exact ROUND].
   - intros r r' r'' FIRST SECOND LIN. eapply lin_holds; [ | | exact FIRST | exact SECOND | exact LIN]; lia.
   - intros xs b FIRST. exact FIRST.
 Qed.
 
-Theorem check_full_sound (natural : bool) (p : formula) (cs : list tree)
-  (CHECK : check_full natural p cs = true)
-  : valid natural p.
-Proof.
-  pose proof (check_full_ind inconsistent natural p cs check_leaf_inconsistent children_inconsistent CHECK) as (bs & READ & UNSAT).
-  eapply prepare_valid; [exact READ | exact UNSAT].
-Qed.
-
-Lemma factor_spec (r : row)
-  : 0 < factor r /\ (factor r | head r) /\ -1 <= head r / factor r <= 1.
-Proof.
-  unfold factor. destruct (Z.lt_trichotomy (head r) 0) as [NEG | [ZERO | POS]].
-  - rewrite Z.abs_neq by lia. rewrite Z.max_r by lia.
-    assert (EQ : head r / - head r = -1).
-    { replace (head r) with (-1 * - head r) at 1 by ring. apply Z.div_mul. lia. }
-    rewrite EQ.
-    splits; try lia. exists (-1). ring.
-  - rewrite ZERO. splits; try reflexivity; [apply Z.divide_0_r | | ]; now compute.
-  - rewrite Z.abs_eq by lia. rewrite Z.max_r by lia. rewrite Z.div_same by lia.
-    splits; [lia | apply Z.divide_refl | lia | lia].
-Qed.
-
-Lemma reduce_unit (d : Z) (rem : list Z) (r : row)
-  (DIVIDES : (factor r | d))
-  : -1 <= head (reduce d rem r) <= 1.
+Lemma reduce_by_unit (ds : list Z) (rem : list Z) (r : row)
+  (DIVIDES : Forall2 (fun d => fun b => (factor r | b * d)) ds (tl r.(coeff)))
+  : -1 <= head (reduce_by ds rem r) <= 1.
 Proof.
   pose proof (factor_spec r) as (POS & DIV & UNIT).
-  assert (OK : (0 <? factor r) && forallb (fun x => (x mod factor r =? 0)) (instantiate d rem r).(coeff) = true).
+  assert (OK : (0 <? factor r) && forallb (fun x => (x mod factor r =? 0)) (instantiate_by ds rem r).(coeff) = true).
   { rewrite andb_true_iff, Z.ltb_lt, forallb_forall. split; [exact POS | ].
-    intros x IN. rewrite Z.eqb_eq, Z.mod_divide by lia. cbn [instantiate coeff In] in IN.
-    destruct IN as [<- | IN]; [exact DIV | ]. rewrite in_map_iff in IN. destruct IN as (a & <- & _).
-    now apply Z.divide_mul_l.
+    intros x IN. rewrite Z.eqb_eq, Z.mod_divide by lia. cbn [instantiate_by coeff In] in IN.
+    destruct IN as [<- | IN]; [exact DIV | ]. unfold scale_by in IN. rewrite in_map_iff in IN.
+    destruct IN as ([d b] & <- & IN). rewrite Z.mul_comm.
+    induction DIVIDES as [ | d' b' ds bs FIRST REST IH]; [contradiction | ].
+    destruct IN as [EQ | IN]; [now inv EQ | now apply IH].
   }
-  unfold reduce, round. rewrite OK. exact UNIT.
+  unfold reduce_by, round. rewrite OK. exact UNIT.
 Qed.
 
 Lemma pair_value (n : nat) (qs : list Z) (r : row) (r' : row)
@@ -1853,57 +2119,134 @@ Proof.
     obtain BOUND with HI by HIGH. rewrite POS. lia.
 Qed.
 
-Definition recover (d : Z) (rem : list Z) (rs : list row) (qs : list Z) : list Z :=
-  choose (map (reduce d rem) rs) qs :: inflate d rem qs.
+Definition recover_by (ds : list Z) (rem : list Z) (rs : list row) (qs : list Z) : list Z :=
+  choose (map (reduce_by ds rem) rs) qs :: inflate_by ds rem qs.
 
-Lemma recover_solves (n : nat) (rs : list row) (rem : list Z) (qs : list Z)
+Definition lift_child_by (ds : list Z) (rs : list row) (rem : list Z) : list Z + tree -> list Z + tree :=
+  either (fun qs => inl (recover_by ds rem rs qs)) inr.
+
+Lemma recover_by_solves (n : nat) (rs : list row) (ds : list Z) (rem : list Z) (qs : list Z)
   (WIDTH : width (S n) rs)
+  (MODULI : valid_moduli n (normalized rs) ds)
   (LEN : length rem = n)
   (SIZE : length qs = n)
-  (SOL : Forall (holds qs) (child (modulus (normalized rs)) rem (normalized rs)))
-  : length (recover (modulus (normalized rs)) rem (normalized rs) qs) = S n /\ Forall (holds (recover (modulus (normalized rs)) rem (normalized rs) qs)) rs.
+  (SOL : Forall (holds qs) (child_by ds rem (normalized rs)))
+  : length (recover_by ds rem (normalized rs) qs) = S n /\ Forall (holds (recover_by ds rem (normalized rs) qs)) rs.
 Proof.
-  set (d := modulus (normalized rs)) in *. set (rs' := map (reduce d rem) (normalized rs)) in *.
+  destruct MODULI as [LENGTH POS DIVIDES].
+  set (rs' := map (reduce_by ds rem) (normalized rs)) in *.
   assert (WIDTH' : width (S n) rs').
   { intros a IN. unfold rs' in IN. rewrite in_map_iff in IN. destruct IN as (r & <- & IN).
-    apply reduce_width. eapply normalized_width; [exact WIDTH | exact IN].
+    apply reduce_by_width; [exact LENGTH | ]. eapply normalized_width; [exact WIDTH | exact IN].
   }
   assert (UNIT : forall a, In a rs' -> -1 <= head a <= 1).
   { intros a IN. unfold rs' in IN. rewrite in_map_iff in IN. destruct IN as (r & <- & IN).
-    apply reduce_unit. now apply modulus_divides.
+    apply reduce_by_unit. now apply DIVIDES.
   }
-  obtain SAT with WIDTH' UNIT SOL by choose_solves. unfold recover. fold rs'. split.
-  - cbn [length]. unfold inflate. rewrite weighted_length by congruence. now rewrite LEN.
+  obtain SAT with WIDTH' UNIT SOL by choose_solves. unfold recover_by. fold rs'. split.
+  - cbn [length]. rewrite inflate_by_length by congruence. now rewrite SIZE.
   - rewrite Forall_forall in SAT |- *. intros r IN.
     set (a := (normalize (initial (O, r))).(inequality)).
     assert (MEM : In a (normalized rs)) by now apply in_map with (f := fun r => (normalize (initial (O, r))).(inequality)).
-    assert (MEM' : In (reduce d rem a) rs') by now apply in_map.
+    assert (MEM' : In (reduce_by ds rem a) rs') by now apply in_map.
     obtain HOLDS with MEM' by SAT. obtain W with WIDTH MEM by normalized_width.
-    assert (ORIG : holds (choose rs' qs :: qs) (instantiate d rem a)).
-    { unfold reduce in HOLDS. destruct (round _ _) as [r' | ] eqn: ROUND; [ | exact HOLDS].
+    assert (ORIG : holds (choose rs' qs :: qs) (instantiate_by ds rem a)).
+    { unfold reduce_by in HOLDS. destruct (round _ _) as [r' | ] eqn: ROUND; [ | exact HOLDS].
       eapply round_strengthens; [exact ROUND | exact HOLDS].
     }
-    rewrite instantiate_spec with (WIDTH := W) in ORIG by congruence. exact (normalize_strengthens _ _ ORIG).
+    rewrite instantiate_by_spec with (WIDTH := W) in ORIG by congruence. exact (normalize_strengthens _ _ ORIG).
 Qed.
 
-Definition lift_child (d : Z) (rs : list row) (rem : list Z) : list Z + tree -> list Z + tree :=
-  either (fun qs => inl (recover d rem rs qs)) inr.
+Theorem child_by_solves_iff (n : nat) (rs : list row) (ds : list Z) (rem : list Z) (qs : list Z)
+  (WIDTH : width (S n) rs)
+  (MODULI : valid_moduli n (normalized rs) ds)
+  (LEN : length rem = n)
+  (SIZE : length qs = n)
+  : Forall (holds qs) (child_by ds rem (normalized rs)) <-> exists v, Forall (holds (v :: inflate_by ds rem qs)) rs.
+Proof.
+  split.
+  - intros SOL. obtain (_ & SAT) with WIDTH MODULI LEN SIZE SOL by recover_by_solves.
+    exists (choose (map (reduce_by ds rem) (normalized rs)) qs). exact SAT.
+  - intros (v & SAT). destruct MODULI as [LENGTH POS DIVIDES].
+    eapply child_by_holds; [exact WIDTH | exact LENGTH | exact LEN | exact SIZE | exact SAT].
+Qed.
 
-Fixpoint search_tree (n : nat) (rs : list row) {struct n} : list Z + tree :=
-  match leaf_search n rs with
-  | Some steps => inr (Trace steps)
-  | None =>
-    match n with
-    | O => inl []
-    | S n' =>
-      let rs' := normalized rs in
-      let d := modulus rs' in
-      fmap Residues (traverse (fun rem => lift_child d rs' rem (search_tree n' (child d rem rs'))) (residues d n'))
-    end
-  end.
+Corollary child_columns_solves_iff (n : nat) (rs : list row) (rem : list Z) (qs : list Z)
+  (WIDTH : width (S n) rs)
+  (LEN : length rem = n)
+  (SIZE : length qs = n)
+  : Forall (holds qs) (child_by (column_moduli n (normalized rs)) rem (normalized rs)) <-> exists v, Forall (holds (v :: inflate_by (column_moduli n (normalized rs)) rem qs)) rs.
+Proof.
+  apply child_by_solves_iff with (n := n); [exact WIDTH | | exact LEN | exact SIZE].
+  apply column_moduli_valid. now apply normalized_width.
+Qed.
 
-Definition search_full (natural : bool) (p : formula) : option (list Z + list tree) :=
-  fmap (traverse (search_tree (length (columns p)))) (prepare natural p).
+(** Replay only requires enough residues to cover all assignments.
+    Reconstruction additionally requires divisibility in each row. *)
+Variant covering_moduli (n : nat) (ds : list Z) : Prop :=
+  | covering_moduli_intro
+      (LENGTH : length ds = n)
+      (POS : Forall (Z.lt 0) ds)
+      : covering_moduli n ds.
+
+Definition covers (policy : nat -> list row -> list Z) : Prop :=
+  forall n, forall rs, width (S n) rs -> covering_moduli n (policy n rs).
+
+Definition valid_policy (policy : nat -> list row -> list Z) : Prop :=
+  forall n, forall rs, width (S n) rs -> valid_moduli n rs (policy n rs).
+
+Corollary valid_policy_covers (policy : nat -> list row -> list Z)
+  (VALID : valid_policy policy)
+  : covers policy.
+Proof.
+  intros n rs WIDTH. obtain [LEN POS _] with WIDTH by VALID. now econs.
+Qed.
+
+Corollary uniform_covers
+  : covers uniform_policy.
+Proof.
+  exact (valid_policy_covers uniform_policy uniform_policy_valid).
+Qed.
+
+Corollary columns_cover
+  : covers column_moduli.
+Proof.
+  exact (valid_policy_covers column_moduli column_moduli_valid).
+Qed.
+
+Definition check_tree_using (policy : nat -> list row -> list Z) : nat -> list row -> tree -> bool :=
+  fix go (n : nat) (rs : list row) (c : tree) {struct n} : bool :=
+    match c with
+    | Trace steps => check_leaf n rs steps
+    | Residues cs =>
+      match n with
+      | O => false
+      | S n' =>
+        let rs' := normalized rs in
+        let ds := policy n' rs' in
+        check_all (fun rem => go n' (child_by ds rem rs')) (residues_by ds) cs
+      end
+    end.
+
+Definition search_tree_using (policy : nat -> list row -> list Z) : nat -> list row -> list Z + tree :=
+  fix go (n : nat) (rs : list row) {struct n} : list Z + tree :=
+    match leaf_search n rs with
+    | Some steps => inr (Trace steps)
+    | None =>
+      match n with
+      | O => inl []
+      | S n' =>
+        let rs' := normalized rs in
+        let ds := policy n' rs' in
+        fmap Residues (traverse (fun rem => lift_child_by ds rs' rem (go n' (child_by ds rem rs'))) (residues_by ds))
+      end
+    end.
+
+Definition check_full_using (policy : nat -> list row -> list Z) (natural : bool) (p : formula) (cs : list tree) : bool :=
+  maybe false (fun bs => check_all (check_tree_using policy (length (columns p))) bs cs) (prepare natural p).
+
+Definition search_full_using (policy : nat -> list row -> list Z) (natural : bool) (p : formula) : option (list Z + list tree) :=
+  fmap (traverse (search_tree_using policy (length (columns p)))) (prepare natural p).
 
 Section TRAVERSE.
 
@@ -1936,72 +2279,283 @@ Proof.
   rewrite length_zero_iff_nil in LEN. rewrite LEN. now compute.
 Qed.
 
-Theorem search_tree_correct (n : nat) (rs : list row)
-  (WIDTH : width n rs)
-  : match search_tree n rs with inl vs => length vs = n /\ Forall (holds vs) rs | inr c => check_tree n rs c = true end.
+Section REPLAY.
+
+Context (policy : nat -> list row -> list Z).
+Hypothesis COVER : covers policy.
+
+Theorem check_tree_using_ind (P : nat -> list row -> Prop)
+  (TRACE : forall n, forall rs, forall steps, check_leaf n rs steps = true -> P n rs)
+  (STEP : forall n, forall rs, width (S n) rs -> (forall rem, In rem (residues_by (policy n (normalized rs))) -> P n (child_by (policy n (normalized rs)) rem (normalized rs))) -> P (S n) rs)
+  : forall n, forall rs, forall c, width n rs -> check_tree_using policy n rs c = true -> P n rs.
 Proof.
-  revert rs WIDTH. induction n as [ | n IH]; intros rs WIDTH; cbn [search_tree].
+  induction n as [ | n IH]; intros rs [steps | cs] WIDTH CHECK.
+  - eapply TRACE. exact CHECK.
+  - discriminate.
+  - eapply TRACE. exact CHECK.
+  - apply STEP; [exact WIDTH | ]. intros rem IN. cbn [check_tree_using] in CHECK.
+    obtain (c & CHILD) with CHECK IN by check_all_in. eapply IH; [ | exact CHILD].
+    obtain W with WIDTH by normalized_width. obtain [LEN _] with W by COVER. now apply child_by_width.
+Qed.
+
+Theorem check_full_using_ind (P : nat -> list row -> Prop) (natural : bool) (p : formula) (cs : list tree)
+  (TRACE : forall n, forall rs, forall steps, check_leaf n rs steps = true -> P n rs)
+  (STEP : forall n, forall rs, width (S n) rs -> (forall rem, In rem (residues_by (policy n (normalized rs))) -> P n (child_by (policy n (normalized rs)) rem (normalized rs))) -> P (S n) rs)
+  (CHECK : check_full_using policy natural p cs = true)
+  : exists bs, prepare natural p = Some bs /\ forall rs, In rs bs -> P (length (columns p)) rs.
+Proof.
+  unfold check_full_using in CHECK. destruct (prepare natural p) as [bs | ] eqn: READ; [ | discriminate].
+  exists bs. split; [reflexivity | ]. intros rs IN. obtain (c & ACCEPT) with CHECK IN by check_all_in.
+  eapply check_tree_using_ind; [exact TRACE | exact STEP | | exact ACCEPT]. exact (prepare_width _ _ _ READ _ IN).
+Qed.
+
+Lemma children_inconsistent_using (n : nat) (rs : list row)
+  (WIDTH : width (S n) rs)
+  (UNSAT : forall rem, In rem (residues_by (policy n (normalized rs))) -> inconsistent n (child_by (policy n (normalized rs)) rem (normalized rs)))
+  : inconsistent (S n) rs.
+Proof.
+  intros [ | v vs] LEN SAT; [discriminate | ]. injection LEN as <-.
+  obtain W with WIDTH by normalized_width. obtain [LEN POS] with W by COVER.
+  obtain (rem & qs & IN & SIZE & EQ) with LEN POS by inflate_by_decompose.
+  eapply UNSAT; [exact IN | exact SIZE | ]. obtain LENGTH with IN by residues_by_size.
+  eapply child_by_holds with (v := v); [exact WIDTH | exact LEN | congruence | exact SIZE | ]. now rewrite <- EQ.
+Qed.
+
+Theorem check_full_using_sound (natural : bool) (p : formula) (cs : list tree)
+  (CHECK : check_full_using policy natural p cs = true)
+  : valid natural p.
+Proof.
+  pose proof (check_full_using_ind inconsistent natural p cs check_leaf_inconsistent children_inconsistent_using CHECK) as (bs & READ & UNSAT).
+  eapply prepare_valid; [exact READ | exact UNSAT].
+Qed.
+
+End REPLAY.
+
+Section SEARCH.
+
+Context (policy : nat -> list row -> list Z).
+Hypothesis VALID : valid_policy policy.
+
+Theorem search_tree_using_correct (n : nat) (rs : list row)
+  (WIDTH : width n rs)
+  : match search_tree_using policy n rs with inl vs => length vs = n /\ Forall (holds vs) rs | inr c => check_tree_using policy n rs c = true end.
+Proof.
+  revert rs WIDTH. induction n as [ | n IH]; intros rs WIDTH; cbn [search_tree_using].
   - destruct (leaf_search O rs) as [steps | ] eqn: FOUND.
     + now apply leaf_search_checked.
     + obtain DIFF with WIDTH by width_zero_differences. obtain SOL with WIDTH DIFF FOUND by leaf_search_complete.
       split; [reflexivity | exact SOL].
   - destruct (leaf_search (S n) rs) as [steps | ] eqn: FOUND.
     + now apply leaf_search_checked.
-    + set (rs' := normalized rs). set (d := modulus rs').
-      set (f := fun rem => lift_child d rs' rem (search_tree n (child d rem rs'))).
-      assert (SMALL : forall rem, width n (child d rem rs')).
-      { intros rem. apply child_width. now apply normalized_width. }
-      destruct (traverse f (residues d n)) as [vs | cs] eqn: RUN.
+    + set (rs' := normalized rs). set (ds := policy n rs').
+      assert (W : width (S n) rs') by now apply normalized_width.
+      obtain MOD with W by VALID. assert (LEN : length ds = n) by now destruct MOD.
+      set (f := fun rem => lift_child_by ds rs' rem (search_tree_using policy n (child_by ds rem rs'))).
+      assert (SMALL : forall rem, width n (child_by ds rem rs')).
+      { intros rem. now apply child_by_width. }
+      destruct (traverse f (residues_by ds)) as [vs | cs] eqn: RUN.
       * obtain (rem & IN & RESULT) with RUN by traverse_inl.
         pose proof (IH _ (SMALL rem)) as CORRECT. unfold f in RESULT.
-        destruct (search_tree n (child d rem rs')) as [qs | c]; inv RESULT.
-        rewrite residues_spec in IN. destruct IN as (LEN & _). destruct CORRECT as (SIZE & SOL).
-        now apply recover_solves.
-      * change (check_all (fun rem => check_tree n (child d rem rs')) (residues d n) cs = true).
+        destruct (search_tree_using policy n (child_by ds rem rs')) as [qs | c]; [ | discriminate]. injection RESULT as <-.
+        obtain LENGTH with IN by residues_by_size. destruct CORRECT as (SIZE & SOL).
+        apply recover_by_solves; [exact WIDTH | exact MOD | congruence | exact SIZE | exact SOL].
+      * change (check_all (fun rem => check_tree_using policy n (child_by ds rem rs')) (residues_by ds) cs = true).
         eapply traverse_checked; [ | exact RUN]. intros rem IN c RESULT. unfold f in RESULT.
         pose proof (IH _ (SMALL rem)) as CORRECT.
-        destruct (search_tree n (child d rem rs')) as [qs | c']; inv RESULT. exact CORRECT.
+        destruct (search_tree_using policy n (child_by ds rem rs')) as [qs | c']; [discriminate | ]. injection RESULT as <-. exact CORRECT.
 Qed.
 
-Theorem search_full_checked (natural : bool) (p : formula) (cs : list tree)
-  (FOUND : search_full natural p = Some (inr cs))
-  : check_full natural p cs = true.
+Theorem search_full_using_checked (natural : bool) (p : formula) (cs : list tree)
+  (FOUND : search_full_using policy natural p = Some (inr cs))
+  : check_full_using policy natural p cs = true.
 Proof.
-  unfold search_full, check_full in *. destruct (prepare natural p) as [bs | ] eqn: READ; [ | discriminate].
+  unfold search_full_using, check_full_using in *. destruct (prepare natural p) as [bs | ] eqn: READ; [ | discriminate].
   injection FOUND as RUN. eapply traverse_checked; [ | exact RUN]. intros rs IN c RESULT.
-  pose proof (search_tree_correct _ _ (prepare_width _ _ _ READ _ IN)) as CORRECT. now rewrite RESULT in CORRECT.
+  pose proof (search_tree_using_correct _ _ (prepare_width _ _ _ READ _ IN)) as CORRECT. now rewrite RESULT in CORRECT.
 Qed.
 
-Theorem search_full_refutes (natural : bool) (p : formula) (vs : list Z)
-  (FOUND : search_full natural p = Some (inl vs))
+Theorem search_full_using_refutes (natural : bool) (p : formula) (vs : list Z)
+  (FOUND : search_full_using policy natural p = Some (inl vs))
   : refutes natural p vs = true.
 Proof.
-  unfold search_full in FOUND. destruct (prepare natural p) as [bs | ] eqn: READ; [ | discriminate].
+  unfold search_full_using in FOUND. destruct (prepare natural p) as [bs | ] eqn: READ; [ | discriminate].
   injection FOUND as RUN. obtain (rs & IN & RESULT) with RUN by traverse_inl.
-  pose proof (search_tree_correct _ _ (prepare_width _ _ _ READ _ IN)) as CORRECT.
+  pose proof (search_tree_using_correct _ _ (prepare_width _ _ _ READ _ IN)) as CORRECT.
   rewrite RESULT in CORRECT. destruct CORRECT as (LEN & SAT). rewrite refutes_spec. split; [exact LEN | ].
   eapply prepare_refutes; [exact READ | exact LEN | exact IN | exact SAT].
 Qed.
 
-Theorem search_full_decides (natural : bool) (p : formula) (bs : branches)
+Theorem search_full_using_decides (natural : bool) (p : formula) (bs : branches)
   (READ : prepare natural p = Some bs)
-  : (exists cs, search_full natural p = Some (inr cs) /\ check_full natural p cs = true) \/ exists vs, search_full natural p = Some (inl vs) /\ refutes natural p vs = true.
+  : (exists cs, search_full_using policy natural p = Some (inr cs) /\ check_full_using policy natural p cs = true) \/ exists vs, search_full_using policy natural p = Some (inl vs) /\ refutes natural p vs = true.
 Proof.
-  destruct (search_full natural p) as [[vs | cs] | ] eqn: RUN.
-  - right. exists vs. split; [reflexivity | now apply search_full_refutes].
-  - left. exists cs. split; [reflexivity | now apply search_full_checked].
-  - unfold search_full in RUN. rewrite READ in RUN. discriminate.
+  destruct (search_full_using policy natural p) as [[vs | cs] | ] eqn: RUN.
+  - right. exists vs. split; [reflexivity | now apply search_full_using_refutes].
+  - left. exists cs. split; [reflexivity | now apply search_full_using_checked].
+  - unfold search_full_using in RUN. rewrite READ in RUN. discriminate.
 Qed.
 
-Theorem search_full_iff_valid (natural : bool) (p : formula) (bs : branches)
+Theorem search_full_using_iff_valid (natural : bool) (p : formula) (bs : branches)
   (READ : prepare natural p = Some bs)
-  : (exists cs, search_full natural p = Some (inr cs)) <-> valid natural p.
+  : (exists cs, search_full_using policy natural p = Some (inr cs)) <-> valid natural p.
 Proof.
   split.
-  - intros (cs & FOUND). apply check_full_sound with (cs := cs). now apply search_full_checked.
-  - intros VALID. obtain [(cs & FOUND & CHECK) | (vs & FOUND & REFUTE)] with READ by search_full_decides; [now exists cs | ].
+  - intros (cs & FOUND). apply check_full_using_sound with (policy := policy) (cs := cs); [now apply valid_policy_covers | ]. now apply search_full_using_checked.
+  - intros TRUE. obtain [(cs & FOUND & CHECK) | (vs & FOUND & REFUTE)] with READ by search_full_using_decides; [now exists cs | ].
     rewrite refutes_spec in REFUTE. destruct REFUTE as (_ & NONNEG & NEG). exfalso. apply NEG.
-    apply VALID. now apply assignment_admissible.
+    apply TRUE. now apply assignment_admissible.
+Qed.
+
+End SEARCH.
+
+(** Uniform certificates use the original scalar interpretation, including
+    the order of the children. Width is needed to rule out truncation in
+    the vector implementation of substitution. *)
+Corollary residues_uniform (d : Z) (n : nat)
+  : residues_by (repeat d n) = residues d n.
+Proof.
+  induction n as [ | n IH]; [reflexivity | ]. cbn [repeat residues_by residues]. now rewrite IH.
+Qed.
+
+Corollary scale_uniform (d : Z) (n : nat) (xs : list Z)
+  (LEN : length xs = n)
+  : scale_by (repeat d n) xs = map (Z.mul d) xs.
+Proof.
+  subst n. unfold scale_by. induction xs as [ | x xs IH]; [reflexivity | ]. simpl. now rewrite IH.
+Qed.
+
+Corollary instantiate_uniform (d : Z) (n : nat) (rem : list Z) (r : row)
+  (WIDTH : length r.(coeff) = S n)
+  : instantiate_by (repeat d n) rem r = instantiate d rem r.
+Proof.
+  unfold instantiate_by. rewrite scale_uniform by now apply tail_length. reflexivity.
+Qed.
+
+Corollary reduce_uniform (d : Z) (n : nat) (rem : list Z) (r : row)
+  (WIDTH : length r.(coeff) = S n)
+  : reduce_by (repeat d n) rem r = reduce d rem r.
+Proof.
+  unfold reduce_by. rewrite instantiate_uniform by exact WIDTH. reflexivity.
+Qed.
+
+Corollary reductions_uniform (d : Z) (n : nat) (rem : list Z) (rs : list row)
+  (WIDTH : width (S n) rs)
+  : map (reduce_by (repeat d n) rem) rs = map (reduce d rem) rs.
+Proof.
+  apply map_ext_in. intros r IN. apply reduce_uniform. now apply WIDTH.
+Qed.
+
+Corollary child_uniform (d : Z) (n : nat) (rem : list Z) (rs : list row)
+  (WIDTH : width (S n) rs)
+  : child_by (repeat d n) rem rs = child d rem rs.
+Proof.
+  now unfold child_by; rewrite reductions_uniform by exact WIDTH.
+Qed.
+
+Definition check_tree : nat -> list row -> tree -> bool :=
+  check_tree_using uniform_policy.
+
+Definition check_full : bool -> formula -> list tree -> bool :=
+  check_full_using uniform_policy.
+
+Definition search_tree : nat -> list row -> list Z + tree :=
+  search_tree_using uniform_policy.
+
+Definition search_full : bool -> formula -> option (list Z + list tree) :=
+  search_full_using uniform_policy.
+
+Corollary check_full_sound (natural : bool) (p : formula) (cs : list tree)
+  (CHECK : check_full natural p cs = true)
+  : valid natural p.
+Proof.
+  exact (check_full_using_sound uniform_policy uniform_covers natural p cs CHECK).
+Qed.
+
+Definition check_tree_columns : nat -> list row -> tree -> bool :=
+  check_tree_using column_moduli.
+
+Definition check_full_columns : bool -> formula -> list tree -> bool :=
+  check_full_using column_moduli.
+
+Definition search_tree_columns : nat -> list row -> list Z + tree :=
+  search_tree_using column_moduli.
+
+Definition search_full_columns : bool -> formula -> option (list Z + list tree) :=
+  search_full_using column_moduli.
+
+Corollary check_full_columns_sound (natural : bool) (p : formula) (cs : list tree)
+  (CHECK : check_full_columns natural p cs = true)
+  : valid natural p.
+Proof.
+  exact (check_full_using_sound column_moduli columns_cover natural p cs CHECK).
+Qed.
+
+Corollary search_tree_columns_correct (n : nat) (rs : list row)
+  (WIDTH : width n rs)
+  : match search_tree_columns n rs with inl vs => length vs = n /\ Forall (holds vs) rs | inr c => check_tree_columns n rs c = true end.
+Proof.
+  exact (search_tree_using_correct column_moduli column_moduli_valid n rs WIDTH).
+Qed.
+
+Corollary search_full_columns_checked (natural : bool) (p : formula) (cs : list tree)
+  (FOUND : search_full_columns natural p = Some (inr cs))
+  : check_full_columns natural p cs = true.
+Proof.
+  exact (search_full_using_checked column_moduli column_moduli_valid natural p cs FOUND).
+Qed.
+
+Corollary search_full_columns_refutes (natural : bool) (p : formula) (vs : list Z)
+  (FOUND : search_full_columns natural p = Some (inl vs))
+  : refutes natural p vs = true.
+Proof.
+  exact (search_full_using_refutes column_moduli column_moduli_valid natural p vs FOUND).
+Qed.
+
+Corollary search_full_columns_decides (natural : bool) (p : formula) (bs : branches)
+  (READ : prepare natural p = Some bs)
+  : (exists cs, search_full_columns natural p = Some (inr cs) /\ check_full_columns natural p cs = true) \/ exists vs, search_full_columns natural p = Some (inl vs) /\ refutes natural p vs = true.
+Proof.
+  exact (search_full_using_decides column_moduli column_moduli_valid natural p bs READ).
+Qed.
+
+Corollary search_full_columns_iff_valid (natural : bool) (p : formula) (bs : branches)
+  (READ : prepare natural p = Some bs)
+  : (exists cs, search_full_columns natural p = Some (inr cs)) <-> valid natural p.
+Proof.
+  exact (search_full_using_iff_valid column_moduli column_moduli_valid natural p bs READ).
+Qed.
+
+Lemma children_inconsistent (n : nat) (rs : list row)
+  (WIDTH : width (S n) rs)
+  (UNSAT : forall rem, In rem (residues (modulus (normalized rs)) n) -> inconsistent n (child (modulus (normalized rs)) rem (normalized rs)))
+  : inconsistent (S n) rs.
+Proof.
+  apply children_inconsistent_using with (policy := uniform_policy); [exact uniform_covers | exact WIDTH | ].
+  intros rem IN. unfold uniform_policy in *. rewrite residues_uniform in IN.
+  rewrite child_uniform by now apply normalized_width. now apply UNSAT.
+Qed.
+
+Theorem check_tree_ind (P : nat -> list row -> Prop)
+  (TRACE : forall n, forall rs, forall steps, check_leaf n rs steps = true -> P n rs)
+  (STEP : forall n, forall rs, width (S n) rs -> (forall rem, In rem (residues (modulus (normalized rs)) n) -> P n (child (modulus (normalized rs)) rem (normalized rs))) -> P (S n) rs)
+  : forall n, forall rs, forall c, width n rs -> check_tree n rs c = true -> P n rs.
+Proof.
+  apply check_tree_using_ind with (policy := uniform_policy); [exact uniform_covers | exact TRACE | ].
+  intros n rs WIDTH NEXT. apply STEP; [exact WIDTH | ]. intros rem IN.
+  obtain W with WIDTH by normalized_width. rewrite <- child_uniform with (WIDTH := W).
+  apply NEXT. unfold uniform_policy. now rewrite residues_uniform.
+Qed.
+
+Theorem check_full_ind (P : nat -> list row -> Prop) (natural : bool) (p : formula) (cs : list tree)
+  (TRACE : forall n, forall rs, forall steps, check_leaf n rs steps = true -> P n rs)
+  (STEP : forall n, forall rs, width (S n) rs -> (forall rem, In rem (residues (modulus (normalized rs)) n) -> P n (child (modulus (normalized rs)) rem (normalized rs))) -> P (S n) rs)
+  (CHECK : check_full natural p cs = true)
+  : exists bs, prepare natural p = Some bs /\ forall rs, In rs bs -> P (length (columns p)) rs.
+Proof.
+  eapply check_full_using_ind; [exact uniform_covers | exact TRACE | | exact CHECK].
+  intros n rs WIDTH NEXT. apply STEP; [exact WIDTH | ]. intros rem IN.
+  obtain W with WIDTH by normalized_width. rewrite <- child_uniform with (WIDTH := W).
+  apply NEXT. unfold uniform_policy. now rewrite residues_uniform.
 Qed.
 
 End Residue.
@@ -2018,7 +2572,7 @@ Ltac report_counterexample natural p vs :=
   | false => fail "counterexample failed replay"
   end.
 
-Ltac solve_linear full natural read fast complete phi :=
+Ltac solve_linear_using full natural read full_search fast complete phi :=
   tryif fol_computable phi then
     let input := eval vm_compute in (read phi) in
     lazymatch input with
@@ -2041,7 +2595,7 @@ Ltac solve_linear full natural read fast complete phi :=
           end
         end
       | true =>
-        let answer := eval vm_compute in (Residue.search_full natural p) in
+        let answer := eval vm_compute in (full_search natural p) in
         lazymatch answer with
         | Some (inr ?cert) => solve [apply complete with (cs := cert); vm_compute; reflexivity]
         | Some (inl ?vs) => report_counterexample natural p vs

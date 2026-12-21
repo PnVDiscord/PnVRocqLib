@@ -444,11 +444,8 @@ Qed.
 
 (** * Evaluating closed terms in Q *)
 
-Fixpoint numeral_trms (env : ivar -> nat) {n : nat} (ts : trms L_arith n) : trms L_arith n :=
-  match ts with
-  | O_trms => O_trms
-  | S_trms n' t ts' => S_trms n' (numeral (interpret_trm N_structure env t)) (numeral_trms env ts')
-  end.
+Definition numeral_trms {n : nat} (env : ivar -> nat) : forall ts : trms L_arith n, trms L_arith n :=
+  trms_rect (L := L_arith) _ O_trms (fun n : nat => fun t : trm L_arith => fun ts : trms L_arith n => fun accum : trms L_arith n => S_trms n (numeral (interpret_trm N_structure env t)) accum) n.
 
 Lemma Q_fun_numeral (env : ivar -> nat) (f : arith_function_symbols) (ts : trms L_arith (arith_function_arity f))
   : FolTheory.ofTheory Q ⊢ Eqn_frm (@Fun_trm L_arith f (numeral_trms env ts)) (numeral (interpret_trm N_structure env (@Fun_trm L_arith f ts))).

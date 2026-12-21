@@ -534,3 +534,7 @@ Tactic Notation "rewrite_prj9" "<-" constr( prf ) "in" ne_hyp_list_sep( hs, "," 
 
 Tactic Notation "rewrite_prj9" "<-" constr( prf ) "in" "*" :=
   rewrite_prj 9 <- prf in *.
+
+(** Splits `IN : L.In x [a1; ...; an]` over a literal list into one goal for each element equal to `x`. *)
+Tactic Notation "enumerate_membership" hyp( IN ) :=
+  simpl in IN; repeat destruct IN as [IN | IN]; try contradiction; inv IN.

@@ -2185,6 +2185,361 @@ End DIAGRAM.
 
 End FolDiagram.
 
+(** Finite realizability always uses a single assignment for each finite
+    family. In the elementary extension the assignment may be outside the
+    image of the original model. *)
+Module FolRealization.
+
+Import FolModel.
+Import FolTheory.
+Import FolDiagram.
+Import FolHilbert.
+Import TypeTheoreticImplementation.
+Import ListNotations.
+
+#[local] Infix "\in" := E.In.
+#[local] Infix "\subseteq" := E.isSubsetOf.
+
+Section REALIZATION.
+
+Context {L : language}.
+
+Definition consistent_over (M : StructureOf L) (Gamma : ensemble (frm L)) : Prop :=
+  E.union (ofTheory (FolModel.Th M)) Gamma ⊬ Bot_frm.
+
+Definition finitely_realized (M : StructureOf L) (Gamma : ensemble (frm L)) : Prop :=
+  forall phis : list (frm L), E.fromList phis \subseteq Gamma -> exists rho : ivar -> M.(domain_of_discourse), satisfies_frms M rho (E.fromList phis).
+
+Variant realized_in_extension (M : StructureOf L) (Gamma : ensemble (frm L)) : Prop :=
+  | realized_in_extension_intro (N : StructureOf L) (h : M.(domain_of_discourse) -> N.(domain_of_discourse)) (eta : ivar -> N.(domain_of_discourse))
+    (ELEMENTARY : isElementary M N h)
+    (SAT : satisfies_frms N eta Gamma).
+
+Lemma realized_finitely_realized (M : StructureOf L) (Gamma : ensemble (frm L)) (rho : ivar -> M.(domain_of_discourse))
+  (SAT : satisfies_frms M rho Gamma)
+  : finitely_realized M Gamma.
+Proof.
+  intros phis SUB. exists rho.
+  intros phi IN. apply SAT. now apply SUB.
+Qed.
+
+Lemma _finite_imp_intro (M : StructureOf L) (rho : ivar -> M.(domain_of_discourse)) (phis : list (frm L))
+  (UNSAT : ~ satisfies_frms M rho (E.fromList phis))
+  : satisfies_frm M rho (L.fold_right Imp_frm Bot_frm phis).
+Proof.
+  induction phis as [ | phi phis IH].
+  - exfalso. apply UNSAT. intros phi IN. contradiction.
+  - intros SAT. apply IH. intros SAT'. apply UNSAT.
+    intros psi [<- | IN]; [exact SAT | now apply SAT'].
+Qed.
+
+Lemma _finite_imp_elim (Gamma : ensemble (frm L)) (phis : list (frm L))
+  (SUB : E.fromList phis \subseteq Gamma)
+  (PF : Gamma ⊢ L.fold_right Imp_frm Bot_frm phis)
+  : Gamma ⊢ Bot_frm.
+Proof.
+  induction phis as [ | phi phis IH]; [exact PF | ]. apply IH.
+  - intros psi IN. apply SUB. now right.
+  - eapply for_Imp_E; [exact PF | ]. apply for_ByHyp, SUB. now left.
+Qed.
+
+Theorem consistent_over_finitely_realized (M : StructureOf L) (Gamma : ensemble (frm L))
+  (CON : consistent_over M Gamma)
+  : finitely_realized M Gamma.
+Proof.
+  intros phis SUB. apply NNPP. intros UNSAT. apply CON.
+  apply _finite_imp_elim with (phis := phis).
+  - intros phi IN. right. now apply SUB.
+  - apply extend_proves with (Gamma := ofTheory (FolModel.Th M)).
+    + intros phi IN. now left.
+    + apply proves_of_valid_in_model. intros rho. apply _finite_imp_intro.
+      intros SAT. apply UNSAT. now exists rho.
+Qed.
+
+(** A finite set of constraints translated into a second language
+    needs only finitely many original formulae. The other constraints
+    already hold under every assignment in the target model. *)
+Lemma _finite_support {L' : language} (Gamma : ensemble (frm L)) (Delta : ensemble (frm L')) (f : frm L -> frm L') (psis : list (frm L'))
+  (SUB : E.fromList psis \subseteq E.union Delta (E.image f Gamma))
+  : exists phis : list (frm L), E.fromList phis \subseteq Gamma /\ E.fromList psis \subseteq E.union Delta (E.image f (E.fromList phis)).
+Proof.
+  induction psis as [ | psi psis IH].
+  - exists []. split; intros phi IN; contradiction.
+  - assert (TAIL : E.fromList psis \subseteq E.union Delta (E.image f Gamma)).
+    { intros psi' IN. apply SUB. now right. }
+    obtain (phis & INCL & COVER) with TAIL by IH.
+    assert (HEAD : psi \in E.union Delta (E.image f Gamma)).
+    { apply SUB. now left. }
+    destruct HEAD as [VALID | IMAGE].
+    + exists phis. split; [exact INCL | ].
+      intros psi' [<- | IN]; [now left | now apply COVER].
+    + rewrite E.in_image_iff in IMAGE. destruct IMAGE as (phi & -> & MEM).
+      exists (phi :: phis). split.
+      * intros phi' [<- | IN]; [exact MEM | now apply INCL].
+      * intros psi' [<- | IN].
+        { right. apply E.In_image with (x := phi); [reflexivity | now left]. }
+        obtain [VALID | IMAGE] with IN by COVER; [now left | ].
+        rewrite E.in_image_iff in IMAGE. destruct IMAGE as (phi' & -> & MEM').
+        right. apply E.In_image with (x := phi'); [reflexivity | now right].
+Qed.
+
+Theorem finitely_realized_consistent_over (M : StructureOf L) (Gamma : ensemble (frm L))
+  (FINITE : finitely_realized M Gamma)
+  : consistent_over M Gamma.
+Proof.
+  apply AdvancedFol2.finite_satisfiability_consistent. intros psis SUB.
+  assert (COVER : E.fromList psis \subseteq E.union (ofTheory (FolModel.Th M)) (E.image id Gamma)).
+  { intros psi IN. obtain [VALID | MEM] with IN by SUB; [now left | ].
+    right. now apply E.In_image with (x := psi).
+  }
+  obtain (phis & INCL & SUPPORT) with COVER by _finite_support.
+  obtain (rho & SAT) with INCL by FINITE. exists M.(structure), rho.
+  intros psi IN. obtain [VALID | IMAGE] with IN by SUPPORT.
+  - now apply models_Th.
+  - rewrite E.in_image_iff in IMAGE. destruct IMAGE as (phi & -> & MEM). exact (SAT phi MEM).
+Qed.
+
+Theorem consistent_over_iff_finitely_realized (M : StructureOf L) (Gamma : ensemble (frm L))
+  : consistent_over M Gamma <-> finitely_realized M Gamma.
+Proof.
+  split.
+  - apply consistent_over_finitely_realized.
+  - apply finitely_realized_consistent_over.
+Qed.
+
+Theorem extension_consistent_over (M : StructureOf L) (Gamma : ensemble (frm L))
+  (EXT : realized_in_extension M Gamma)
+  : consistent_over M Gamma.
+Proof.
+  destruct EXT as [N h eta ELEMENTARY SAT].
+  assert (MODEL : N ⊧ FolModel.Th M).
+  { rewrite <- isElementary_models with (ELEMENTARY := ELEMENTARY). apply models_Th. }
+  eapply AdvancedFol2.satisfiable_consistent with (env := eta).
+  intros phi [IN | IN]; [now apply MODEL | now apply SAT].
+Qed.
+
+Corollary extension_finitely_realized (M : StructureOf L) (Gamma : ensemble (frm L))
+  (EXT : realized_in_extension M Gamma)
+  : finitely_realized M Gamma.
+Proof.
+  now apply consistent_over_finitely_realized, extension_consistent_over.
+Qed.
+
+End REALIZATION.
+
+Section DIAGRAM.
+
+Context {L : language}.
+
+(** The image preserves free variables. Replacing it by [diagram_frm]
+    would freeze the tuple at values already in the original model. *)
+Definition diagram_with (M : StructureOf L) (Gamma : ensemble (frm L)) : ensemble (frm (named_language M)) :=
+  E.union (ofTheory (elementary_diagram M)) (E.image embed_frm Gamma).
+
+Lemma finitely_realized_diagram (M : StructureOf L) (Gamma : ensemble (frm L))
+  (FINITE : finitely_realized M Gamma)
+  : finitely_realized (expand M id) (diagram_with M Gamma).
+Proof.
+  intros psis SUB. unfold diagram_with in SUB.
+  obtain (phis & INCL & SUPPORT) with SUB by _finite_support.
+  obtain (rho & SAT) with INCL by FINITE. exists rho.
+  intros psi IN. obtain [VALID | IMAGE] with IN by SUPPORT.
+  - exact (models_Th (expand M id) rho psi VALID).
+  - rewrite E.in_image_iff in IMAGE. destruct IMAGE as (phi & -> & MEM).
+    unfold satisfies_frm. erewrite @restrict_structure_frm with (L := L) (Henkin_constants := M.(domain_of_discourse)).
+    exact (SAT phi MEM).
+Qed.
+
+Lemma diagram_with_extension (M : StructureOf L) (Gamma : ensemble (frm L)) (N : StructureOf (named_language M)) (eta : ivar -> N.(domain_of_discourse))
+  (SAT : satisfies_frms N eta (diagram_with M Gamma))
+  : isElementary M (reduct N) (diagram_map M N) /\ satisfies_frms (reduct N) eta Gamma.
+Proof.
+  split.
+  - apply elementary_diagram_isElementary. eapply satisfies_frms_models with (env := eta).
+    intros phi IN. apply SAT. now left.
+  - intros phi IN. unfold satisfies_frm.
+    rewrite <- @restrict_structure_frm with (L := L) (Henkin_constants := M.(domain_of_discourse)) (STRUCTURE := N.(structure)).
+    apply SAT. right. now apply E.In_image with (x := phi).
+Qed.
+
+Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
+
+Theorem finitely_realized_extension_bounded (M : StructureOf L) (Gamma : ensemble (frm L))
+  (FINITE : finitely_realized M Gamma)
+  : exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary M N h /\ satisfies_frms N eta Gamma /\ size_of N =< Cardinality.ofType (frm (named_language M)).
+Proof.
+  assert (FINITE' : forall psis : list (frm (named_language M)), E.fromList psis \subseteq diagram_with M Gamma -> exists S : isStructureOf (named_language M), exists eta : ivar -> S.(domain_of_discourse), satisfies_frms S eta (E.fromList psis)).
+  { intros psis SUB. exists (expand M id).(structure).
+    exact (finitely_realized_diagram M Gamma FINITE psis SUB).
+  }
+  obtain (S & eta & EQ & SAT & SIZE) with FINITE' by LöwenheimSkolem.first_order_compactness.
+  pose (N :=
+    {|
+      structure := S;
+      eqProp_eq := EQ;
+    |}
+  ).
+  exists (reduct N), (diagram_map M N), eta.
+  assert (SAT' : satisfies_frms N eta (diagram_with M Gamma)) by exact SAT.
+  obtain (ELEMENTARY & MODEL) with SAT' by diagram_with_extension.
+  splits; assumption.
+Qed.
+
+Theorem finitely_realized_extension (M : StructureOf L) (Gamma : ensemble (frm L))
+  (FINITE : finitely_realized M Gamma)
+  : realized_in_extension M Gamma.
+Proof.
+  obtain (N & h & eta & ELEMENTARY & SAT & SIZE) with FINITE by finitely_realized_extension_bounded.
+  econs; [exact ELEMENTARY | exact SAT].
+Qed.
+
+Theorem finitely_realized_iff_extension (M : StructureOf L) (Gamma : ensemble (frm L))
+  : finitely_realized M Gamma <-> realized_in_extension M Gamma.
+Proof.
+  split.
+  - apply finitely_realized_extension.
+  - apply extension_finitely_realized.
+Qed.
+
+Corollary consistent_over_iff_extension (M : StructureOf L) (Gamma : ensemble (frm L))
+  : consistent_over M Gamma <-> realized_in_extension M Gamma.
+Proof.
+  now rewrite consistent_over_iff_finitely_realized, finitely_realized_iff_extension.
+Qed.
+
+End DIAGRAM.
+
+Section PARAMETERS.
+
+Context {L : language}.
+
+Theorem elementary_reduct (M : StructureOf L) (C : Type@{Set_u}) (names : C -> M.(domain_of_discourse)) (N : StructureOf (augmented_language L C)) (h : M.(domain_of_discourse) -> N.(domain_of_discourse))
+  (ELEMENTARY : isElementary (expand M names) N h)
+  : isElementary M (reduct N) h.
+Proof.
+  intros rho phi. pose proof (ELEMENTARY rho (embed_frm phi)) as SAT.
+  unfold satisfies_frm in SAT. rewrite !@restrict_structure_frm with (L := L) (Henkin_constants := C) in SAT.
+  exact SAT.
+Qed.
+
+(** Original constants are preserved by reduction. The new ones agree
+    because an elementary map preserves the interpretation of each name. *)
+Definition reexpand_isomorphism (M : StructureOf L) (C : Type@{Set_u}) (names : C -> M.(domain_of_discourse)) (N : StructureOf (augmented_language L C)) (h : M.(domain_of_discourse) -> N.(domain_of_discourse)) (ELEMENTARY : isElementary (expand M names) N h)
+  : isomorphism N (expand (reduct N) (fun c => h (names c))).
+Proof.
+  refine (@Build_isomorphism _ N (expand (reduct N) (fun c => h (names c))) Equipotent_Reflexive _ _ _).
+  - intros f vs. change (N.(function_interpret) f vs = N.(function_interpret) f (V.map id vs)). now rewrite V.map_id.
+  - intros [c | c]; [reflexivity | ].
+    obtain [_ _ CONSTANTS _] with ELEMENTARY by isElementary_isEmbedding.
+    symmetry. exact (CONSTANTS (inr c)).
+  - intros R vs. change (N.(relation_interpret) R vs <-> N.(relation_interpret) R (V.map id vs)). now rewrite V.map_id.
+Defined.
+
+Theorem extension_over_parameters_iff (M : StructureOf L) (C : Type@{Set_u}) (names : C -> M.(domain_of_discourse)) (Gamma : ensemble (frm (augmented_language L C)))
+  : realized_in_extension (expand M names) Gamma <-> exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary M N h /\ satisfies_frms (expand N (fun c => h (names c))) eta Gamma.
+Proof.
+  split.
+  - intros [N h eta ELEMENTARY SAT]. exists (reduct N), h, eta. split.
+    + now apply elementary_reduct with (names := names).
+    + intros phi IN. rewrite <- isomorphism_satisfies_frm with (ISO := reexpand_isomorphism M C names N h ELEMENTARY) (env := eta) by reflexivity.
+      now apply SAT.
+  - intros (N & h & eta & ELEMENTARY & SAT). econs; [exact (isElementary_expand M N h names ELEMENTARY) | exact SAT].
+Qed.
+
+Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
+
+Theorem realize_type_over_parameters (M : StructureOf L) (C : Type@{Set_u}) (names : C -> M.(domain_of_discourse)) (xs : list ivar) (p : ensemble (scoped_frm (augmented_language L C) xs))
+  (FINITE : finitely_realized (expand M names) (FolStone.of_type p))
+  : exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary M N h /\ satisfies_frms (expand N (fun c => h (names c))) eta (FolStone.of_type p).
+Proof.
+  rewrite <- extension_over_parameters_iff.
+  now apply finitely_realized_extension.
+Qed.
+
+Corollary realize_consistent_type_over_parameters (M : StructureOf L) (C : Type@{Set_u}) (names : C -> M.(domain_of_discourse)) (xs : list ivar) (p : ensemble (scoped_frm (augmented_language L C) xs))
+  (CON : consistent_over (expand M names) (FolStone.of_type p))
+  : exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary M N h /\ satisfies_frms (expand N (fun c => h (names c))) eta (FolStone.of_type p).
+Proof.
+  now apply realize_type_over_parameters, consistent_over_finitely_realized.
+Qed.
+
+Corollary realize_type_over_set (M : StructureOf L) (A : ensemble M.(domain_of_discourse)) (xs : list ivar) (p : ensemble (scoped_frm (augmented_language L { d | d \in A }) xs))
+  (FINITE : finitely_realized (expand M (@proj1_sig _ A)) (FolStone.of_type p))
+  : exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary M N h /\ satisfies_frms (expand N (fun c : { d | d \in A } => h (proj1_sig c))) eta (FolStone.of_type p).
+Proof.
+  exact (realize_type_over_parameters M _ (@proj1_sig _ A) xs p FINITE).
+Qed.
+
+End PARAMETERS.
+
+Section COMPLETE_TYPES.
+
+Context {L : language}.
+
+Lemma of_model_background (M : StructureOf L) (rho : ivar -> M.(domain_of_discourse)) (xs : list ivar)
+  : ofTheory (FolModel.Th M) \subseteq FolStone.of_type (FolStone.theory (@FolStone.of_model L xs M rho)).
+Proof.
+  intros phi IN. assert (SAT : satisfies_frm M rho phi) by now apply models_Th.
+  unfold ofTheory in IN. rewrite E.in_image_iff in IN.
+  destruct IN as ([psi CLOSED] & -> & _). simpl in SAT |- *.
+  assert (SCOPED : forall z, is_free_in_frm z psi = true -> L.In z xs).
+  { intros z FREE. rewrite <- fv_is_free_in_frm in FREE.
+    rewrite L.null_spec in CLOSED. rewrite CLOSED in FREE. contradiction.
+  }
+  apply E.In_image with (x := @exist _ _ psi SCOPED); [reflexivity | exact SAT].
+Qed.
+
+Lemma complete_type_consistent_over (M : StructureOf L) (xs : list ivar) (q : FolStone.t L xs)
+  (BACKGROUND : ofTheory (FolModel.Th M) \subseteq FolStone.of_type (FolStone.theory q))
+  : consistent_over M (FolStone.of_type (FolStone.theory q)).
+Proof.
+  intros BOT. apply FolStone.theory_consistent with (p := q).
+  eapply extend_proves; [ | exact BOT].
+  intros phi [IN | IN]; [now apply BACKGROUND | exact IN].
+Qed.
+
+Lemma complete_type_realization_iff (M : StructureOf L) (rho : ivar -> M.(domain_of_discourse)) (xs : list ivar) (q : FolStone.t L xs)
+  (SAT : satisfies_frms M rho (FolStone.of_type (FolStone.theory q)))
+  : forall phi : scoped_frm L xs, phi \in FolStone.theory q <-> satisfies_frm M rho (proj1_sig phi).
+Proof.
+  intros phi. split.
+  - intros IN. apply SAT. now rewrite FolStone.of_type_in_iff.
+  - intros TRUE. pose proof (proj2_sig q) as [_ _ COMPLETE].
+    pose proof (COMPLETE phi) as [IN | NEG]; [exact IN | ].
+    assert (FALSE : satisfies_frm M rho (proj1_sig (sNeg phi))).
+    { apply SAT. now rewrite FolStone.of_type_in_iff. }
+    exact (False_rect _ (FALSE TRUE)).
+Qed.
+
+End COMPLETE_TYPES.
+
+Section COMPLETE_PARAMETERS.
+
+Context {L : language}.
+Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
+
+Theorem realize_complete_type_over_parameters (M : StructureOf L) (C : Type@{Set_u}) (names : C -> M.(domain_of_discourse)) (xs : list ivar) (q : FolStone.t (augmented_language L C) xs)
+  (BACKGROUND : ofTheory (FolModel.Th (expand M names)) \subseteq FolStone.of_type (FolStone.theory q))
+  : exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary M N h /\ forall phi : scoped_frm (augmented_language L C) xs, phi \in FolStone.theory q <-> satisfies_frm (expand N (fun c => h (names c))) eta (proj1_sig phi).
+Proof.
+  obtain CON with BACKGROUND by complete_type_consistent_over.
+  obtain (N & h & eta & ELEMENTARY & SAT) with CON by realize_consistent_type_over_parameters.
+  exists N, h, eta. split; [exact ELEMENTARY | now apply complete_type_realization_iff].
+Qed.
+
+Corollary complete_type_is_point_of_extension (M : StructureOf L) (C : Type@{Set_u}) (names : C -> M.(domain_of_discourse)) (xs : list ivar) (q : FolStone.t (augmented_language L C) xs)
+  (BACKGROUND : ofTheory (FolModel.Th (expand M names)) \subseteq FolStone.of_type (FolStone.theory q))
+  : exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary M N h /\ FolStone.of_model (expand N (fun c => h (names c))) eta = q.
+Proof.
+  obtain (N & h & eta & ELEMENTARY & IFF) with BACKGROUND by realize_complete_type_over_parameters.
+  exists N, h, eta. split; [exact ELEMENTARY | ].
+  apply FolStone.point_eq. intros phi. symmetry. exact (IFF phi).
+Qed.
+
+End COMPLETE_PARAMETERS.
+
+End FolRealization.
+
 Module FolHull.
 
 Import FolModel.

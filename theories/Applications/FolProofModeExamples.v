@@ -794,15 +794,11 @@ Fixpoint visit_nd {Gamma : list (frm L_arith)} {A : frm L_arith} (PF : nd_proof 
   | ND_EQN_E _ _ _ _ _ pf pf' => S (visit_nd pf + visit_nd pf')
   end.
 
-Fixpoint visit_h {Gamma : list (frm L_arith)} {A : frm L_arith} (PF : proof Gamma A) : nat :=
-  match PF with
-  | MP _ _ _ _ pf pf' => S (visit_h pf + visit_h pf')
-  | GEN _ _ _ _ pf => S (visit_h pf)
-  | _ => 1
-  end.
+Definition visit_h {Gamma : list (frm L_arith)} {A : frm L_arith} : proof Gamma A -> nat :=
+  proof_nodes.
 
-Definition visit_hp {Gamma : list (frm L_arith)} {A : frm L_arith} (PF : hproof Gamma A) :=
-  visit_h (fst (projT2 PF)).
+Definition visit_hp {Gamma : list (frm L_arith)} {A : frm L_arith} : hproof Gamma A -> nat :=
+  hproof_nodes.
 
 Definition V : ivar -> trm L_arith :=
   Var_trm.
@@ -828,13 +824,13 @@ Definition C : frm L_arith :=
 Definition D : frm L_arith :=
   Eqn_frm (V 4) (V 5).
 
-Definition principal {Gamma : list (frm L_arith)} {Delta : list (frm L_arith)} (A : frm L_arith) {n : nat} {n' : nat} (LEFT : lk_proof false n Gamma (A :: Delta)) (RIGHT : lk_proof false n' (A :: Gamma) Delta) : bool * bool :=
+Definition principal {Gamma : list (frm L_arith)} {Delta : list (frm L_arith)} {n : nat} {n' : nat} (A : frm L_arith) (LEFT : lk_proof false n Gamma (A :: Delta)) (RIGHT : lk_proof false n' (A :: Gamma) Delta) : bool * bool :=
   let r := frm_depth A in
   let k := n + n' in
   let rec := lk_cut_height r (lk_cut_rank r) A (le_n r) k in
   (match lk_cut_right n Gamma _ LEFT A Delta n' RIGHT k rec (le_n _) eq_refl with inl _ => false | inr _ => true end, match lk_cut_left n' _ Delta RIGHT A Gamma n LEFT k rec (le_n _) eq_refl with inl _ => false | inr _ => true end).
 
-Definition cut {Gamma : list (frm L_arith)} {Delta : list (frm L_arith)} (A : frm L_arith) {n : nat} {n' : nat} (LEFT : lk_proof false n Gamma (A :: Delta)) (RIGHT : lk_proof false n' (A :: Gamma) Delta) : lk_proof true (S (Nat.max n n')) Gamma Delta :=
+Definition cut {Gamma : list (frm L_arith)} {Delta : list (frm L_arith)} {n : nat} {n' : nat} (A : frm L_arith) (LEFT : lk_proof false n Gamma (A :: Delta)) (RIGHT : lk_proof false n' (A :: Gamma) Delta) : lk_proof true (S (Nat.max n n')) Gamma Delta :=
   LK_CUT true _ _ _ A eq_refl (lk_allow_cut _ _ _ (lk_lift false n _ _ LEFT _ (Nat.le_max_l n n'))) (lk_allow_cut _ _ _ (lk_lift false n' _ _ RIGHT _ (Nat.le_max_r n n'))).
 
 Definition eliminate {n : nat} {Gamma : list (frm L_arith)} {Delta : list (frm L_arith)} : lk_proof true n Gamma Delta -> lk_tree false Gamma Delta :=
@@ -1463,6 +1459,232 @@ Example duplicate_nonprincipal_result
 Proof.
   vm_compute. reflexivity.
 Qed.
+
+Example discharge_symmetry_used
+  : hproof_nodes (discharge [] (eq_axm_frm (@EqnSym L_arith)) [EqnSym] (hproof_hyp [eq_axm_frm EqnSym] (eq_axm_frm EqnSym) (or_introl eq_refl))) = 9.
+Proof.
+  rewrite hproof_nodes_discharge_singleton.
+  reflexivity.
+Qed.
+
+Example discharge_symmetry_unused
+  : hproof_nodes (discharge [] (Eqn_frm (@Var_trm L_arith 0) (Var_trm 0)) [EqnSym] (hproof_axiom [eq_axm_frm EqnSym] _ EQN_REFL)) = 7.
+Proof.
+  rewrite hproof_nodes_discharge_singleton.
+  reflexivity.
+Qed.
+
+Example discharge_symmetry_duplicate
+  : hproof_nodes (discharge [] (eq_axm_frm (@EqnSym L_arith)) [EqnSym; EqnSym] (hproof_hyp [eq_axm_frm EqnSym; eq_axm_frm EqnSym] (eq_axm_frm EqnSym) (or_introl eq_refl))) = 15.
+Proof.
+  reflexivity.
+Qed.
+
+Section COST.
+
+Definition intermediate_hp_nodes {ps : list (frm L_arith)} {A : frm L_arith} (PF : proof ps A) : nat :=
+  let '(@existT _ _ cs (@existT _ _ n pf)) := cuts_removed PF in visit_hp (nd_to_hilbert _ _ (lk_single_to_nd false n _ _ pf)).
+
+Definition intermediate_lk_nodes {ps : list (frm L_arith)} {A : frm L_arith} (PF : proof ps A) : nat :=
+  let '(@existT _ _ cs (@existT _ _ n pf)) := cuts_removed PF in L.length (lk_rule_trace pf).
+
+Definition intermediate_nd_nodes {ps : list (frm L_arith)} {A : frm L_arith} (PF : proof ps A) : nat :=
+  let '(@existT _ _ cs (@existT _ _ n pf)) := cuts_removed PF in visit_nd (lk_single_to_nd false n _ _ pf).
+
+Definition intermediate_profile {ps : list (frm L_arith)} {A : frm L_arith} (PF : proof ps A) : (nat * nat * nat * nat * nat)%type :=
+  let '(@existT _ _ cs (@existT _ _ n pf)) := cuts_removed PF in (L.length cs, L.length (lk_rule_trace pf), visit_nd (lk_single_to_nd false n _ _ pf), visit_hp (nd_to_hilbert _ _ (lk_single_to_nd false n _ _ pf)), visit_hp (round_trip PF)).
+
+Lemma intermediate_profile_components (ps : list (frm L_arith)) (A : frm L_arith) (PF : proof ps A)
+  : intermediate_profile PF = (L.length (projT1 (cuts_removed PF)), intermediate_lk_nodes PF, intermediate_nd_nodes PF, intermediate_hp_nodes PF, visit_hp (round_trip PF)).
+Proof.
+  unfold intermediate_profile, intermediate_lk_nodes, intermediate_nd_nodes, intermediate_hp_nodes.
+  destruct (cuts_removed PF) as (cs & n & pf). reflexivity.
+Qed.
+
+Lemma intermediate_hp_nodes_round_trip (ps : list (frm L_arith)) (A : frm L_arith) (PF : proof ps A)
+  (NIL : projT1 (cuts_removed PF) = [])
+  : intermediate_hp_nodes PF = visit_hp (round_trip PF).
+Proof.
+  unfold intermediate_hp_nodes, round_trip.
+  symmetry. apply lk_package_nil_nodes. exact NIL.
+Qed.
+
+Example instance_eq_axioms_nil
+  : projT1 (cuts_removed instance_pf) = [].
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example instance_intermediate_lk_nodes
+  : intermediate_lk_nodes instance_pf = 4.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example instance_intermediate_nd_nodes
+  : intermediate_nd_nodes instance_pf = 24.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+#[local] Opaque intermediate_profile intermediate_lk_nodes intermediate_nd_nodes intermediate_hp_nodes cuts_removed round_trip nd_to_hilbert lk_single_to_nd.
+
+Example instance_intermediate_hp_nodes
+  : intermediate_hp_nodes instance_pf = 1087.
+Proof.
+  rewrite intermediate_hp_nodes_round_trip by exact instance_eq_axioms_nil.
+  exact instance_round_trip.
+Qed.
+
+Example instance_intermediate_profile
+  : intermediate_profile instance_pf = (0, 4, 24, 1087, 1087).
+Proof.
+  rewrite intermediate_profile_components, instance_eq_axioms_nil, instance_intermediate_lk_nodes, instance_intermediate_nd_nodes, instance_intermediate_hp_nodes, instance_round_trip.
+  reflexivity.
+Qed.
+
+End COST.
+
+Section DEDUCTION_COST.
+
+Definition intermediate_deduction_nodes {ps : list (frm L_arith)} {A : frm L_arith} (c : eq_axm L_arith) (PF : proof ps A) : nat :=
+  let '(@existT _ _ cs (@existT _ _ n pf)) := cuts_removed PF in hproof_deduction_nodes (eq_axm_frm c) (ps ++ L.map eq_axm_frm cs) A (nd_to_hilbert _ _ (lk_single_to_nd false n _ _ pf)).
+
+Lemma intermediate_deduction_round_trip (ps : list (frm L_arith)) (A : frm L_arith) (c : eq_axm L_arith) (PF : proof ps A)
+  (SINGLETON : projT1 (cuts_removed PF) = [c])
+  : visit_hp (round_trip PF) = intermediate_deduction_nodes c PF + eq_axm_nodes c + 1.
+Proof.
+  unfold intermediate_deduction_nodes, round_trip.
+  apply lk_package_singleton_nodes. exact SINGLETON.
+Qed.
+
+Lemma intermediate_deduction_lower (ps : list (frm L_arith)) (A : frm L_arith) (c : eq_axm L_arith) (PF : proof ps A)
+  : intermediate_hp_nodes PF + 2 <= intermediate_deduction_nodes c PF.
+Proof.
+  unfold intermediate_hp_nodes, intermediate_deduction_nodes.
+  destruct (cuts_removed PF) as (cs & n & pf).
+  apply deduction_nodes_lower.
+Qed.
+
+Lemma intermediate_deduction_upper (ps : list (frm L_arith)) (A : frm L_arith) (c : eq_axm L_arith) (PF : proof ps A)
+  : intermediate_deduction_nodes c PF + 8 <= 13 * intermediate_hp_nodes PF.
+Proof.
+  unfold intermediate_hp_nodes, intermediate_deduction_nodes.
+  destruct (cuts_removed PF) as (cs & n & pf).
+  apply deduction_nodes_upper.
+Qed.
+
+#[local] Opaque intermediate_hp_nodes intermediate_deduction_nodes cuts_removed round_trip nd_to_hilbert lk_single_to_nd.
+
+Corollary symmetry_round_trip_nodes
+  : visit_hp (round_trip (@EQN_SYM L_arith)) = 1760.
+Proof.
+  exact (f_equal snd symmetry_round_trip).
+Qed.
+
+Example symmetry_intermediate_deduction_nodes
+  : intermediate_deduction_nodes EqnSym (@EQN_SYM L_arith) = 1756.
+Proof.
+  pose proof symmetry_code as CODE. obtain COST with CODE by intermediate_deduction_round_trip.
+  rewrite symmetry_round_trip_nodes in COST.
+  change (1760 = intermediate_deduction_nodes EqnSym (@EQN_SYM L_arith) + 3 + 1) in COST. lia.
+Qed.
+
+Example symmetry_intermediate_hp_bounds
+  : 136 <= intermediate_hp_nodes (@EQN_SYM L_arith) /\ intermediate_hp_nodes (@EQN_SYM L_arith) <= 1754.
+Proof.
+  pose proof (intermediate_deduction_lower [] _ EqnSym (@EQN_SYM L_arith)) as LOWER.
+  pose proof (intermediate_deduction_upper [] _ EqnSym (@EQN_SYM L_arith)) as UPPER.
+  rewrite symmetry_intermediate_deduction_nodes in LOWER, UPPER. lia.
+Qed.
+
+End DEDUCTION_COST.
+
+Example instance_hilbert_nodes
+  : visit_h instance_pf = 5.
+Proof.
+  reflexivity.
+Qed.
+
+Example symmetry_intermediate_nd_nodes
+  : intermediate_nd_nodes (@EQN_SYM L_arith) = 36.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+(** Instantiating the universal left formula introduces f(c) although the
+    end sequent contains only variable arguments. *)
+Module Unary.
+
+Definition L_unary : language :=
+  {|
+    InternalSyntax.function_symbols := unit;
+    InternalSyntax.constant_symbols := unit;
+    InternalSyntax.relation_symbols := unit;
+    InternalSyntax.function_arity_table := fun _ => 1;
+    InternalSyntax.relation_arity_table := fun _ => 1;
+    InternalSyntax.function_arity_gt_0 := fun _ => le_n 1;
+    InternalSyntax.relation_arity_gt_0 := fun _ => le_n 1;
+  |}.
+
+Definition atom (t : trm L_unary) : frm L_unary :=
+  @Rel_frm L_unary tt (S_trms 0 t O_trms).
+
+Definition witness : trm L_unary :=
+  @Fun_trm L_unary tt (S_trms 0 (@Con_trm L_unary tt) O_trms).
+
+Definition Gamma : list (frm L_unary) :=
+  [All_frm 0 (atom (Var_trm 0)); atom (Var_trm 1)].
+
+Definition Delta : list (frm L_unary) :=
+  [atom (Var_trm 1)].
+
+Definition derivation
+  : lk_proof false 1 Gamma Delta.
+Proof.
+  eapply LK_ALL_L with (x := 0) (t := witness) (A := atom (Var_trm 0)); [now left | ].
+  apply LK_AX with (P := atom (Var_trm 1)); [reflexivity | | now left].
+  right. right. now left.
+Defined.
+
+Example new_argument
+  : L.In (atom witness) (lk_formulae derivation).
+Proof.
+  right. right. right. left. reflexivity.
+Qed.
+
+Example relation_origin
+  : exists phi : frm L_unary, L.In phi (Gamma ++ Delta) /\ @occurs_atom_head L_unary (Some tt) phi.
+Proof.
+  eapply lk_cutfree_occurs; [exact new_argument | reflexivity].
+Qed.
+
+Example equality_free
+  : forall phi, L.In phi (lk_formulae derivation) -> ~ occurs_atom_head None phi.
+Proof.
+  apply lk_cutfree_equality_free. intros psi [<- | [<- | [<- | F]]]; [discriminate | discriminate | discriminate | contradiction].
+Qed.
+
+Inductive variable_arguments : frm L_unary -> Prop :=
+  | variable_atom (x : ivar)
+    : variable_arguments (atom (Var_trm x))
+  | variable_all (x : ivar) (phi : frm L_unary)
+    (BODY : variable_arguments phi)
+    : variable_arguments (All_frm x phi).
+
+Example end_sequent_variable_arguments
+  : forall phi, L.In phi (Gamma ++ Delta) -> variable_arguments phi.
+Proof.
+  intros phi [<- | [<- | [<- | F]]]; [now repeat econs | econs | econs | contradiction].
+Qed.
+
+Example new_function_and_constant
+  : ~ variable_arguments (atom witness).
+Proof.
+  intros VAR. inv VAR.
+Qed.
+
+End Unary.
 
 End FolProofTheoryExamples.
 

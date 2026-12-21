@@ -8,7 +8,7 @@ Reserved Notation "'do' m" (m custom do_notation at level 10, at level 100, form
 Module DoNotations.
 
 #[universes(polymorphic=yes)]
-Definition monad@{d c | } (M : Type@{d} -> Type@{c}) {MONAD : isMonad@{d c} M} {A : Type@{d}} : Type@{c} :=
+Definition monad@{d c | } {A : Type@{d}} (M : Type@{d} -> Type@{c}) {MONAD : isMonad@{d c} M} : Type@{c} :=
   M A.
 
 #[global] Delimit Scope monad_scope with monad.

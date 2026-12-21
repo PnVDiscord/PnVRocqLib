@@ -322,30 +322,62 @@ Definition supported_z (phi : frm L_Z) : bool :=
 
 Import Residue.
 
-Definition check_z_full_raw (phi : frm L_Z) (cs : list tree) : bool :=
-  maybe false (fun p => check_full false p cs) (read_z phi).
+Definition check_z_full_using_raw (policy : nat -> list row -> list Z) (phi : frm L_Z) (cs : list tree) : bool :=
+  maybe false (fun p => check_full_using policy false p cs) (read_z phi).
 
-Definition search_z_full (phi : frm L_Z) : option (list Z + list tree) := do
+Definition search_z_full_using (policy : nat -> list row -> list Z) (phi : frm L_Z) : option (list Z + list tree) := do
   'p <- read_z phi;
-  search_full false p.
+  search_full_using policy false p.
 
-Theorem check_z_full_proves (phi : frm L_Z) (cs : list tree)
-  (CHECK : check_z_full_raw phi cs = true)
+Definition search_z_full : frm L_Z -> option (list Z + list tree) :=
+  search_z_full_using uniform_policy.
+
+Definition check_z_full_columns_raw : frm L_Z -> list tree -> bool :=
+  check_z_full_using_raw column_moduli.
+
+Definition search_z_full_columns : frm L_Z -> option (list Z + list tree) :=
+  search_z_full_using column_moduli.
+
+Theorem check_z_full_proves_using (policy : nat -> list row -> list Z) (phi : frm L_Z) (cs : list tree)
+  (COVER : covers policy)
+  (CHECK : check_z_full_using_raw policy phi cs = true)
   : FolTheory.ofTheory T_Z ⊢ phi.
 Proof.
-  unfold check_z_full_raw in CHECK. destruct (read_z phi) as [p | ] eqn: READ; [ | discriminate].
+  unfold check_z_full_using_raw in CHECK. destruct (read_z phi) as [p | ] eqn: READ; [ | discriminate].
   rewrite T_Z_proves_iff. intros rho. rewrite <- read_z_spec with (READ := READ).
-  apply check_full_sound with (natural := false) (cs := cs); [exact CHECK | ]. intros FALSE. discriminate.
+  apply check_full_using_sound with (policy := policy) (natural := false) (cs := cs); [exact COVER | exact CHECK | ]. intros FALSE. discriminate.
 Qed.
 
-Theorem search_z_refutes (phi : frm L_Z) (vs : list Z)
+Corollary check_z_full_columns_proves (phi : frm L_Z) (cs : list tree)
+  (CHECK : check_z_full_columns_raw phi cs = true)
+  : FolTheory.ofTheory T_Z ⊢ phi.
+Proof.
+  exact (check_z_full_proves_using column_moduli phi cs columns_cover CHECK).
+Qed.
+
+Theorem search_z_refutes_using (policy : nat -> list row -> list Z) (phi : frm L_Z) (vs : list Z)
+  (VALID : valid_policy policy)
+  (FOUND : search_z_full_using policy phi = Some (inl vs))
+  : ~ FolTheory.ofTheory T_Z ⊢ phi.
+Proof.
+  unfold search_z_full_using in FOUND. destruct (read_z phi) as [p | ] eqn: READ; [ | discriminate].
+  obtain COUNTER with VALID FOUND by search_full_using_refutes. rewrite refutes_spec in COUNTER.
+  destruct COUNTER as (_ & _ & REFUTE). rewrite T_Z_proves_iff. intros PROVE. apply REFUTE.
+  rewrite read_z_spec with (READ := READ). apply PROVE.
+Qed.
+
+Corollary search_z_refutes (phi : frm L_Z) (vs : list Z)
   (FOUND : search_z_full phi = Some (inl vs))
   : ~ FolTheory.ofTheory T_Z ⊢ phi.
 Proof.
-  unfold search_z_full in FOUND. destruct (read_z phi) as [p | ] eqn: READ; [ | discriminate].
-  obtain COUNTER with FOUND by search_full_refutes. rewrite refutes_spec in COUNTER.
-  destruct COUNTER as (_ & _ & REFUTE). rewrite T_Z_proves_iff. intros PROVE. apply REFUTE.
-  rewrite read_z_spec with (READ := READ). apply PROVE.
+  exact (search_z_refutes_using uniform_policy phi vs uniform_policy_valid FOUND).
+Qed.
+
+Corollary search_z_columns_refutes (phi : frm L_Z) (vs : list Z)
+  (FOUND : search_z_full_columns phi = Some (inl vs))
+  : ~ FolTheory.ofTheory T_Z ⊢ phi.
+Proof.
+  exact (search_z_refutes_using column_moduli phi vs column_moduli_valid FOUND).
 Qed.
 
 Ltac _z_run full :=
@@ -354,7 +386,7 @@ Ltac _z_run full :=
   | |- proves ?G ?phi =>
     tryif has_evar G then fail "z_lia: unresolved base" else
     tryif unify G (FolTheory.ofTheory T_Z) then
-      solve_linear full false read_z check_z_proves check_z_full_proves phi
+      solve_linear_using full false read_z search_full_columns check_z_proves check_z_full_columns_proves phi
     else fail "z_lia: expected the theory of Z_model"
   end.
 

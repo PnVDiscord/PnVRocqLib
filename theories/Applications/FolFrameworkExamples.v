@@ -16,6 +16,7 @@ Import ChurchStyleStlc1.
 Import FolSyntaxNotations.
 
 #[local] Open Scope math_scope.
+#[local] Infix "\in" := E.In.
 
 Definition L : InternalSyntax.language :=
   {|
@@ -412,7 +413,7 @@ Variant example_schemata : forall ws : list (ivar' L), ensemble (schema ws) :=
   | example_schema_member : example_schemata [x] p_schema.
 
 Example reflected_axiom
-  : E.In (InternalSyntax.close_ivars p [x]) (FolTheory.ofTheory (SchemaTheory.theory example_schemata)).
+  : InternalSyntax.close_ivars p [x] \in FolTheory.ofTheory (SchemaTheory.theory example_schemata).
 Proof.
   schema_axiom p_schema (ws := [x]).
 Qed.
@@ -430,7 +431,7 @@ Proof.
 Qed.
 
 Example reflected_alpha_axiom
-  : E.In (InternalSyntax.All_frm 0 (InternalSyntax.Eqn_frm (InternalSyntax.Var_trm 0) (InternalSyntax.Var_trm 0))) (FolTheory.ofTheory (SchemaTheory.theory example_schemata)).
+  : InternalSyntax.All_frm 0 (InternalSyntax.Eqn_frm (InternalSyntax.Var_trm 0) (InternalSyntax.Var_trm 0)) \in FolTheory.ofTheory (SchemaTheory.theory example_schemata).
 Proof.
   schema_axiom p_schema (ws := [x]).
 Qed.
@@ -475,7 +476,7 @@ Variant bot_schemata : forall ws : list (ivar' L), ensemble (schema ws) :=
   | bot_schema_member : bot_schemata [] bot_schema.
 
 Example reflected_axiom_without_parameters
-  : E.In p_bot (FolTheory.ofTheory (SchemaTheory.theory bot_schemata)).
+  : p_bot \in FolTheory.ofTheory (SchemaTheory.theory bot_schemata).
 Proof.
   schema_axiom bot_schema (ws := []).
 Qed.
@@ -490,7 +491,7 @@ Definition example_theory : FolTheory.Theory L :=
   SchemaTheory.theory example_schemata.
 
 Example reflected_axiom_through_theory_definition
-  : E.In (InternalSyntax.close_ivars p [x]) (FolTheory.ofTheory example_theory).
+  : InternalSyntax.close_ivars p [x] \in FolTheory.ofTheory example_theory.
 Proof.
   schema_axiom p_schema (ws := [x]).
 Qed.

@@ -2373,6 +2373,15 @@ Definition nodupb {A : Type@{list.u0}} {A_hasEqDec : hasEqDec A} : list A -> boo
   | x :: xs => negb (L.existsb (Prelude.eqb x) xs) && go xs
   end.
 
+Lemma Forall_repeat {A : Type} (P : A -> Prop) (x : A) (n : nat)
+  (HOLDS : P x)
+  : Forall P (repeat x n).
+Proof.
+  induction n as [ | n IH].
+  - econs.
+  - econs; [exact HOLDS | exact IH].
+Qed.
+
 End L.
 
 Class AxiomsForOpenSets@{u} (X : Type@{u}) (T : ensemble@{u} (ensemble@{u} X)) : Prop :=

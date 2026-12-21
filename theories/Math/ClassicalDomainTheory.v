@@ -1282,7 +1282,7 @@ Proof.
     + split; eapply eval_rose_upper; eauto; simpl; auto.
 Qed.
 
-Lemma eval_rose_image_mono (ub : list D -> D) {A : Type} {B : Type} (seedA : A -> D) (seedB : B -> D) (f : A -> B)
+Lemma eval_rose_image_mono {A : Type} {B : Type} (ub : list D -> D) (seedA : A -> D) (seedB : B -> D) (f : A -> B)
   (SEED : forall x : A, seedA x = seedB (f x))
   : { z : D | exists t : B.rose A, z = B.eval_rose ub seedA t } \subseteq { z : D | exists t : B.rose B, z = B.eval_rose ub seedB t }.
 Proof.

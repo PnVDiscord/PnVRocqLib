@@ -1432,19 +1432,25 @@ Qed.
 
 (** ** Construction of traces *)
 
-Fixpoint trm_trace (s : subst L_arith) (sigma : nat) (t : trm L_arith) {struct t} : list nat :=
+Section TERM_TRACE.
+
+Context (s : subst L_arith) (sigma : nat).
+
+Fixpoint trm_trace (t : trm L_arith) {struct t} : list nat :=
   trace_entry sigma (code_trm t) (code_trm (subst_trm s t)) :: (
     match t with
     | Var_trm _ => []
-    | Fun_trm f ts => trms_trace s sigma ts
+    | Fun_trm f ts => trms_trace ts
     | Con_trm _ => []
     end
   )
-with trms_trace (s : subst L_arith) (sigma : nat) {n : nat} (ts : trms L_arith n) {struct ts} : list nat :=
+with trms_trace {n : nat} (ts : trms L_arith n) {struct ts} : list nat :=
   match ts with
   | O_trms => []
-  | S_trms n t ts => trm_trace s sigma t ++ trms_trace s sigma ts
+  | S_trms n t ts => trm_trace t ++ trms_trace ts
   end.
+
+End TERM_TRACE.
 
 Fixpoint frm_trace (s : subst L_arith) (sigma : nat) (p : frm L_arith) {struct p} : list nat :=
   trace_entry sigma (code_frm p) (code_frm (subst_frm s p)) :: (
@@ -2263,11 +2269,15 @@ Qed.
 
 (** ** Codes of proofs *)
 
-Fixpoint code_proof (wit : frm L_arith -> nat) {ps : list (frm L_arith)} {p : frm L_arith} (pf : proof ps p) {struct pf} : nat :=
+Section PROOF_CODE.
+
+Context (wit : frm L_arith -> nat).
+
+Fixpoint code_proof {ps : list (frm L_arith)} {p : frm L_arith} (pf : proof ps p) {struct pf} : nat :=
   match pf with
   | AXM p => node 0 [code_frm p; wit p]
-  | MP ps1 ps2 p q pf1 pf2 => mp_code (code_proof wit pf1) (code_proof wit pf2)
-  | GEN ps q x _ pf1 => node 2 [code_proof wit pf1; x]
+  | MP ps1 ps2 p q pf1 pf2 => mp_code (code_proof pf1) (code_proof pf2)
+  | GEN ps q x _ pf1 => node 2 [code_proof pf1; x]
   | IMP1 p q => node 3 [code_frm p; code_frm q]
   | IMP2 p q r => node 4 [code_frm p; code_frm q; code_frm r]
   | CP p q => node 5 [code_frm p; code_frm q]
@@ -2280,6 +2290,8 @@ Fixpoint code_proof (wit : frm L_arith -> nat) {ps : list (frm L_arith)} {p : fr
   | EQN_FUN f => node 12 [fun_index f]
   | EQN_REL R => node 13 []
   end.
+
+End PROOF_CODE.
 
 Lemma code_proof_spec (wit : frm L_arith -> nat) (ps : list (frm L_arith)) (p : frm L_arith) (pf : proof ps p)
   (W : forall h : frm L_arith, In h ps -> axiom_check (wit h) (code_frm h) = true)

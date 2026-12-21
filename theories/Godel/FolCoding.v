@@ -20,13 +20,8 @@ Module FolCoding.
 #[local] Infix "\in" := E.In.
 #[local] Infix "\subseteq" := E.isSubsetOf.
 
-Fixpoint trms_codes {L : language} (code : trm L -> nat) {n : nat} (ts : trms L n) {struct ts} : list nat :=
-  match ts with
-  | O_trms => []
-  | S_trms _ t ts' => code t :: trms_codes code ts'
-  end.
-
-#[global] Arguments trms_codes {L} (code) {n} (ts).
+Definition trms_codes {L : language} {n : nat} (code : trm L -> nat) : forall ts : trms L n, list nat :=
+  trms_rect (L := L) _ [] (fun n : nat => fun t : trm L => fun ts : trms L n => fun accum : list nat => code t :: accum) n.
 
 (** The interface describes effective syntax, independently of a theory.
     The proof checker below derives its own soundness and completeness from

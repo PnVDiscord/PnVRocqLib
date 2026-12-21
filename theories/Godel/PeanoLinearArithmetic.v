@@ -466,12 +466,21 @@ Qed.
 
 End IN_CONTEXT.
 
-Definition check_pa_full_raw (phi : frm L_arith) (cs : list Residue.tree) : bool :=
-  maybe false (fun p => Residue.check_full true p cs) (read_pa phi).
+Definition check_pa_full_using_raw (policy : nat -> list row -> list Z) (phi : frm L_arith) (cs : list Residue.tree) : bool :=
+  maybe false (fun p => Residue.check_full_using policy true p cs) (read_pa phi).
 
-Definition search_pa_full (phi : frm L_arith) : option (list Z + list Residue.tree) := do
+Definition search_pa_full_using (policy : nat -> list row -> list Z) (phi : frm L_arith) : option (list Z + list Residue.tree) := do
   'p <- read_pa phi;
-  Residue.search_full true p.
+  Residue.search_full_using policy true p.
+
+Definition search_pa_full : frm L_arith -> option (list Z + list Residue.tree) :=
+  search_pa_full_using Residue.uniform_policy.
+
+Definition check_pa_full_columns_raw : frm L_arith -> list Residue.tree -> bool :=
+  check_pa_full_using_raw Residue.column_moduli.
+
+Definition search_pa_full_columns : frm L_arith -> option (list Z + list Residue.tree) :=
+  search_pa_full_using Residue.column_moduli.
 
 Fixpoint expression (a : expr) : difference_term :=
   match a with
@@ -844,12 +853,6 @@ Import LinearArithmetic.Residue.
 
 #[local] Close Scope Z_scope.
 
-Definition recovered (d : Z) (rem : list Z) (qs : list (trm L_arith)) : list (trm L_arith) :=
-  map (fun '(z, q) => Plus (Mult q (numeral (Z.to_nat d))) (numeral (Z.to_nat z))) (combine rem qs).
-
-Definition distributed (d : Z) (ts : list (trm L_arith)) (rem : list Z) (qs : list (trm L_arith)) : list (frm L_arith) :=
-  map (fun '(t, t') => Eqn_frm t t') (combine ts (recovered d rem qs)).
-
 Lemma PA_lt_numeral_cases (ps : list (frm L_arith)) (t : trm L_arith) (n : nat)
   (LT : PA_context ps ⊢ Lt t (numeral n))
   (CASE : forall i : nat, (i < n)%nat -> PA_context ps ⊢ Imp_frm (Eqn_frm t (numeral i)) Bot_frm)
@@ -893,17 +896,24 @@ Proof.
         { apply Plus_cong; [apply EquationI | apply proves_insert_hyp]. }
 Qed.
 
-Lemma PA_residue_cases (ps : list (frm L_arith)) (ts : list (trm L_arith)) (d : Z)
-  (D : (0 < d)%Z)
-  (CASE : forall rem, forall qs, In rem (residues d (length ts)) -> length qs = length ts -> PA_context (distributed d ts rem qs ++ ps) ⊢ Bot_frm)
+Definition recovered_by (ds : list Z) (rem : list Z) (qs : list (trm L_arith)) : list (trm L_arith) :=
+  map (fun '(d, (z, q)) => Plus (Mult q (numeral (Z.to_nat d))) (numeral (Z.to_nat z))) (combine ds (combine rem qs)).
+
+Definition distributed_by (ds : list Z) (ts : list (trm L_arith)) (rem : list Z) (qs : list (trm L_arith)) : list (frm L_arith) :=
+  map (fun '(t, t') => Eqn_frm t t') (combine ts (recovered_by ds rem qs)).
+
+Lemma PA_residue_cases_by (ps : list (frm L_arith)) (ts : list (trm L_arith)) (ds : list Z)
+  (LENGTH : length ds = length ts)
+  (POS : Forall (Z.lt 0) ds)
+  (CASE : forall rem, forall qs, In rem (residues_by ds) -> length qs = length ts -> PA_context (distributed_by ds ts rem qs ++ ps) ⊢ Bot_frm)
   : PA_context ps ⊢ Bot_frm.
 Proof.
-  induction ts as [ | t ts IH].
+  revert ts LENGTH CASE. induction POS as [ | d ds D POS IH]; intros [ | t ts] LENGTH CASE; try discriminate.
   - apply CASE with (rem := []) (qs := []); [now left | reflexivity].
-  - apply IH. intros rem qs IN LEN. eapply PA_division_cases with (t := t) (d := d); [exact D | ].
+  - injection LENGTH as LENGTH. apply IH with (ts := ts); [exact LENGTH | ].
+    intros rem qs IN LEN. eapply PA_division_cases with (t := t) (d := d); [exact D | ].
     intros z q RANGE. apply CASE with (rem := z :: rem) (qs := q :: qs).
-    + rewrite residues_spec in IN |- *. destruct IN as (SIZE & ALL).
-      split; [ | now econs]. now simpl; rewrite SIZE.
+    + rewrite residues_by_spec in IN |- *. now econs.
     + now simpl; rewrite LEN.
 Qed.
 
@@ -915,16 +925,17 @@ Proof.
   induction qs as [ | q qs IH]; [apply _ctx_identity | ]. intros phi IN. apply _ctx_insert. now apply IH.
 Qed.
 
-Lemma recovered_equations (d : Z) (ts : list (trm L_arith)) (rem : list Z) (qs : list (trm L_arith)) (Gamma : ensemble (frm L_arith))
+Lemma recovered_equations_by (ds : list Z) (ts : list (trm L_arith)) (rem : list Z) (qs : list (trm L_arith)) (Gamma : ensemble (frm L_arith))
+  (LENGTH : length ds = length ts)
   (SIZE : length rem = length ts)
   (LEN : length qs = length ts)
-  (USED : forall phi, In phi (distributed d ts rem qs) -> phi \in Gamma)
-  : Forall2 (fun t => fun t' => Gamma ⊢ Eqn_frm t t') ts (recovered d rem qs).
+  (USED : forall phi, In phi (distributed_by ds ts rem qs) -> phi \in Gamma)
+  : Forall2 (fun t => fun t' => Gamma ⊢ Eqn_frm t t') ts (recovered_by ds rem qs).
 Proof.
-  revert rem qs SIZE LEN USED. induction ts as [ | t ts IH]; intros [ | z rem] [ | q qs] SIZE LEN USED; try discriminate; [econs | ].
-  injection SIZE as SIZE. injection LEN as LEN. econs.
+  revert ds rem qs LENGTH SIZE LEN USED. induction ts as [ | t ts IH]; intros [ | d ds] [ | z rem] [ | q qs] LENGTH SIZE LEN USED; try discriminate; [econs | ].
+  injection LENGTH as LENGTH. injection SIZE as SIZE. injection LEN as LEN. econs.
   - apply ByAssumption. apply USED. now left.
-  - apply IH; [exact SIZE | exact LEN | ]. intros phi IN. apply USED. now right.
+  - apply IH; [exact LENGTH | exact SIZE | exact LEN | ]. intros phi IN. apply USED. now right.
 Qed.
 
 Lemma total_cong (Gamma : ensemble (frm L_arith)) (ts : list (trm L_arith)) (ts' : list (trm L_arith)) (a : list Z)
@@ -950,27 +961,28 @@ Qed.
 (** Once the residue of each remaining term is fixed, substituting
     [t = q * d + z] multiplies its coefficient by [d] and moves
     the constant contribution to the bound. *)
-Lemma total_recovered (a : list Z) (d : Z) (rem : list Z) (qs : list (trm L_arith))
-  (POS : 0 < d)
-  (BOUNDS : Forall (fun z => 0 <= z < d) rem)
+Lemma total_recovered_by (a : list Z) (ds : list Z) (rem : list Z) (qs : list (trm L_arith))
+  (POS : Forall (Z.lt 0) ds)
+  (BOUNDS : Forall2 (fun d => fun z => 0 <= z < d) ds rem)
   (LEN : length rem = length qs)
-  : total a (recovered d rem qs) ≃ₚ total (map (Z.mul d) a) qs ⊕ₚ literal (dot a rem).
+  : total a (recovered_by ds rem qs) ≃ₚ total (scale_by ds a) qs ⊕ₚ literal (dot a rem).
 Proof.
-  revert rem qs BOUNDS LEN. induction a as [ | m a IH]; intros [ | z rem] [ | q qs] BOUNDS LEN; try discriminate; cbn [total map recovered combine dot]; try rewrite literal_zero; try ring.
-  injection LEN as LEN. inv BOUNDS. unfold recovered in IH. rewrite IH by assumption.
+  revert a qs POS LEN. induction BOUNDS as [ | d z ds rem RANGE BOUNDS IH]; intros [ | m a] [ | q qs] POS LEN; try discriminate; cbn [scale_by total map recovered_by combine dot]; try rewrite literal_zero; try ring.
+  injection LEN as LEN. rewrite Forall_cons_iff in POS. destruct POS as (D & POS).
+  unfold recovered_by, scale_by in IH. rewrite IH by assumption.
   rewrite literal_add, !literal_mul, inject_add, inject_mul.
   rewrite literal_nonnegative with (m := d) by lia. rewrite literal_nonnegative with (m := z) by lia. ring.
 Qed.
 
-Lemma recovered_row (t : trm L_arith) (d : Z) (rem : list Z) (qs : list (trm L_arith)) (r : row)
-  (POS : 0 < d)
-  (BOUNDS : Forall (fun z => 0 <= z < d) rem)
+Lemma recovered_row_by (t : trm L_arith) (ds : list Z) (rem : list Z) (qs : list (trm L_arith)) (r : row)
+  (POS : Forall (Z.lt 0) ds)
+  (BOUNDS : Forall2 (fun d => fun z => 0 <= z < d) ds rem)
   (LEN : length rem = length qs)
   (WIDTH : length r.(coeff) = S (length qs))
-  : read_row (t :: recovered d rem qs) r ≃ₚ read_row (t :: qs) (instantiate d rem r).
+  : read_row (t :: recovered_by ds rem qs) r ≃ₚ read_row (t :: qs) (instantiate_by ds rem r).
 Proof.
-  destruct r as [[ | m a] b]; [discriminate | ]. unfold read_row, instantiate, head. cbn [coeff bound hd tl total].
-  rewrite total_recovered with (POS := POS) (BOUNDS := BOUNDS) (LEN := LEN).
+  destruct r as [[ | m a] b]; [discriminate | ]. unfold read_row, instantiate_by, head. cbn [coeff bound hd tl total].
+  rewrite total_recovered_by with (POS := POS) (BOUNDS := BOUNDS) (LEN := LEN).
   unfold Z.sub. rewrite literal_add, literal_opp. ring.
 Qed.
 
@@ -990,38 +1002,53 @@ Proof.
   cbn [PA_context]. rewrite E.in_insert_iff. destruct IN as [<- | IN]; [now left | ]. right. now apply IH.
 Qed.
 
-Lemma children_inconsistent (n : nat) (rs : list row)
+Section REPLAY.
+
+Context (policy : nat -> list row -> list Z).
+Hypothesis COVER : covers policy.
+
+Lemma children_inconsistent_using (n : nat) (rs : list row)
   (WIDTH : width (S n) rs)
-  (CHILD : forall rem, In rem (residues (modulus (normalized rs)) n) -> pa_inconsistent n (child (modulus (normalized rs)) rem (normalized rs)))
+  (CHILD : forall rem, In rem (residues_by (policy n (normalized rs))) -> pa_inconsistent n (child_by (policy n (normalized rs)) rem (normalized rs)))
   : pa_inconsistent (S n) rs.
 Proof.
   intros ps [ | t ts] LEN INIT; [discriminate | ]. injection LEN as <-.
-  set (d := modulus (normalized rs)) in *. assert (POS : 0 < d) by apply modulus_positive.
-  eapply PA_residue_cases with (ts := ts) (d := d); [exact POS | ]. intros rem qs IN LEN.
-  set (ps' := distributed d ts rem qs ++ ps).
-  assert (EQ : Forall2 (fun t => fun t' => PA_context ps' ⊢ Eqn_frm t t') (t :: ts) (t :: recovered d rem qs)).
-  { econs; [apply EquationI | ]. apply recovered_equations; [now rewrite residues_spec in IN | exact LEN | ].
+  obtain W with WIDTH by normalized_width. obtain [LENGTH POS] with W by COVER.
+  set (ds := policy (length ts) (normalized rs)) in *.
+  eapply PA_residue_cases_by with (ts := ts) (ds := ds); [exact LENGTH | exact POS | ]. intros rem qs IN LEN.
+  set (ps' := distributed_by ds ts rem qs ++ ps). obtain SIZE with IN by residues_by_size.
+  assert (EQ : Forall2 (fun t => fun t' => PA_context ps' ⊢ Eqn_frm t t') (t :: ts) (t :: recovered_by ds rem qs)).
+  { econs; [apply EquationI | ]. apply recovered_equations_by; [exact LENGTH | congruence | exact LEN | ].
     intros phi MEM. apply _ctx_member. unfold ps'. rewrite in_app_iff. now left.
   }
-  apply CHILD with (rem := rem) (ts := qs); [exact IN | exact LEN | ].
-  rewrite residues_spec in IN. destruct IN as (SIZE & BOUNDS).
-  eapply child_preserves with (P' := readable (PA_context ps') (t :: qs)); [exact WIDTH | exact INIT | | | | | ].
+  apply CHILD with (rem := rem) (ts := qs); [exact IN | exact LEN | ]. rewrite residues_by_spec in IN.
+  eapply child_preserves_by with (P' := readable (PA_context ps') (t :: qs)); [exact LENGTH | exact WIDTH | exact INIT | | | | | ].
   - intros m r r' LE ROUND. eapply readable_round; [apply PA_context_extends | exact LE | exact ROUND].
-  - intros r SIZE' LE. eapply transfer with (u := read_row (t :: recovered d rem qs) r); [apply PA_context_extends | | ].
-    + apply recovered_row; [exact POS | exact BOUNDS | lia | lia].
+  - intros r SIZE' LE. eapply transfer with (u := read_row (t :: recovered_by ds rem qs) r); [apply PA_context_extends | | ].
+    + apply recovered_row_by; [exact POS | exact IN | congruence | congruence].
     + eapply readable_cong; [exact EQ | ]. eapply extend_proves; [apply _ctx_prefix | exact LE].
   - intros m r r' LE ROUND. eapply readable_round; [apply PA_context_extends | exact LE | exact ROUND].
   - intros r r' r'' LE LE' LIN. eapply readable_lin with (m := 1) (m' := 1); [apply PA_context_extends | lia | lia | exact LE | exact LE' | exact LIN].
   - intros a b LE. now apply drop_row with (t := t).
 Qed.
 
-Theorem check_pa_full_proves (phi : frm L_arith) (cs : list Residue.tree)
-  (CHECK : check_pa_full_raw phi cs = true)
+End REPLAY.
+
+Theorem check_pa_full_proves_using (policy : nat -> list row -> list Z) (phi : frm L_arith) (cs : list Residue.tree)
+  (COVER : covers policy)
+  (CHECK : check_pa_full_using_raw policy phi cs = true)
   : FolTheory.ofTheory PA_rec ⊢ phi.
 Proof.
-  unfold check_pa_full_raw in CHECK. destruct (read_pa phi) as [p | ] eqn: READ; [ | discriminate].
-  pose proof (check_full_ind pa_inconsistent true p cs leaf_inconsistent children_inconsistent CHECK) as (bs & DEFINED & REJECT).
+  unfold check_pa_full_using_raw in CHECK. destruct (read_pa phi) as [p | ] eqn: READ; [ | discriminate].
+  pose proof (check_full_using_ind policy COVER pa_inconsistent true p cs leaf_inconsistent (children_inconsistent_using policy COVER) CHECK) as (bs & DEFINED & REJECT).
   eapply prepare_proves; [exact READ | exact DEFINED | exact REJECT].
+Qed.
+
+Corollary check_pa_full_columns_proves (phi : frm L_arith) (cs : list Residue.tree)
+  (CHECK : check_pa_full_columns_raw phi cs = true)
+  : FolTheory.ofTheory PA_rec ⊢ phi.
+Proof.
+  exact (check_pa_full_proves_using column_moduli phi cs columns_cover CHECK).
 Qed.
 
 (** A counterexample has nonnegative entries. Converting them to naturals
@@ -1071,15 +1098,30 @@ Proof.
   - intros d. apply IH. intros NEG. apply H. intros ALL. exact (NEG (ALL d)).
 Qed.
 
-Theorem search_pa_refutes (phi : frm L_arith) (vs : list Z)
-  (FOUND : search_pa_full phi = Some (inl vs))
+Theorem search_pa_refutes_using (policy : nat -> list row -> list Z) (phi : frm L_arith) (vs : list Z)
+  (VALID : valid_policy policy)
+  (FOUND : search_pa_full_using policy phi = Some (inl vs))
   : ~ FolTheory.ofTheory PA_rec ⊢ phi.
 Proof.
-  unfold search_pa_full in FOUND. destruct (read_pa phi) as [p | ] eqn: READ; [ | discriminate].
-  obtain COUNTER with FOUND by search_full_refutes. rewrite refutes_spec in COUNTER.
+  unfold search_pa_full_using in FOUND. destruct (read_pa phi) as [p | ] eqn: READ; [ | discriminate].
+  obtain COUNTER with VALID FOUND by search_full_using_refutes. rewrite refutes_spec in COUNTER.
   destruct COUNTER as (_ & NONNEG & REFUTE). intros PROVE. apply REFUTE.
   rewrite read_pa_spec with (READ := READ) by now apply assignment_admissible.
   exact (proves_sound_in_model N_structure N_holds_stable _ _ PROVE _ (N_models_PA_rec _)).
+Qed.
+
+Corollary search_pa_refutes (phi : frm L_arith) (vs : list Z)
+  (FOUND : search_pa_full phi = Some (inl vs))
+  : ~ FolTheory.ofTheory PA_rec ⊢ phi.
+Proof.
+  exact (search_pa_refutes_using uniform_policy phi vs uniform_policy_valid FOUND).
+Qed.
+
+Corollary search_pa_columns_refutes (phi : frm L_arith) (vs : list Z)
+  (FOUND : search_pa_full_columns phi = Some (inl vs))
+  : ~ FolTheory.ofTheory PA_rec ⊢ phi.
+Proof.
+  exact (search_pa_refutes_using column_moduli phi vs column_moduli_valid FOUND).
 Qed.
 
 End PeanoLinearArithmetic.

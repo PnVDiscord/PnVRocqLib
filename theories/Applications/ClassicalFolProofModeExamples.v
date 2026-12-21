@@ -221,6 +221,7 @@ Import FolProofMode.
 Import ClassicalFolProofMode.
 Import FolDiagram.
 Import FolHull.
+Import FolRealization.
 Import TypeTheoreticImplementation.
 Import ListNotations.
 
@@ -446,5 +447,154 @@ Proof.
 Qed.
 
 End THEORY.
+
+Section REALIZATION.
+
+Definition named_equality {C : Type@{Set_u}} (c : C)
+  : scoped_frm (augmented_language pure_equality C) [0].
+Proof.
+  refine (@exist _ _ (Eqn_frm (Var_trm 0) (@Con_trm (augmented_language pure_equality C) (inr c))) _).
+  intros [ | z] FREE; [now left | discriminate].
+Defined.
+
+Definition naturals : StructureOf pure_equality :=
+  equality_model nat 0.
+
+Definition avoids (n : nat) : scoped_frm (named_language naturals) [0] :=
+  sNeg (named_equality n).
+
+Definition fresh_type : ensemble (scoped_frm (named_language naturals) [0]) :=
+  E.image avoids E.full.
+
+Corollary fresh_type_in (n : nat)
+  : proj1_sig (avoids n) \in FolStone.of_type fresh_type.
+Proof.
+  rewrite FolStone.of_type_in_iff. apply E.In_image with (x := n); [reflexivity | econs].
+Qed.
+
+Lemma fresh_type_bound (phis : list (frm (named_language naturals)))
+  (SUB : E.fromList phis \subseteq FolStone.of_type fresh_type)
+  : exists k : nat, forall phi, L.In phi phis -> exists n : nat, n < k /\ phi = proj1_sig (avoids n).
+Proof.
+  induction phis as [ | phi phis IH].
+  - exists 0. intros psi [].
+  - assert (TAIL : E.fromList phis \subseteq FolStone.of_type fresh_type).
+    { intros psi IN. apply SUB. now right. }
+    obtain (k & BOUND) with TAIL by IH.
+    assert (HEAD : phi \in FolStone.of_type fresh_type).
+    { apply SUB. now left. }
+    unfold FolStone.of_type, fresh_type in HEAD. rewrite E.in_image_iff in HEAD.
+    destruct HEAD as (psi & -> & HEAD). rewrite E.in_image_iff in HEAD.
+    destruct HEAD as (n & -> & _). exists (Nat.max (S n) k).
+    intros phi [<- | IN].
+    + exists n. split; [lia | reflexivity].
+    + obtain (n' & LT & ->) with IN by BOUND. exists n'. split; [lia | reflexivity].
+Qed.
+
+Example fresh_type_finite
+  : finitely_realized (expand naturals id) (FolStone.of_type fresh_type).
+Proof.
+  intros phis SUB. obtain (k & BOUND) with SUB by fresh_type_bound.
+  exists (fun _ => k). intros phi IN. obtain (n & LT & ->) with IN by BOUND.
+  change (k ≠ n). lia.
+Qed.
+
+Example fresh_type_omitted
+  : ~ exists rho : ivar -> nat, satisfies_frms (expand naturals id) rho (FolStone.of_type fresh_type).
+Proof.
+  intros (rho & SAT). exact (SAT _ (fresh_type_in (rho 0)) eq_refl).
+Qed.
+
+Definition two_names : ensemble (scoped_frm (named_language two) [0]) :=
+  E.fromList [named_equality true; named_equality false].
+
+Lemma two_names_in (b : bool)
+  : proj1_sig (named_equality b) \in FolStone.of_type two_names.
+Proof.
+  rewrite FolStone.of_type_in_iff. destruct b.
+  - now left.
+  - right. now left.
+Qed.
+
+Example each_name_realized (b : bool)
+  : exists rho : ivar -> bool, satisfies_frm (expand two id) rho (proj1_sig (named_equality b)).
+Proof.
+  exists (fun _ => b). reflexivity.
+Qed.
+
+Example distinct_names_not_finite
+  : ~ finitely_realized (expand two id) (FolStone.of_type two_names).
+Proof.
+  intros FINITE.
+  assert (SUB : E.fromList [proj1_sig (named_equality true); proj1_sig (named_equality false)] \subseteq FolStone.of_type two_names).
+  { intros phi [<- | [<- | F]]; [apply two_names_in | apply two_names_in | contradiction]. }
+  obtain (rho & SAT) with SUB by FINITE.
+  assert (TRUE : rho 0 = true) by exact (SAT _ (or_introl eq_refl)).
+  assert (FALSE : rho 0 = false) by exact (SAT _ (or_intror (or_introl eq_refl))).
+  congruence.
+Qed.
+
+Example distinct_names_no_extension
+  : ~ exists N : StructureOf pure_equality, exists h : bool -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary two N h /\ satisfies_frms (expand N h) eta (FolStone.of_type two_names).
+Proof.
+  intros (N & h & eta & ELEMENTARY & SAT). apply distinct_names_not_finite, extension_finitely_realized.
+  rewrite extension_over_parameters_iff. now exists N, h, eta.
+Qed.
+
+Example coincident_names
+  : satisfies_frms (expand two (fun _ : bool => true)) (fun _ => true) (FolStone.of_type two_names).
+Proof.
+  intros phi IN. unfold FolStone.of_type in IN. rewrite E.in_image_iff in IN.
+  destruct IN as (psi & -> & [<- | [<- | F]]); [reflexivity | reflexivity | contradiction].
+Qed.
+
+Context `{Axms : ClassicalAxioms (b_AC := true) (b_fun_ext := true) (b_prop_ext := true)}.
+
+Example fresh_elementary_extension
+  : exists N : StructureOf pure_equality, exists h : nat -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary naturals N h /\ forall n, eta 0 ≠ h n.
+Proof.
+  pose proof fresh_type_finite as FINITE. obtain (N & h & eta & ELEMENTARY & SAT) with FINITE by realize_type_over_parameters.
+  exists N, h, eta. split; [exact ELEMENTARY | ].
+  intros n EQ. pose proof (fresh_type_in n) as IN.
+  obtain NE with IN by SAT. apply NE. simpl. now rewrite EQ.
+Qed.
+
+Example coincident_names_extension
+  : exists N : StructureOf pure_equality, exists h : bool -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary two N h /\ satisfies_frms (expand N (fun _ : bool => h true)) eta (FolStone.of_type two_names).
+Proof.
+  apply realize_type_over_parameters with (M := two) (C := bool) (names := fun _ => true) (xs := [0]) (p := two_names).
+  exact (realized_finitely_realized _ _ _ coincident_names).
+Qed.
+
+Example empty_type_over_empty_set
+  : exists N : StructureOf pure_equality, exists h : unit -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary one N h /\ satisfies_frms (expand N (fun c : { d : unit | d \in E.empty } => h (proj1_sig c))) eta (FolStone.of_type (xs := []) E.empty).
+Proof.
+  apply realize_type_over_set with (M := one) (A := E.empty) (xs := []) (p := E.empty).
+  apply realized_finitely_realized with (rho := fun _ => tt).
+  intros phi IN. unfold FolStone.of_type in IN. rewrite E.in_image_iff in IN.
+  destruct IN as (psi & _ & []).
+Qed.
+
+Example sentence_type
+  : exists N : StructureOf pure_equality, exists h : unit -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary one N h /\ satisfies_frms (expand N h) eta (FolStone.of_type (E.singleton (@FolStone.top_scoped (named_language one) []))).
+Proof.
+  apply realize_consistent_type_over_parameters with (M := one) (C := unit) (names := id) (xs := []) (p := E.singleton FolStone.top_scoped).
+  apply finitely_realized_consistent_over, realized_finitely_realized with (rho := fun _ => tt).
+  intros phi IN. unfold FolStone.of_type in IN. rewrite E.in_image_iff in IN.
+  destruct IN as (psi & -> & IN). rewrite E.in_singleton_iff in IN. subst psi.
+  intros BOT. apply BOT. intros d. reflexivity.
+Qed.
+
+Definition boolean_point : FolStone.t (named_language two) [0] :=
+  FolStone.of_model (expand two id) (fun _ => true).
+
+Example complete_boolean_type
+  : exists N : StructureOf pure_equality, exists h : bool -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary two N h /\ forall phi : scoped_frm (named_language two) [0], phi \in FolStone.theory boolean_point <-> satisfies_frm (expand N h) eta (proj1_sig phi).
+Proof.
+  apply realize_complete_type_over_parameters with (M := two) (C := bool) (names := id) (xs := [0]) (q := boolean_point).
+  apply of_model_background.
+Qed.
+
+End REALIZATION.
 
 End FolModelTheoryExamples.

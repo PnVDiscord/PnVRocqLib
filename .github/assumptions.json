@@ -8,11 +8,33 @@
   , "C99Tokens.run_correct": []
   , "hello_world_parsed": []
   }
+, "PnV.Applications.C99Ast":
+  { "C99Actions.rules_covered": []
+  , "C99Semantics.run_ast_no_semantic_failure": []
+  , "C99Semantics.run_ast_selected": []
+  , "parse_program_selected": []
+  }
+, "PnV.Applications.C99Feedback":
+  { "C99Feedback.Stream.run_stream_equiv": []
+  , "C99Feedback.fetch_context_postorder": []
+  , "C99Feedback.run_feedback_correct": []
+  , "C99Labels.run_correct": []
+  , "C99Visibility.c99_visible_typedefs": []
+  }
+, "PnV.Applications.FrontendExamples":
+  { "C99Diagnostics.run_located_erases": []
+  , "C99Diagnostics.syntax_error_position": []
+  , "C99Diagnostics.syntax_error_prefix": []
+  , "C99Diagnostics.syntax_error_sound": []
+  }
 , "PnV.Applications.PGSNonterminationExamples":
   { "PGSNonterminationExamples.unit_grammar_diverges": []
   }
 , "PnV.Applications.PGSPriorityExamples":
   { "PGSPriorityExamples.mixed_priority_offending_subtree": []
+  }
+, "PnV.Applications.TrailingFrontendExample":
+  { "RangeFrontend.run_selected_iff": []
   }
 , "PnV.Applications.ZfcFramework":
   { "ZfcFramework.ordinary_proves": []
@@ -20,7 +42,9 @@
   , "ZfcFramework.separation_proves": []
   }
 , "PnV.Control.CFGrammar":
-  { "FactsAboutCFG.LR0Item.goto_word_valid_prefix_iff": []
+  { "FactsAboutCFG.First.first_set_spec": []
+  , "FactsAboutCFG.LR0Item.goto_word_valid_prefix_iff": []
+  , "FactsAboutCFG.LR1Item.goto_word_valid_iff": []
   , "FactsAboutCFG.three_descriptions_of_language": []
   }
 , "PnV.Control.DFS":
@@ -44,6 +68,8 @@
   , "FiniteKleeneCompleteness.interpret_inclusion": []
   , "FiniteKleeneCompleteness.regex_complete": []
   , "LALR1.construct_can_reduce_grammar_iff": []
+  , "LR1.construct_can_reduce_iff": []
+  , "LR1.core_map_transition": []
   , "Pushdown.head_positive_iff": []
   , "PushdownCertificate.check_complete": []
   , "PushdownCertificate.check_heads_iff": []
@@ -95,13 +121,16 @@
   , "PeanoLanguageDerivability.HBL": []
   }
 , "PnV.Godel.PeanoLinearArithmetic":
-  { "PeanoLinearArithmetic.check_pa_proves": []
+  { "PeanoLinearArithmetic.check_pa_full_columns_proves": []
+  , "PeanoLinearArithmetic.check_pa_proves": []
+  , "PeanoLinearArithmetic.search_pa_columns_refutes": []
   , "PeanoLinearArithmetic.search_pa_refutes": []
   }
 , "PnV.Godel.PeanoSchema":
   { "Godel2_PA": []
   , "PASolver.induction_rule": []
   , "PASolver.ordinary_axiom": []
+  , "PASolver.search_pa_columns_refutes_PA": []
   , "PASolver.search_pa_refutes_PA": []
   , "PA_Prov_frm_D2": []
   , "PA_Prov_frm_D3": []
@@ -130,6 +159,9 @@
   , "FolHull.downward_Löwenheim_Skolem_substructure": ["Stdlib.Logic.Classical_Prop.classic"]
   , "FolHull.upward_Löwenheim_Skolem_extension": ["Stdlib.Logic.Classical_Prop.classic"]
   , "FolHull.upward_Löwenheim_Skolem_proper": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolRealization.consistent_over_iff_finitely_realized": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolRealization.finitely_realized_iff_extension": ["Stdlib.Logic.Classical_Prop.classic"]
+  , "FolRealization.realize_complete_type_over_parameters": ["Stdlib.Logic.Classical_Prop.classic"]
   , "FolStone.Stone_isStoneSpace": ["Stdlib.Logic.Classical_Prop.classic"]
   , "FolStone.clopen_iff_basic": ["Stdlib.Logic.Classical_Prop.classic"]
   , "LöwenheimSkolem.Thm": ["Stdlib.Logic.Classical_Prop.classic"]
@@ -154,17 +186,30 @@
   }
 , "PnV.Logic.IntegerFol":
   { "IntegerFol.T_Z_proves_iff": []
+  , "ZSolver.check_z_full_columns_proves": []
   , "ZSolver.check_z_proves": []
+  , "ZSolver.search_z_columns_refutes": []
   , "ZSolver.search_z_refutes": []
   }
 , "PnV.Logic.LinearArithmetic":
-  { "LinearArithmetic.Residue.search_full_decides": []
+  { "LinearArithmetic.Residue.check_full_columns_sound": []
+  , "LinearArithmetic.Residue.column_count_bound": []
+  , "LinearArithmetic.Residue.column_moduli_nth": []
+  , "LinearArithmetic.Residue.column_modulus_spec": []
+  , "LinearArithmetic.Residue.residues_by_spec": []
+  , "LinearArithmetic.Residue.search_full_columns_decides": []
   , "LinearArithmetic.check_sound": []
   , "LinearArithmetic.search_iff_valid": []
   }
 , "PnV.Logic.ProofTheoryFol":
   { "FolProofTheory.nd_proves_iff_proves'": []
+  , "FolSequent.eq_axm_nodes_fun": []
+  , "FolSequent.eq_axm_nodes_rel": []
+  , "FolSequent.eq_axm_nodes_spec": []
+  , "FolSequent.hproof_nodes_discharge_lower": []
   , "FolSequent.lk_cut_elimination": []
+  , "FolSequent.lk_cutfree_equality_free": []
+  , "FolSequent.lk_cutfree_occurs": []
   , "FolSequent.lk_cutfree_subformula_property": []
   , "FolSequent.lk_proves_iff_proves'": []
   , "FolSequent.proves_iff_lk_cutfree_proves'": []
@@ -205,18 +250,32 @@
 , "PnV.Math.SetTheory":
   { "TypeTheoreticImplementation.OrdTrichotomy_implies_LEM": []
   }
+, "PnV.System.ActionFidelity":
+  { "ActionFidelity.check_action_fidelity_spec": []
+  , "ActionFidelity.check_delayed_sound": []
+  , "ActionFidelity.check_difference_sound": []
+  , "GeneratedFidelity.diagnose_faithful_iff": []
+  , "GeneratedFidelity.lalr_faithful_sound": []
+  }
 , "PnV.System.AdvancedPGS":
   { "AdvancedPGS.build_prepared_LALR1_initial_sn": []
+  , "AdvancedPGS.build_prepared_LR1_priority_iff": []
+  , "AdvancedPGS.build_prepared_LR1_selected_iff": []
   , "AdvancedPGS.build_prepared_divergence_iff": []
+  , "AdvancedPGS.build_prepared_exact_priority_iff": []
+  , "AdvancedPGS.build_prepared_merge_failure_iff": []
   , "AdvancedPGS.build_prepared_not_sn_iff": []
   , "AdvancedPGS.build_prepared_priority_iff": []
   , "AdvancedPGS.build_prepared_selected_failure_iff": []
   , "AdvancedPGS.build_prepared_selected_iff": []
   , "AdvancedPGS.build_prepared_totality_iff": []
   , "AdvancedPGS.build_run_priority_iff": []
+  , "AdvancedPGS.exact_priority_unique": []
   , "AdvancedPGS.grammar_LALR1_iff_conflict_free": []
   , "AdvancedPGS.grammar_LALR1_isLR1": []
+  , "AdvancedPGS.grammar_LR1_iff_conflict_free": []
   , "AdvancedPGS.lalr1_generator_correct": []
+  , "AdvancedPGS.lr1_generator_correct": []
   }
 , "PnV.System.BasicITreeTh":
   { "EQIT.eutt": []
@@ -226,6 +285,14 @@
 , "PnV.System.ClassicalFolProofMode":
   { "ClassicalFolProofMode.envs_entails_sound_at": ["Stdlib.Logic.Classical_Prop.classic"]
   }
+, "PnV.System.ConflictCertificate":
+  { "ambiguity_not_LR1": []
+  , "build_explained_certified": []
+  , "build_explained_erases": []
+  , "not_LALR1_check_complete": []
+  , "not_LALR1_check_sound": []
+  , "not_LR1_check_sound": []
+  }
 , "PnV.System.Copy":
   { "Copy.copy_subst_trm": []
   }
@@ -233,6 +300,12 @@
   { "CopySolver.copy_by_computation": []
   , "CopySolver.run_diagnostic_erase": []
   , "CopySolver.subst_by_computation": []
+  }
+, "PnV.System.ExtendedLexer":
+  { "ModalLexer.modal_scan_correct": []
+  , "URe.compile_correct": []
+  , "UTF8.utf8_range_correct": []
+  , "XRe.compile_correct": []
   }
 , "PnV.System.FolFramework":
   { "AxiomSchema.instance_of_dec": []
@@ -275,11 +348,16 @@
   , "LGS2.scan_all_plain": []
   , "LGS2.scan_all_rejects": []
   }
+, "PnV.System.LinearScan":
+  { "LinearScan.scan_runtime_reps_cost_bound": []
+  , "LinearScan.scan_runtime_reps_equiv": []
+  }
 , "PnV.System.PGS":
   { "PGS.Negative.Compressed.check_sound": []
   , "PGS.Negative.check_sound": []
   , "PGS.Negative.frozen_transition": []
   , "PGS.bounded_negative_certificate_iff": []
+  , "PGS.build_prepared_LR1": []
   , "PGS.build_prepared_diagnostic_compressed_counterexample": []
   , "PGS.build_prepared_diagnostic_compressed_erases": []
   , "PGS.build_prepared_diagnostic_counterexample": []
@@ -287,6 +365,13 @@
   , "PGS.build_spec": []
   , "PGS.compressed_negative_certificate_iff": []
   , "PGS.negative_certificate_iff": []
+  }
+, "PnV.System.PGSCheckpointDiagnostics":
+  { "PGSCheckpointDiagnostics.expected_report_exact": []
+  , "PGSCheckpointDiagnostics.expected_report_sound": []
+  }
+, "PnV.System.PGSCheckpointLanguage":
+  { "PGSCheckpointLanguage.syntax_error_earliest": []
   }
 , "PnV.System.STLC":
   { "ChurchStyleStlc1.Normalisation_by_Evaluation": []
@@ -306,5 +391,14 @@
   , "SmallLangCompleteness.hoare_iff_Wp": []
   , "SmallLangCompleteness.hoare_iff_exists_annotation": []
   , "SmallLangEncoding.wp_frm_spec": []
+  }
+, "PnV.System.SmallLangTotal":
+  { "SmallLangTotalSemantic.total_hoare_iff_valid": []
+  , "TotalFixedPoint.TWp_while_is_least_fixed_point": []
+  , "TotalIntegration.certified_hoare_iff_total": []
+  , "TotalIntegration.certified_vc_iff_total": []
+  , "TotalRankEncoding.fhoare_nn_iff": []
+  , "TotalRankEncoding.fhoare_total_iff": []
+  , "TotalRankEncoding.positive_soundness_iff_termination_stability": []
   }
 }

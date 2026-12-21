@@ -493,6 +493,26 @@ Proof.
   eapply scan_all_using_unfold.
 Qed.
 
+Definition scan_until : list Sigma -> list (nat * list Sigma) * list Sigma :=
+  Scan.scan_until scan_one scan_one_split.
+
+Lemma scan_all_until (cs : list Sigma)
+  : scan_all cs = let (tokens, rest) := scan_until cs in if L.null rest then Some tokens else None.
+Proof.
+  induction (SN.strict_suffix_hasSN cs) as [cs _ IH].
+  unfold scan_until in *. rewrite scan_all_unfold, Scan.scan_until_unfold.
+  destruct cs as [ | c cs]; [reflexivity | ].
+  destruct (scan_one (c :: cs)) as [[[tag [ | c' word]] suffix] | ] eqn: ONE; try reflexivity.
+  obtain STRICT with ONE by scan_one_strict_suffix. rewrite IH by exact STRICT.
+  destruct (Scan.scan_until _ _ suffix) as [tokens rest]. destruct rest; reflexivity.
+Qed.
+
+Corollary scan_all_scan_until (cs : list Sigma) (tokens : list (nat * list Sigma))
+  : scan_all cs = Some tokens <-> scan_until cs = (tokens, []).
+Proof.
+  rewrite scan_all_until. destruct (scan_until cs) as [tokens' [ | c rest]]; simpl; split; congruence.
+Qed.
+
 Inductive tokenizes : list Sigma -> list (nat * list Sigma) -> Prop :=
   | tokenizes_nil
     : tokenizes [] []
@@ -604,6 +624,23 @@ Proof.
   - intros q. eapply DFA.compile_runtime_output.
 Qed.
 
+Definition scan_until_runtime {Sigma : Type} (encode : Sigma -> BinNums.N) (runtime : DFA.RuntimeTable) : list Sigma -> list (nat * list Sigma) * list Sigma :=
+  let DEAD := fun q : BinNums.N => N.eqb q 0%N in
+  let q := N.of_nat runtime.(DFA.runtime_start) in
+  Scan.scan_until (scan_from_using DEAD (DFA.runtime_next encode runtime) (DFA.runtime_tag runtime) q) (scan_from_using_split DEAD (DFA.runtime_next encode runtime) (DFA.runtime_tag runtime) q).
+
+Theorem scan_until_runtime_spec {Sigma : Type} {Sigma_hasEqDec : hasEqDec Sigma} (encode : Sigma -> BinNums.N) (table : DFA.Table Sigma) (runtime : DFA.RuntimeTable) (cs : list Sigma)
+  (INJECTIVE : forall c : Sigma, forall c' : Sigma, encode c = encode c' -> c = c')
+  (GENERATED : DFA.compile_runtime encode table = runtime)
+  : scan_until_runtime encode runtime cs = scan_until (DFA.table_to_dfa table) cs.
+Proof.
+  subst runtime. unfold scan_until_runtime, scan_until. apply Scan.scan_until_ext. intros word.
+  unfold scan_one, scan_from. eapply scan_from_using_map with (encode := N.of_nat).
+  - intros [ | q]; reflexivity.
+  - intros q c. eapply DFA.compile_runtime_next. exact INJECTIVE.
+  - intros q. apply DFA.compile_runtime_output.
+Qed.
+
 Lemma ascii_encode_injective (c : ascii) (c' : ascii)
   (ENCODE : N_of_ascii c = N_of_ascii c')
   : c = c'.
@@ -633,6 +670,19 @@ Inductive lexes : list Sigma -> list (nat * list Sigma) -> Prop :=
     (TOKEN : maximal_munch cs tag word suffix)
     (REST : lexes suffix tokens)
     : lexes cs ((tag, word) :: tokens).
+
+Inductive lexes_until : list Sigma -> list (nat * list Sigma) -> list Sigma -> Prop :=
+  | lexes_until_stop (cs : list Sigma)
+    : lexes_until cs [] cs
+  | lexes_until_cons (cs : list Sigma) (tag : nat) (word : list Sigma) (suffix : list Sigma) (tokens : list (nat * list Sigma)) (rest : list Sigma)
+    (TOKEN : maximal_munch cs tag word suffix)
+    (REST : lexes_until suffix tokens rest)
+    : lexes_until cs ((tag, word) :: tokens) rest.
+
+Variant stuck (cs : list Sigma) : Prop :=
+  | stuck_intro
+    (NONEMPTY : cs ≠ [])
+    (BLOCKED : forall tag, forall word, forall suffix, ~ maximal_munch cs tag word suffix).
 
 End REGEX_SEMANTICS.
 
@@ -752,6 +802,37 @@ Proof.
   obtain PARTIAL with COMPLETE PREPARED by prepare_isPartialDFA.
   rewrite scan_all_None by exact PARTIAL.
   now setoid_rewrite tokenizes_lexes.
+Qed.
+
+Theorem scan_until_correct (cs : list Sigma) (tokens : list (nat * list Sigma)) (rest : list Sigma)
+  : scan_until M cs = (tokens, rest) <-> lexes_until rules cs tokens rest /\ (rest = [] \/ stuck rules rest).
+Proof.
+  unfold scan_until. split.
+  - revert tokens rest. induction (SN.strict_suffix_hasSN cs) as [cs _ IH]. intros tokens rest.
+    rewrite Scan.scan_until_unfold. destruct cs as [ | c cs].
+    { intros EQ. inv EQ. split; [econs | now left]. }
+    destruct (scan_one M (c :: cs)) as [[[tag word] suffix] | ] eqn: ONE.
+    + assert (TOKEN : maximal_munch rules (c :: cs) tag word suffix).
+      { now rewrite <- scan_one_correct. }
+      destruct word as [ | c' word].
+      { destruct TOKEN. contradiction. }
+      obtain STRICT with ONE by scan_one_strict_suffix.
+      pose proof (IH suffix STRICT) as MORE. destruct (Scan.scan_until _ _ suffix) as [tokens' rest'].
+      pose proof (MORE tokens' rest' eq_refl) as [PREFIX STOP].
+      intros EQ. inv EQ. split; [ | exact STOP].
+      eapply lexes_until_cons; eassumption.
+    + intros EQ. inv EQ. split; [econs | right]. econs; [discriminate | ].
+      intros tag word suffix TOKEN. rewrite <- scan_one_correct in TOKEN. congruence.
+  - intros [PREFIX STOP]. induction PREFIX as [cs | cs tag word suffix tokens rest TOKEN REST IH].
+    + rewrite Scan.scan_until_unfold. destruct STOP as [-> | [NONEMPTY BLOCKED]]; [reflexivity | ].
+      destruct cs as [ | c cs]; [contradiction | ].
+      destruct (scan_one M (c :: cs)) as [[[tag word] suffix] | ] eqn: ONE; [ | reflexivity].
+      exfalso. apply BLOCKED with (tag := tag) (word := word) (suffix := suffix).
+      now rewrite <- scan_one_correct.
+    + assert (SPLIT : cs = word ++ suffix /\ word ≠ []) by now destruct TOKEN.
+      rewrite <- scan_one_correct in TOKEN.
+      rewrite Scan.scan_until_unfold, TOKEN, IH by exact STOP. destruct SPLIT as [-> NONEMPTY].
+      destruct word; [contradiction | reflexivity].
 Qed.
 
 End CORRECTNESS.

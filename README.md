@@ -32,7 +32,7 @@ After building, run the same check as GitHub Actions from the repository root.
 opam exec -- python3 .github/scripts/check_assumptions.py
 ```
 
-CI runs `Print Assumptions` for the main results below and compares each declaration's transitive global axioms with its recorded list. The baseline of 2026-12-17 covers 219 declarations. Of these, 174 are closed under the global context, including the cut elimination, linear arithmetic, and SmallLang results, the PGS priority, termination, and nontermination certificate results, the pushdown head-graph and certificate results, and the HOPU session merge laws and regression examples. The other 45 depend only on excluded middle, `Stdlib.Logic.Classical_Prop.classic`. Hypotheses in a theorem's type, such as a `ClassicalAxioms` parameter, remain explicit premises. [Per-declaration baseline](.github/assumptions.json)
+CI runs `Print Assumptions` for the main results below and compares each declaration's transitive global axioms with its recorded list. The baseline of 2026-12-21 covers 291 declarations. Of these, 243 are closed under the global context, including the cut elimination, linear arithmetic, and SmallLang results, the PGS priority, termination, and nontermination certificate results, the canonical LR(1), action fidelity, conflict certificate, and frontend results, the pushdown head-graph and certificate results, and the HOPU session merge laws and regression examples. The other 48 depend only on excluded middle, `Stdlib.Logic.Classical_Prop.classic`. Hypotheses in a theorem's type, such as a `ClassicalAxioms` parameter, remain explicit premises. [Per-declaration baseline](.github/assumptions.json)
 
 A missing declaration or a change to its axiom list fails CI. The check also compiles temporary proofs and verifies that it rejects dependencies on a test axiom, an `Admitted` lemma, and an extra axiom alongside an allowed one. When adding a main result, inspect its `Print Assumptions` output before adding its entry to the baseline.
 
@@ -54,15 +54,21 @@ A missing declaration or a change to its axiom list fails CI. The check also com
 
 - [x] Natural deduction and the sequent calculus, with cut elimination. Derivations translate between the Hilbert calculus, classical natural deduction NK, and a G3c-style sequent calculus LK with atomic axioms. Given decidable equality on the function, constant, and relation symbols, `lk_cut_elimination` computes a cut-free derivation of the same sequent from any LK derivation. Every formula occurring in a cut-free derivation is a subformula instance of a formula of its end sequent. A formula is derivable from `Γ` in NK iff it is derivable in the Hilbert calculus, and the same holds for LK and for cut-free LK, whose antecedents may also contain closed equality axioms. The constructive equivalences assume decidable symbol equality. The versions in `ClassicalFolProofTheory` use the axiom of choice to obtain these decisions. (`Fixpoint lk_cut_elimination`, `Theorem lk_cutfree_subformula_property`, `Theorem lk_proves_iff_proves'`, and `Theorem proves_iff_lk_cutfree_proves'` in the `FolSequent` module and `Theorem nd_proves_iff_proves'` in the `FolProofTheory` module of [`ProofTheoryFol.v`](theories/Logic/ProofTheoryFol.v). See also `Corollary nd_proves_iff_proves`, `Corollary lk_proves_iff_proves`, and `Corollary proves_iff_lk_cutfree_proves` in the `ClassicalFolProofTheory` module of [`ClassicalAdvancedFol.v`](theories/Logic/ClassicalAdvancedFol.v), with an explicit `ClassicalAxioms` parameter for choice.)
 
+- [x] Every relation symbol or equality occurring in a cut-free LK proof occurs in the end sequent. Hilbert proofs have a node count: the closed proof of the congruence axiom of a function or relation symbol of arity `k` has `2k + 1` nodes, and discharging a list of equality axioms from a proof adds at least the size of the closed proof of each axiom plus three nodes. (`Theorem lk_cutfree_occurs`, `Corollary lk_cutfree_equality_free`, `Corollary eq_axm_nodes_spec`, `Corollary eq_axm_nodes_fun`, `Corollary eq_axm_nodes_rel`, and `Theorem hproof_nodes_discharge_lower` in the `FolSequent` module of [`ProofTheoryFol.v`](theories/Logic/ProofTheoryFol.v).) [Examples](theories/Applications/FolProofModeExamples.v)
+
 - [x] A proof mode for Hilbert-calculus derivations with named hypotheses. A goal `envs_entails Gamma Delta phi` states that `phi` is derivable from the base theory `Gamma` together with the named hypotheses `Delta`. Equivalently, one can derive from `Gamma` the implication that discharges `Delta`. Tactics such as `iIntros`, `iApply`, `iSpecialize`, `iExists`, `iRewrite`, `iApplySchema`, and `iInduction` work on these goals. `iIntros` and `iDestruct` split a biconditional into its two implications. Well-formed axiom schemata written in higher-order abstract syntax compile to well-typed contextual schemata. Checked schema search returns instances of the original schema. In a structure, under an assignment satisfying `Gamma` and the named hypotheses, every derivable goal is satisfied. The `iModel` tactic uses this result to prove satisfaction goals. (`Definition envs_entails` and `Lemma envs_entails_iff_imp` in the `FolProofMode` module and `Definition compile_typing` and `Lemma schema_consequence_sound` in the `FolHoas` module of [`FolProofMode.v`](theories/System/FolProofMode.v), and `Theorem envs_entails_sound_at` in [`ClassicalFolProofMode.v`](theories/System/ClassicalFolProofMode.v).) The tactics are exercised in [`FolProofModeExamples.v`](theories/Applications/FolProofModeExamples.v).
 
-- [x] Certified linear arithmetic for Peano arithmetic and for the integers. The checker replays a certificate of nonnegative linear combinations and integer rounding for a quantifier-free formula built with `¬` and `→` from linear equations and inequalities. Each product needs a closed factor. For PA, an accepted certificate yields a Hilbert derivation from `PA_rec`, and `pa_lia` transfers it to the schema-generated `PA` by `PA_iff`. For the integers, the language `L_Z` has a constant for each integer, `+`, `−`, `×`, `≤`, and `<`, and `T_Z` is the set of sentences true in `ℤ`. A formula is derivable from `T_Z` iff it holds under every assignment, so `z_lia` derives a formula by checking that it holds in `ℤ`. The certificate search is complete when every branch consists of difference constraints after preprocessing. The `complete` option splits on residues and, for every formula that preprocessing accepts, returns either a certificate that passes the check or an assignment that falsifies the formula. A counterexample from the natural-number search rules out derivability from both `PA_rec` and `PA`. A counterexample from the integer search rules out derivability from `T_Z`. `iLia` runs the same checks on a selection of named hypotheses of the proof mode. (`Theorem check_sound` and `Theorem search_iff_valid` in the `LinearArithmetic` module and `Theorem search_full_decides` in its `Residue` module of [`LinearArithmetic.v`](theories/Logic/LinearArithmetic.v), `Theorem check_pa_proves` and `Theorem search_pa_refutes` in [`PeanoLinearArithmetic.v`](theories/Godel/PeanoLinearArithmetic.v), `Corollary search_pa_refutes_PA` in [`PeanoSchema.v`](theories/Godel/PeanoSchema.v), `Theorem T_Z_proves_iff`, `Corollary check_z_proves`, and `Theorem search_z_refutes` in [`IntegerFol.v`](theories/Logic/IntegerFol.v), and `Corollary pa_lia_selected` and `Corollary z_lia_selected` in [`FolLiaProofMode.v`](theories/System/FolLiaProofMode.v), with examples in [`PeanoSolverExamples.v`](theories/Applications/PeanoSolverExamples.v))
+- [x] Certified linear arithmetic for Peano arithmetic and for the integers. The checker replays a certificate of nonnegative linear combinations and integer rounding for a quantifier-free formula built with `¬` and `→` from linear equations and inequalities. Each product needs a closed factor. For PA, an accepted certificate yields a Hilbert derivation from `PA_rec`, and `pa_lia` transfers it to the schema-generated `PA` by `PA_iff`. For the integers, the language `L_Z` has a constant for each integer, `+`, `−`, `×`, `≤`, and `<`, and `T_Z` is the set of sentences true in `ℤ`. A formula is derivable from `T_Z` iff it holds under every assignment, so `z_lia` derives a formula by checking that it holds in `ℤ`. The certificate search is complete when every branch consists of difference constraints after preprocessing. The `complete` option splits on the residues of the variables, with a modulus chosen for each variable, and, for every formula that preprocessing accepts, returns either a certificate that passes the check or an assignment that falsifies the formula. A counterexample from the natural-number search rules out derivability from both `PA_rec` and `PA`. A counterexample from the integer search rules out derivability from `T_Z`. `iLia` runs the same checks on a selection of named hypotheses of the proof mode. (`Theorem check_sound` and `Theorem search_iff_valid` in the `LinearArithmetic` module and `Corollary search_full_columns_decides` in its `Residue` module of [`LinearArithmetic.v`](theories/Logic/LinearArithmetic.v), `Theorem check_pa_proves` and `Corollary search_pa_columns_refutes` in [`PeanoLinearArithmetic.v`](theories/Godel/PeanoLinearArithmetic.v), `Corollary search_pa_columns_refutes_PA` in [`PeanoSchema.v`](theories/Godel/PeanoSchema.v), `Theorem T_Z_proves_iff`, `Corollary check_z_proves`, and `Corollary search_z_columns_refutes` in [`IntegerFol.v`](theories/Logic/IntegerFol.v), and `Corollary pa_lia_selected` and `Corollary z_lia_selected` in [`FolLiaProofMode.v`](theories/System/FolLiaProofMode.v), with examples in [`PeanoSolverExamples.v`](theories/Applications/PeanoSolverExamples.v))
+
+- [x] Per-variable residue moduli for linear arithmetic. The residue search of the `complete` option splits each variable modulo its own period, the least positive number by which shifting the variable changes no row modulo the row's rounding factor, so the number of residue tuples is at most that of a single common modulus. The enumerated tuples are exactly those in range, an accepted certificate shows that the formula is valid and yields derivations from `T_Z` and from `PA_rec`, and for every formula that preprocessing accepts the search returns either a certificate that passes the check or an assignment that falsifies the formula. (`Theorem column_modulus_spec`, `Theorem column_moduli_nth`, `Theorem column_count_bound`, `Lemma residues_by_spec`, `Corollary check_full_columns_sound`, and `Corollary search_full_columns_decides` in the `Residue` module of [`LinearArithmetic.v`](theories/Logic/LinearArithmetic.v), `Corollary check_z_full_columns_proves` in the `ZSolver` module of [`IntegerFol.v`](theories/Logic/IntegerFol.v), and `Corollary check_pa_full_columns_proves` in [`PeanoLinearArithmetic.v`](theories/Godel/PeanoLinearArithmetic.v).) [Examples](theories/Applications/PeanoSolverExamples.v)
 
 - [x] Isomorphic first-order structures satisfy the same theories and are elementarily equivalent. (`Theorem isomorphism_models` and `Theorem isomorphism_elementarily_equivalent` in the `FolModel` module of [`ExtraFol.v`](theories/Logic/ExtraFol.v))
 
 - [x] The Tarski-Vaught criterion. Let `h : M → M'` be an embedding, an injective map that commutes with the functions and constants and preserves and reflects the relations. Then `h` is elementary iff, for any formula `φ`, variable `x`, and assignment `ρ` into `M`, whenever `φ` holds in `M'` under `h ∘ ρ` for every value of `x` in the image of `h`, it holds for every value of `x`. (`Theorem Tarski_Vaught_criterion` and `Theorem Tarski_Vaught_criterion_converse` in the `FolModel` module of [`ExtraFol.v`](theories/Logic/ExtraFol.v))
 
 - [x] Atomic and elementary diagrams. Extend `L` with a constant for each element of `M`. A model `N` of the atomic diagram of `M` gives an embedding of `M` into the `L`-reduct of `N`, and a model of the elementary diagram gives an elementary embedding. Conversely, if `h : M → M'` is an embedding (an elementary embedding), then `M'`, with each new constant interpreted as the image of its element under `h`, is a model of the atomic (elementary) diagram. (`Theorem atomic_diagram_isEmbedding`, `Theorem elementary_diagram_isElementary`, `Theorem isEmbedding_models_atomic_diagram`, and `Theorem isElementary_models_elementary_diagram` in the `FolDiagram` module of [`ClassicalAdvancedFol.v`](theories/Logic/ClassicalAdvancedFol.v))
+
+- [x] A set of formulae is finitely realized in a structure iff it is realized in an elementary extension. This also gives realizations of complete types over named parameters compatible with the structure. Choice and extensionality are explicit parameters. (`Theorem consistent_over_iff_finitely_realized`, `Theorem finitely_realized_iff_extension`, and `Theorem realize_complete_type_over_parameters` in the `FolRealization` module of [`ClassicalAdvancedFol.v`](theories/Logic/ClassicalAdvancedFol.v).) [Examples](theories/Applications/ClassicalFolProofModeExamples.v)
 
 - [x] The downward and upward Löwenheim-Skolem theorems. (`Theorem downward_Löwenheim_Skolem`, `Theorem upward_Löwenheim_Skolem`, and their combination `Theorem LöwenheimSkolem.Thm` in [`ClassicalAdvancedFol.v`](theories/Logic/ClassicalAdvancedFol.v))
 
@@ -142,6 +148,8 @@ A missing declaration or a change to its axiom list fails CI. The check also com
 
 - [x] Hoare logic for SmallLang, a while language over the integers whose assertions are first-order formulae of `L_Z`. Derivable triples are sound for partial correctness, and the weakest liberal precondition of a loop is the greatest fixed point of its one-step unfolding. For an annotated command, if no assignment satisfies the negation of the formula that collects its verification conditions and the implication from the precondition to its computed precondition, the triple for the command without annotations is derivable. Cook's relative completeness holds when the consequence rule takes its implications from `T_Z`, the set of sentences true in `ℤ`: if every terminating run of `C` from a state satisfying `P` ends in a state satisfying `Q`, then `{P} C {Q}` is derivable. The proof expresses the weakest liberal precondition of any command and postcondition by a first-order formula, encoding finite execution traces with a β-function. A triple is derivable iff some annotation of the command has verification conditions derivable from `T_Z` and a computed precondition that `P` implies in `T_Z`. (`Theorem hoare_sound`, `Theorem Wp_while`, and `Theorem vcgen_sound` in the `SmallLang` module, `Theorem wp_frm_spec` in the `SmallLangEncoding` module, and `Theorem cook_relative_completeness`, `Corollary hoare_iff_Wp`, and `Theorem hoare_iff_exists_annotation` in the `SmallLangCompleteness` module of [`SmallLang.v`](theories/System/SmallLang.v), with examples in [`SmallLangExamples.v`](theories/Applications/SmallLangExamples.v))
 
+- [x] Total correctness for SmallLang. The total weakest precondition of a loop is a least fixed point. Semantic Hoare proofs, and verification conditions together with a semantic proof of termination, characterize total correctness constructively. For first-order arithmetic assertions, a finite calculus whose loop rule uses a rank formula is sound for pointwise double-negated total correctness, and complete with the formula that encodes the exact iteration count. If termination is stable under double negation, the calculus is sound and complete for total correctness, and soundness for total correctness for every derivable triple is equivalent to that stability. (`Theorem TWp_while_is_least_fixed_point` in the `TotalFixedPoint` module, `Corollary total_hoare_iff_valid` in the `SmallLangTotalSemantic` module, `Theorem certified_hoare_iff_total` and `Theorem certified_vc_iff_total` in the `TotalIntegration` module, and `Corollary fhoare_nn_iff`, `Corollary fhoare_total_iff`, and `Theorem positive_soundness_iff_termination_stability` in the `TotalRankEncoding` module of [`SmallLangTotal.v`](theories/System/SmallLangTotal.v).) [Examples](theories/Applications/SmallLangExamples.v)
+
 ### 2.5. Formal languages and automata
 
 - [x] The pumping lemma for regular expressions. (`Theorem pumping_lemma` in [`Regex.v`](theories/Control/Regex.v))
@@ -174,11 +182,25 @@ A missing declaration or a change to its axiom list fails CI. The check also com
 
 - [x] Verified LALR(1) parser generator. Let `G` be a well-formed grammar whose nonterminals are all productive. `G` is LALR(1), a property defined from valid prefixes and item cores, iff the generated table has no conflict. If `G` is LALR(1), then `G` is LR(1), `build_prepared G` succeeds, and the generated parser returns the tree `τ` on input `x` iff `τ` is a parse tree of `x`, succeeds iff `x ∈ L(G)`, and fails iff `x ∉ L(G)`. (`Theorem grammar_LALR1_iff_conflict_free`, `Theorem grammar_LALR1_isLR1`, and `Theorem lalr1_generator_correct` in [`AdvancedPGS.v`](theories/System/AdvancedPGS.v))
 
-- [x] Parser generation with yacc-style precedences. `PGS.build G` succeeds iff `G` is well-formed, its nonterminals are all productive, and the precedences settle every conflict. When it succeeds, `build_prepared G` succeeds iff the generated parser terminates on every input. Termination is proved as strong normalisation, without fuel. The prepared parser returns exactly the parse trees selected by the grammar's precedence rules, and fails iff no selected parse tree exists. (`Theorem build_spec` in [`PGS.v`](theories/System/PGS.v), and `Theorem build_prepared_totality_iff`, `Theorem build_prepared_divergence_iff`, `Theorem build_prepared_selected_iff`, and `Theorem build_prepared_selected_failure_iff` in [`AdvancedPGS.v`](theories/System/AdvancedPGS.v)) On a looping table, `PGS.build_prepared_diagnostic` reports a finite certificate. Replaying it verifies that the parser runs forever on the concrete word recovered by `PGS.Negative.input`. A certificate that passes `PGS.Negative.check P` exists iff the parser of the table `P` runs forever on some finite input. (`Theorem check_sound` in the `Negative` module and `Theorem negative_certificate_iff` in [`PGS.v`](theories/System/PGS.v)) The compressed diagnostic `PGS.build_prepared_diagnostic_compressed` returns a shared pop-derivation DAG. Its checker verifies exponentially long runs directly, and `PGS.bounded_negative_certificate_iff` relates polynomial-size certificates to divergence on a finite input. (`Theorem check_sound` in the `Negative.Compressed` module, and `Theorem compressed_negative_certificate_iff`, `Theorem bounded_negative_certificate_iff`, `Theorem build_prepared_diagnostic_compressed_counterexample`, and `Theorem build_prepared_diagnostic_compressed_erases` in [`PGS.v`](theories/System/PGS.v)) [Examples](theories/Applications/PGSNonterminationExamples.v)
+- [x] Parser generation with yacc-style precedences. `PGS.build G` succeeds iff `G` is well-formed, its nonterminals are all productive, and the precedences settle every conflict. When it succeeds, `build_prepared G` succeeds iff the generated parser terminates on every input. Termination is proved as strong normalisation, without fuel. The prepared parser returns exactly the trees selected by resolving the merged LALR candidates, and fails iff no selected parse tree exists. (`Theorem build_spec` in [`PGS.v`](theories/System/PGS.v), and `Theorem build_prepared_totality_iff`, `Theorem build_prepared_divergence_iff`, `Theorem build_prepared_selected_iff`, and `Theorem build_prepared_selected_failure_iff` in [`AdvancedPGS.v`](theories/System/AdvancedPGS.v)) On a looping table, `PGS.build_prepared_diagnostic` reports a finite certificate. Replaying it verifies that the parser runs forever on the concrete word recovered by `PGS.Negative.input`. A certificate that passes `PGS.Negative.check P` exists iff the parser of the table `P` runs forever on some finite input. (`Theorem check_sound` in the `Negative` module and `Theorem negative_certificate_iff` in [`PGS.v`](theories/System/PGS.v)) The compressed diagnostic `PGS.build_prepared_diagnostic_compressed` returns a shared pop-derivation DAG. Its checker verifies exponentially long runs directly, and `PGS.bounded_negative_certificate_iff` relates polynomial-size certificates to divergence on a finite input. (`Theorem check_sound` in the `Negative.Compressed` module, and `Theorem compressed_negative_certificate_iff`, `Theorem bounded_negative_certificate_iff`, `Theorem build_prepared_diagnostic_compressed_counterexample`, and `Theorem build_prepared_diagnostic_compressed_erases` in [`PGS.v`](theories/System/PGS.v)) [Examples](theories/Applications/PGSNonterminationExamples.v)
 
-- [x] The trees returned by the generated parser, described by the priorities alone. Whenever `PGS.build_prepared G` returns `prepared`, `PGS.run prepared x` returns `τ` iff `τ` is a parse tree of `x` without a priority violation: a position where the action required by the tree (a shift at a leaf, a reduction at an internal node) fails to outrank another grammar candidate in the same context, including a tie or an unranked conflict. `build_run_priority_iff` gives the same equivalence for the runner that takes a termination proof. (`Theorem build_prepared_priority_iff` and `Corollary build_run_priority_iff` in [`AdvancedPGS.v`](theories/System/AdvancedPGS.v)) In [`PGSPriorityExamples.v`](theories/Applications/PGSPriorityExamples.v), where `*` binds more tightly than `+` in `A → a | A + A | A * A`, the parser returns `a+(a*a)` on `a+a*a`, and `mixed_priority_offending_subtree` shows that the other parse tree `(a+a)*a` violates the priorities. On `a+a+a`, a left- or right-associative `+` gives the left- or right-nested tree, and a non-associative `+` gives an `UnexpectedToken` error at `+`.
+- [x] Tree selection under LALR precedence resolution. Whenever `PGS.build_prepared G` returns `prepared`, `PGS.run prepared x` returns `τ` iff `τ` is a parse tree of `x` without a priority violation. At each position the tree determines a viable prefix and a lookahead. Its required action (a shift at a leaf, a reduction at an internal node) must outrank every distinct candidate contributed by any prefix with the same LR(0) core. `build_run_priority_iff` gives the same equivalence for the runner that takes a termination proof. (`Theorem build_prepared_priority_iff` and `Corollary build_run_priority_iff` in [`AdvancedPGS.v`](theories/System/AdvancedPGS.v)) In [`PGSPriorityExamples.v`](theories/Applications/PGSPriorityExamples.v), where `*` binds more tightly than `+` in `A → a | A + A | A * A`, the parser returns `a+(a*a)` on `a+a*a`, and `mixed_priority_offending_subtree` shows that the other parse tree `(a+a)*a` violates the priorities. On `a+a+a`, a left- or right-associative `+` gives the left- or right-nested tree, and a non-associative `+` gives an `UnexpectedToken` error at `+`.
+
+- [x] The effect of merging prefixes with the same LR(0) core. Before merging, only actions justified at the exact viable prefix compete. For a well-formed grammar with decidable symbol equality, at most one parse tree of a word respects these priorities. If such a tree exists and parser preparation succeeds, the parser rejects the word iff some action in that tree fails to outrank a competitor introduced by merging. If every action that wins at its exact prefix still wins after merging, the two tests select exactly the same parse trees. (`Theorem exact_priority_unique`, `Theorem build_prepared_merge_failure_iff`, and `Theorem build_prepared_exact_priority_iff` in [`AdvancedPGS.v`](theories/System/AdvancedPGS.v)) The [examples](theories/Applications/PGSPriorityExamples.v) include an unambiguous LR(1) grammar that loses two of its four words and a grammar where merging adds a losing reduction and preserves all winners.
 
 - [x] A reusable verified frontend API. [`VerifiedFrontend.v`](theories/System/VerifiedFrontend.v) separates `FrontendInput`, generated `FrontendArtifacts`, and `CompiledFrontend Input Artifacts`. The artifacts contain frozen execution tables and proofs connecting them to the generators, so calling `lexer`, `tokenize`, `parser`, or `run_string` only interprets those tables. The optimized runners are proved equal to the reference runners and retain their soundness, completeness, failure, and SN termination results.
+
+- [x] Canonical LR(1) generation and precedence semantics with exact LR(1) contexts. For a well-formed grammar with productive nonterminals, absence of conflicts characterizes LR(1), and the map from canonical LR(1) states to their LR(0) cores commutes with transitions. For LR(1) grammars, generation produces a terminating parser that returns a tree for an input iff it is a parse tree of the input. For a successfully prepared table with precedence, each tree position is checked against the candidates of its own viable prefix. (`Theorem First.first_set_spec` and `Theorem LR1Item.goto_word_valid_iff` in the `FactsAboutCFG` module of [`CFGrammar.v`](theories/Control/CFGrammar.v), `Theorem LR1.construct_can_reduce_iff` and `Theorem LR1.core_map_transition` in [`Automata.v`](theories/Data/Automata.v), `Definition build_prepared_LR1` in the `PGS` module of [`PGS.v`](theories/System/PGS.v), and `Theorem grammar_LR1_iff_conflict_free`, `Theorem lr1_generator_correct`, `Theorem build_prepared_LR1_selected_iff`, and `Theorem build_prepared_LR1_priority_iff` in the `AdvancedPGS` module of [`AdvancedPGS.v`](theories/System/AdvancedPGS.v).)
+
+- [x] Action fidelity after merging LR(1) states. The checker decides equality of action cells under the map from canonical LR(1) states to merged states. Equal cells imply that the two tables accept the same trees, so the LALR(1) and exact LR(1) selections coincide. A mismatch can result in a delayed rejection with the same final outcome or in a different outcome. (`Theorem check_action_fidelity_spec`, `Theorem check_delayed_sound`, and `Theorem check_difference_sound` in the `ActionFidelity` module and `Theorem lalr_faithful_sound` and `Theorem diagnose_faithful_iff` in the `GeneratedFidelity` module of [`ActionFidelity.v`](theories/System/ActionFidelity.v).) [Counterexamples](theories/Applications/PGSFidelityExamples.v)
+
+- [x] Checkable explanations of generator conflicts. When generation stops at a conflict, a depth-bounded search may report a certificate against LALR(1), a certificate against LR(1), or two different parse trees of one word. Every reported certificate passes its checker, and a failed search proves nothing. For a well-formed grammar with productive nonterminals, an accepted certificate refutes LALR(1) or LR(1), two parse trees of one word refute LR(1), and every such grammar that is not LALR(1) has an accepted LALR(1) certificate, which the bounded search is not proved to find. Discarding the explanations gives the generator's result. (`Corollary not_LALR1_check_sound`, `Corollary not_LR1_check_sound`, `Theorem ambiguity_not_LR1`, `Corollary not_LALR1_check_complete`, `Theorem build_explained_certified`, and `Corollary build_explained_erases` in [`ConflictCertificate.v`](theories/System/ConflictCertificate.v).) [Generated certificates and tampering tests](theories/Applications/PGSConflictExamples.v)
+
+- [x] Syntax errors with expected tokens computed at the last shift checkpoint. For a parser generated from the grammar, also when precedence resolved its conflicts, the tokens before a syntax error form a viable prefix and every reported expected token is a possible next token. For a conflict-free grammar the report is exact: the next token is impossible and every possible next token is reported. The frontend tracks byte offsets and token and lexeme indices through skipped text. (`Theorem expected_report_sound` and `Theorem expected_report_exact` in [`PGSCheckpointDiagnostics.v`](theories/System/PGSCheckpointDiagnostics.v), `Theorem syntax_error_earliest` in [`PGSCheckpointLanguage.v`](theories/System/PGSCheckpointLanguage.v), and `Corollary syntax_error_sound`, `Corollary syntax_error_prefix`, `Corollary syntax_error_position`, and `Corollary run_located_erases` in the `CompiledDiagnostics` module of [`FrontendDiagnostics.v`](theories/System/FrontendDiagnostics.v).) [Checkpoint execution](theories/System/PGSCheckpointExpected.v), [viability](theories/System/PGSCheckpointViability.v), and [regressions](theories/Applications/PGSExpectedCheckpointExamples.v)
+
+- [x] Typed semantic actions fold a selected tree into a value of its root's type: the frontend returns a value iff the input has a selected parse tree whose evaluation is that value, and the actions never fail. Streaming execution agrees with batch execution for stateless classification. With contextual classification, a run returns a tree iff the input lexes, the tokens with that tree form a selected parse, and each token is classified in the context that the hooks compute from the parser stack when the token is fetched; the specification therefore depends on the parser and its hooks. (`Theorem run_ast_selected` and `Theorem run_ast_no_semantic_failure` in the `CompiledSemantics` module of [`FrontendSemantics.v`](theories/System/FrontendSemantics.v), `Theorem run_stream_equiv` in the `StreamingFrontend` module, and `Theorem run_feedback_correct` and `Theorem fetch_context_postorder` in the `FeedbackFrontend` module of [`FrontendFeedback.v`](theories/System/FrontendFeedback.v).) [Calculator](theories/Applications/CalculatorFrontend.v)
+
+- [x] Memoized maximal munch. The memoized scanner returns the same tokens as the original scanner, and on a partial DFA it takes at most `(states + 1) × input length` DFA transitions; the count excludes the trie operations. The frontend functor over a lexer backend has instances for the plain, trailing-context and memoized scanners. Boolean regular expressions, lexical modes and UTF-8 ranges are separate lexer constructions with their own correctness theorems; no frontend instance uses them yet. (`Theorem scan_runtime_reps_equiv` and `Theorem scan_runtime_reps_cost_bound` in the `LinearScan` module of [`LinearScan.v`](theories/System/LinearScan.v), `Corollary CompiledFrontendOver.run_selected_iff` in [`FrontendBackend.v`](theories/System/FrontendBackend.v), and `Theorem XRe.compile_correct`, `Corollary modal_scan_correct` in the `ModalLexer` module, `Theorem utf8_range_correct` in the `UTF8` module, and `Theorem URe.compile_correct` in [`ExtendedLexer.v`](theories/System/ExtendedLexer.v).) [C99 scanner equivalence](theories/Applications/LinearScanExamples.v), [trailing context](theories/Applications/TrailingFrontendExample.v), and [nested comments and Unicode](theories/Applications/ExtendedLexerExamples.v)
 
 ### 2.7. Example: a C99 frontend
 
@@ -200,7 +222,9 @@ Eval compute in C99Tokens.run_string hello_world.
 Eval compute in either (fun _ : C99Tokens.Core.Failure => None) (fun tau : C99Tokens.tree => Some (C99Tokens.tokens tau)) (C99Tokens.run_string hello_world).
 ```
 
-The frontend processes ASCII C99 syntax after preprocessing; preprocessing and the contextual classification of typedef names are outside this input module.
+The two batch interfaces `C99` and `C99Tokens` process preprocessed ASCII input with stateless classification. [`C99Feedback.v`](theories/Applications/C99Feedback.v) adds a separate contextual interface. `Theorem c99_visible_typedefs` in its `C99Visibility` module states that an identifier in an accepted input is classified as a typedef name iff a typedef binding for it is visible in the scopes that the hooks reconstruct from the parser stack and it is not in a position, such as that of a declared name or a member name, where the hooks expect an ordinary identifier. The theorem does not relate these scopes to the C99 scope rules, and the hooks miss the parameters of a parenthesized function declarator such as `int (f)(int a)`. The runner of the `C99Labels` module, specified by `Theorem run_correct`, also accounts for an identifier followed by a colon.
+
+In [`C99Ast.v`](theories/Applications/C99Ast.v), `Corollary rules_covered` in the `C99Actions` module proves that the actions are defined on all 237 productions, and `Theorem parse_program_selected` relates the AST to the selected token tree. [`FrontendExamples.v`](theories/Applications/FrontendExamples.v) checks error locations, including a missing semicolon.
 
 ## 3. Contents of `theories/`
 
@@ -208,19 +232,29 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `C99.v` : A verified frontend for the C99 syntax grammar of Jutta Degener.
 
+- `C99Ast.v` : Abstract syntax trees for the C99 frontend, computed by typed semantic actions.
+
+- `C99Feedback.v` : Contextual classification of typedef names in the C99 frontend, by hooks that follow the scopes of the parser stack.
+
 - `C99Token.v` : Names for the 87 terminals of the C99 grammar.
+
+- `CalculatorFrontend.v` : A calculator with typed semantic actions and a streaming interface.
 
 - `CallableExamples.v` : Examples of the call notation `.@` on options, vectors, functors, state monads, finite maps, tries, shared words, and primitive recursive functions.
 
-- `ClassicalFolProofModeExamples.v` : Proof-mode examples with complete types and satisfaction in structures, and examples of embeddings, diagrams, and the Löwenheim-Skolem theorems.
+- `ClassicalFolProofModeExamples.v` : Proof-mode examples with complete types and satisfaction in structures, and examples of embeddings, diagrams, the Löwenheim-Skolem theorems, and the realization of types.
 
 - `CopyExamples.v` : Examples of the copy kernel: the untyped λ-calculus and capture-avoiding FOL substitution.
 
 - `CopyPerformance.v` : Scaling tests of the copy kernel, with the expected answers checked.
 
+- `ExtendedLexerExamples.v` : Examples of Boolean regular expressions, lexical modes, and UTF-8 ranges: block comments, nested comments, and Unicode identifiers.
+
 - `FolFrameworkExamples.v` : Examples of the first-order logic framework and its axiom schemata.
 
 - `FolProofModeExamples.v` : Examples of the proof mode in pure logic, Peano arithmetic, and set theory, of schemata in higher-order abstract syntax, and of natural deduction and the sequent calculus.
+
+- `FrontendExamples.v` : Located errors of the C99 frontend.
 
 - `GodelLanguageExamples.v` : The incompleteness theorems for an extension of the arithmetic language by a constant, a ternary function, and a unary predicate.
 
@@ -234,25 +268,35 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `LGS2Examples.v` : Computed examples of the right-context lexer generator.
 
-- `PeanoSolverExamples.v` : Hilbert proofs in PA built by `PASolver` and `pa_lia`.
+- `LinearScanExamples.v` : Transition counts of the memoized scanner, and the C99 frontend over that scanner.
+
+- `PeanoSolverExamples.v` : Hilbert proofs in PA built by `PASolver` and `pa_lia`, and linear arithmetic with a residue modulus for each variable.
 
 - `PeanoSolverPerformance.v` : Timings of `PASolver` on open terms.
 
+- `PGSConflictExamples.v` : Conflict certificates, tampering tests, and generated explanations for an unambiguous grammar that is not LR(1), an LR(1) grammar that is not LALR(1), and ambiguous grammars.
+
+- `PGSExpectedCheckpointExamples.v` : Expected tokens at a syntax error, computed in the failure state and at the last shift checkpoint.
+
+- `PGSFidelityExamples.v` : Grammars whose LALR(1) and LR(1) tables differ, with the outcomes of the two parsers compared.
+
 - `PGSNonterminationExamples.v` : Nontermination certificates of looping parser tables, and a grammar whose generated parser runs forever on a two-token input.
 
-- `PGSPriorityExamples.v` : Parse trees selected by precedences and associativity in the grammar `A → a | A + A | A * A`.
+- `PGSPriorityExamples.v` : Parse trees selected by precedences and associativity in the grammar `A → a | A + A | A * A`, and grammars where merging LR(1) contexts loses words or preserves all winners.
 
 - `RegexExamples.v` : Examples of regular-expression simplification.
 
 - `SetoidExamples.v` : Examples of the setoid equality `==`, its Leibniz lift `≈`, and the strong bisimulation `≈ᵇ` of interaction trees.
 
-- `SmallLangExamples.v` : Examples of SmallLang: verification conditions, Hoare triples, and weakest preconditions.
+- `SmallLangExamples.v` : Examples of SmallLang: verification conditions, Hoare triples, weakest preconditions, and total correctness.
+
+- `TrailingFrontendExample.v` : A frontend over the right-context lexer that reads `1..2` as a range of integers.
 
 - `ZfcFramework.v` : ZFC in the contextual axiom-schema framework.
 
 ### [theories/Control/](theories/Control)
 
-- `CFGrammar.v` : Context-free grammars, rightmost derivations, LR(0) items, and the viable-prefix theorem.
+- `CFGrammar.v` : Context-free grammars, rightmost derivations, FIRST sets, LR(0) and LR(1) items, and the viable-prefix theorem.
 
 - `Category.v` : Basic theory on category.
 
@@ -270,7 +314,7 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `Aczel.v` : Aczel's type theoretic interpretation of set theory.
 
-- `Automata.v` : ε-NFAs, DFAs, and the constructions between them and regular expressions; LR(0) and LALR(1) automata; pushdown systems and their nontermination certificates.
+- `Automata.v` : ε-NFAs, DFAs, and the constructions between them and regular expressions; LR(0), LALR(1), and canonical LR(1) automata; pushdown systems and their nontermination certificates.
 
 - `BalancedTree.v` : Balanced binary trees.
 
@@ -366,7 +410,7 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `BasicFol2.v` : Extra definitions of First-Order Logic: languages augmented with Henkin constants.
 
-- `ClassicalAdvancedFol.v` : Completeness and compactness for languages of arbitrary cardinality, the Löwenheim-Skolem theorems, diagrams, Stone spaces of types, and the classical equivalences between the Hilbert calculus, NK, and LK.
+- `ClassicalAdvancedFol.v` : Completeness and compactness for languages of arbitrary cardinality, the Löwenheim-Skolem theorems, diagrams, realization of types in elementary extensions, Stone spaces of types, and the classical equivalences between the Hilbert calculus, NK, and LK.
 
 - `ClassicalFol.v` : The meta-theory on Classical First-Order Logic--such as Soundness Theorem and Completeness Theorem.
 
@@ -388,7 +432,7 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `PrimRec.v` : Basic facts about primitive recursive functions.
 
-- `ProofTheoryFol.v` : Natural deduction NK and the sequent calculus LK with cut elimination, and their equivalence with the Hilbert calculus.
+- `ProofTheoryFol.v` : Natural deduction NK and the sequent calculus LK with cut elimination, their equivalence with the Hilbert calculus, and node counts of Hilbert proofs.
 
 - `PropositionalLogic.v` : Constructive meta-theory on the Propositional Logic, Weak Completeness Theorem for PropositionalLogic.
 
@@ -432,15 +476,21 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 ### [theories/System/](theories/System)
 
-- `AdvancedPGS.v` : The correctness of the LALR(1) parser generator and of precedence selection.
+- `ActionFidelity.v` : Comparison of LALR(1) and canonical LR(1) tables: action fidelity, delayed rejections, and differing outcomes.
+
+- `AdvancedPGS.v` : The correctness of the LALR(1) and canonical LR(1) parser generators and of precedence selection, and the effect of merging LR(1) contexts.
 
 - `BasicITreeTh.v` : A basic theory on interaction trees.
 
 - `ClassicalFolProofMode.v` : Soundness of the proof mode in structures, and the `iModel` tactic.
 
+- `ConflictCertificate.v` : Checkable certificates against LR(1) and LALR(1), and explanations of generator conflicts.
+
 - `Copy.v` : The copy relation on named terms: the specification of capture-avoiding substitution.
 
 - `CopySolver.v` : The copy kernel: a solver for copy goals on HOPU sessions.
+
+- `ExtendedLexer.v` : Boolean combinations of regular expressions, lexical modes, UTF-8, and regular expressions over Unicode scalar values.
 
 - `FolExternal.v` : An external first-order vocabulary, independent of the internal formula representation.
 
@@ -449,6 +499,14 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 - `FolLiaProofMode.v` : The `iLia` tactic: linear arithmetic over selected named hypotheses of the proof mode.
 
 - `FolProofMode.v` : A proof mode for Hilbert-calculus derivations with named hypotheses, and axiom schemata in higher-order abstract syntax.
+
+- `FrontendBackend.v` : Verified frontends over a lexer backend: the plain, trailing-context, and memoized scanners.
+
+- `FrontendDiagnostics.v` : Located lexical and syntax errors of the verified frontend.
+
+- `FrontendFeedback.v` : Streaming frontends, and frontends that classify tokens by the parser stack.
+
+- `FrontendSemantics.v` : Typed semantic actions on the parse trees of the verified frontend.
 
 - `HOPU.v` : Higher-order pattern unification: problems, solutions, and the kernel.
 
@@ -462,13 +520,25 @@ The frontend processes ASCII C99 syntax after preprocessing; preprocessing and t
 
 - `LGS.v` : A verified lexer generator.
 
+- `LinearScan.v` : A memoized maximal-munch scanner and its bound on DFA transitions.
+
 - `P.v` : Names: printing and parsing by base 36.
 
 - `PGS.v` : A verified parser generator.
 
+- `PGSCheckpointDiagnostics.v` : Syntax errors with expected tokens: soundness, and exactness for conflict-free grammars.
+
+- `PGSCheckpointExpected.v` : A located parser runner that computes the expected tokens at its last shift checkpoint.
+
+- `PGSCheckpointLanguage.v` : The expected tokens at a checkpoint and the position of a syntax error, described by the prefixes of the language.
+
+- `PGSCheckpointViability.v` : The tokens read by a parser stack form a prefix of a word of the language.
+
 - `Scan.v` : Iterating a scanner over the input, terminating by strong normalisation.
 
 - `SmallLang.v` : Hoare logic for a while language over the integers: soundness, verification conditions, and Cook's relative completeness.
+
+- `SmallLangTotal.v` : Total correctness for SmallLang: least-fixed-point weakest preconditions, and rank-formula loop rules.
 
 - `STLC.v` : Basic theorems for Church-style stlc.
 

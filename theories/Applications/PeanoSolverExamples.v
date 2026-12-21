@@ -327,6 +327,152 @@ Proof.
   reflexivity.
 Qed.
 
+Definition matrix (b : Z) : list row :=
+  [mkRow [6; 3; 2; 0] b; mkRow [-6; -3; -2; 0] (-b); mkRow [0; 0; 0; 1] 0; mkRow [0; 0; 0; -1] 0].
+
+Definition fixed_tail : list row :=
+  matrix 0 ++ [mkRow [0; 1; 0; 0] 1; mkRow [0; -1; 0; 0] (-1); mkRow [0; 0; 1; 0] 0; mkRow [0; 0; -1; 0] 0].
+
+Definition natural_rows : list row :=
+  matrix 1 ++ lower_bounds 4.
+
+Definition natural_model : list row :=
+  [mkRow [2; -3] 1; mkRow [-2; 3] (-1)] ++ lower_bounds 2.
+
+Definition even_sum : list row :=
+  [mkRow [2; 1] 0; mkRow [-2; -1] 0; mkRow [0; 1] 1; mkRow [0; -1] (-1)].
+
+Definition matrix_formula (b : Z) : formula :=
+  Imp (Atom Equal (Add (Mul (Lit 6) (Var 0%nat)) (Add (Mul (Lit 3) (Var 1%nat)) (Mul (Lit 2) (Var 2%nat)))) (Lit b)) (Imp (Atom Equal (Var 3%nat) (Lit 0)) Bottom).
+
+Definition natural_formula : formula :=
+  Imp (Atom Equal (Sub (Mul (Lit 2) (Var 0%nat)) (Mul (Lit 3) (Var 1%nat))) (Lit 1)) Bottom.
+
+Definition model_checked (n : nat) (rs : list row) (natural : bool) : bool :=
+  match search_tree_columns n rs with
+  | inl vs => Nat.eqb (List.length vs) n && forallb (fun r => Z.leb (dot r.(coeff) vs) r.(bound)) rs && (negb natural || forallb (Z.leb 0) vs)
+  | inr _ => false
+  end.
+
+Definition certificate_checked (n : nat) (rs : list row) : bool :=
+  match search_tree_columns n rs with
+  | inl _ => false
+  | inr c => check_tree_columns n rs c
+  end.
+
+Example matrix_profile
+  : modulus (normalized (matrix 0)) = 6 /\ column_moduli 3 (normalized (matrix 0)) = [2; 3; 1] /\ List.length (residues 6 3) = 216%nat /\ residues_by [2; 3; 1] = [[0; 0; 0]; [0; 1; 0]; [0; 2; 0]; [1; 0; 0]; [1; 1; 0]; [1; 2; 0]].
+Proof.
+  vm_compute. splits; reflexivity.
+Qed.
+
+Example matrix_models
+  : model_checked 4 (matrix 0) false = true /\ model_checked 4 (matrix 1) false = true /\ model_checked 2 natural_model true = true.
+Proof.
+  vm_compute. splits; reflexivity.
+Qed.
+
+Example matrix_requires_residues
+  : leaf_search 4 fixed_tail = None /\ certificate_checked 4 fixed_tail = true /\ leaf_search 4 natural_rows = None /\ certificate_checked 4 natural_rows = true.
+Proof.
+  vm_compute. splits; reflexivity.
+Qed.
+
+Example column_certificates
+  : exists cs, search_full_columns true (matrix_formula 1) = Some (inr cs) /\ check_full_columns true (matrix_formula 1) cs = true /\ check_full true (matrix_formula 1) cs = false.
+Proof.
+  exists [Residues (repeat (Trace [Close 5]) 5 ++ [Trace [Round 2 2; Lin 6 1 7 1; Round 3 3; Lin 8 1 9 1; Close 10]])].
+  vm_compute. splits; reflexivity.
+Qed.
+
+Definition initial_child : tree :=
+  Trace [Round 2 2; Round 3 2; Lin 7 1 8 1; Close 9].
+
+Definition other_child : tree :=
+  Trace [Close 6].
+
+Example positional_check
+  : check_tree_columns 4 fixed_tail (Residues (initial_child :: repeat other_child 5)) = true /\ check_tree_columns 4 fixed_tail (Residues (initial_child :: repeat other_child 4)) = false /\ check_tree_columns 4 fixed_tail (Residues (initial_child :: repeat other_child 6)) = false /\ check_tree_columns 4 fixed_tail (Residues (other_child :: initial_child :: repeat other_child 4)) = false /\ check_tree_columns 4 fixed_tail (Residues (Trace [] :: repeat other_child 5)) = false.
+Proof.
+  vm_compute. splits; reflexivity.
+Qed.
+
+Example zero_head_and_shape
+  : let rs := [mkRow [0; 1] 2; mkRow [0; -1] (-2)] in column_moduli 1 rs = [1] /\ model_checked 2 rs false = true /\ column_moduli 2 [] = [1; 1] /\ model_checked 3 [] false = true /\ search_tree_columns 0 [] = inl [] /\ check_tree_columns 0 [] (Residues []) = false /\ residues_by [] = [[]].
+Proof.
+  vm_compute. splits; reflexivity.
+Qed.
+
+Example constant_contradiction
+  : search_tree_columns 0 [mkRow [] (-1)] = inr (Trace [Close 0]) /\ certificate_checked 0 [mkRow [] (-1)] = true.
+Proof.
+  split; reflexivity.
+Qed.
+
+Example normalization_and_floor
+  : let rs := normalized [mkRow [12; 6; 4] 2; mkRow [-12; -6; -4] (-2)] in rs = [mkRow [6; 3; 2] 1; mkRow [-6; -3; -2] (-1)] /\ column_moduli 2 rs = [2; 3] /\ reduce_by [2] [0] (mkRow [2; 1] (-1)) = mkRow [1; 1] (-1) /\ reduce_by [2] [1] (mkRow [2; 1] 0) = mkRow [1; 1] (-1).
+Proof.
+  vm_compute. splits; reflexivity.
+Qed.
+
+Example unit_and_coprime_periods
+  : column_moduli 2 [mkRow [1; 5; -1] 0; mkRow [4; -8; 12] 1] = [1; 1] /\ column_moduli 3 [mkRow [30; 15; 10; 6] 0] = [2; 3; 5] /\ Z.of_nat (List.length (residues_by (uniform_policy 3 [mkRow [30; 15; 10; 6] 0]))) = 27000 /\ List.length (residues_by (column_moduli 3 [mkRow [30; 15; 10; 6] 0])) = 30%nat.
+Proof.
+  vm_compute. splits; reflexivity.
+Qed.
+
+Example negative_quotients
+  : inflate_by [2; 3; 1] [1; 2; 0] [-4; -3; -7] = [-7; -7; -7] /\ recover_by [2; 3; 1] [1; 2; 0] (matrix 1) [0; 0; 0] = [-1; 1; 2; 0].
+Proof.
+  split; reflexivity.
+Qed.
+
+Example invalid_period
+  : column_moduli 1 even_sum = [2] /\ certificate_checked 2 even_sum = true /\ ~ valid_moduli 1 even_sum [1].
+Proof.
+  splits; [now vm_compute | now vm_compute | ].
+  intros [_ _ DIV]. assert (IN : In (mkRow [2; 1] 0) even_sum) by now left.
+  obtain BAD with IN by DIV. change (Forall2 (fun d => fun b => (2 | b * d)) [1] [1]) in BAD.
+  inv BAD. assert (FALSE : (2 | 1 * 1)) by assumption. rewrite <- Z.mod_divide in FALSE by lia. discriminate.
+Qed.
+
+Example invalid_width
+  : ~ valid_moduli 3 (matrix 0) [2; 3].
+Proof.
+  intros [LENGTH _ _]. discriminate.
+Qed.
+
+Example natural_counterexample
+  : exists vs, search_full_columns true natural_formula = Some (inl vs) /\ Forall (Z.le 0) vs /\ ~ interpret (assignment (columns natural_formula) vs) natural_formula.
+Proof.
+  assert (FOUND : search_full_columns true natural_formula = Some (inl [2; 1])) by now vm_compute.
+  exists [2; 1]. split; [exact FOUND | ].
+  obtain REPLAY with FOUND by search_full_columns_refutes. rewrite refutes_spec in REPLAY. tauto.
+Qed.
+
+Example negative_counterexample
+  : exists vs, search_full_columns false (matrix_formula 1) = Some (inl vs) /\ In (-1) vs /\ refutes false (matrix_formula 1) vs = true.
+Proof.
+  assert (FOUND : search_full_columns false (matrix_formula 1) = Some (inl [-1; 1; 2; 0])) by now vm_compute.
+  exists [-1; 1; 2; 0]. splits; [exact FOUND | now left | now apply search_full_columns_refutes].
+Qed.
+
+Example scalar_induction_client (n : nat) (rs : list row) (c : tree)
+  (WIDTH : width n rs)
+  (CHECK : check_tree n rs c = true)
+  : inconsistent n rs.
+Proof.
+  exact (check_tree_ind inconsistent check_leaf_inconsistent children_inconsistent n rs c WIDTH CHECK).
+Qed.
+
+Example scalar_formula_client (p : formula) (cs : list tree)
+  (CHECK : check_full false p cs = true)
+  : valid false p.
+Proof.
+  pose proof (check_full_ind inconsistent false p cs check_leaf_inconsistent children_inconsistent CHECK) as (bs & READ & UNSAT).
+  eapply prepare_valid; [exact READ | exact UNSAT].
+Qed.
+
 End ResidueExamples.
 
 Module IntegerSolverExamples.
@@ -580,6 +726,27 @@ Proof.
   reflexivity.
 Qed.
 
+Definition fixed_equation : frm L_Z :=
+  Eqn_frm (ZAdd (ZMul (ZLit 6%Z) x) (ZAdd (ZMul (ZLit 3%Z) y) (ZMul (ZLit 2%Z) z))) (ZLit 0%Z).
+
+Example z_columns
+  : FolTheory.ofTheory T_Z ⊢ Imp_frm fixed_equation (Imp_frm (Eqn_frm y (ZLit 1%Z)) (Imp_frm (Eqn_frm z (ZLit 0%Z)) Bot_frm)).
+Proof.
+  Fail z_lia. z_lia complete.
+Qed.
+
+Example z_columns_selected
+  : FolTheory.ofTheory T_Z ⊢ Imp_frm fixed_equation (Imp_frm (Eqn_frm y (ZLit 1%Z)) (Imp_frm (Eqn_frm z (ZLit 0%Z)) Bot_frm)).
+Proof.
+  iIntros "a b c". Fail iLia complete using "a c". iLia complete using "a b c".
+Qed.
+
+Example z_columns_negative
+  : ~ FolTheory.ofTheory T_Z ⊢ Imp_frm (Eqn_frm (ZAdd (ZMul (ZLit 6%Z) x) (ZAdd (ZMul (ZLit 3%Z) y) (ZMul (ZLit 2%Z) z))) (ZLit 1%Z)) Bot_frm.
+Proof.
+  apply search_z_columns_refutes with (vs := [(-1)%Z; 1%Z; 2%Z]). vm_compute. reflexivity.
+Qed.
+
 End IntegerSolverExamples.
 
 Module PeanoLinearArithmeticExamples.
@@ -707,6 +874,27 @@ Example pa_specialize
   : FolTheory.ofTheory PA ⊢ Imp_frm (All_frm 1 (Le y x)) (Lt (numeral 4) x).
 Proof.
   iIntro "h". iSpecializeRaw "h" with (numeral 5). iLia.
+Qed.
+
+Definition mixed_equation : frm L_arith :=
+  Eqn_frm (Plus (Mult (numeral 6) x) (Plus (Mult (numeral 3) y) (Mult (numeral 2) z))) (numeral 1).
+
+Example pa_columns
+  : FolTheory.ofTheory PA ⊢ Imp_frm mixed_equation Bot_frm.
+Proof.
+  Fail pa_lia. pa_lia complete.
+Qed.
+
+Example pa_columns_only_goal
+  : FolTheory.ofTheory PA_rec ⊢ Imp_frm Bot_frm (Imp_frm mixed_equation Bot_frm).
+Proof.
+  iIntro "irrelevant". Fail iLia only_goal. iLia complete only_goal.
+Qed.
+
+Example pa_columns_refutation
+  : ~ FolTheory.ofTheory PA ⊢ Imp_frm (Eqn_frm (Plus (Mult (numeral 6) x) (Plus (Mult (numeral 3) y) (Mult (numeral 2) z))) (numeral 11)) Bot_frm.
+Proof.
+  apply search_pa_columns_refutes_PA with (vs := [1%Z; 1%Z; 1%Z]). vm_compute. reflexivity.
 Qed.
 
 End PeanoLinearArithmeticExamples.

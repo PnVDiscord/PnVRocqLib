@@ -1214,6 +1214,13 @@ Proof.
   rewrite PA_iff. now apply search_pa_refutes with (vs := vs).
 Qed.
 
+Corollary search_pa_columns_refutes_PA (phi : frm L_arith) (vs : list BinNums.Z)
+  (FOUND : search_pa_full_columns phi = Some (inl vs))
+  : ~ FolTheory.ofTheory PA ⊢ phi.
+Proof.
+  rewrite PA_iff. now apply search_pa_columns_refutes with (vs := vs).
+Qed.
+
 Ltac _pa_lia_run full :=
   lazymatch goal with
   | |- proves (E.insert _ _) _ => rewrite <- Deduction_theorem; _pa_lia_run full
@@ -1222,7 +1229,7 @@ Ltac _pa_lia_run full :=
     (tryif unify G (FolTheory.ofTheory PA_rec) then idtac else
      tryif unify G (FolTheory.ofTheory PA) then rewrite PA_iff else
      fail "pa_lia: expected PA or PA_rec");
-    LinearArithmetic.solve_linear full true read_pa check_pa_proves check_pa_full_proves phi
+    LinearArithmetic.solve_linear_using full true read_pa LinearArithmetic.Residue.search_full_columns check_pa_proves check_pa_full_columns_proves phi
   end.
 
 Tactic Notation "pa_lia" := _pa_lia_run false.

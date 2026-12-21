@@ -39,8 +39,8 @@ Require Import PnV.Godel.GodelLanguage.
 Require Import PnV.Godel.GodelLanguageRosser.
 Require Import PnV.Godel.Kleene.
 Require Import PnV.Godel.PeanoArith1.
-Require Import PnV.Godel.PeanoArith3.
 Require Import PnV.Godel.PeanoArith2.
+Require Import PnV.Godel.PeanoArith3.
 Require Import PnV.Godel.PeanoCertificates.
 Require Import PnV.Godel.PeanoRecursion.
 Require Import PnV.Godel.PeanoPrograms.
@@ -78,6 +78,8 @@ Require Import PnV.Math.SetTheory.
 Require Import PnV.Math.ThN.
 
 Require Import PnV.System.AdvancedPGS.
+Require Import PnV.System.ConflictCertificate.
+Require Import PnV.System.ActionFidelity.
 Require Import PnV.System.BasicITreeTh.
 Require Import PnV.System.HOPU.
 Require Import PnV.System.HOPUInvariants.
@@ -89,13 +91,24 @@ Require Import PnV.System.FolFramework.
 Require Import PnV.System.FolProofMode.
 Require Import PnV.System.FolLiaProofMode.
 Require Import PnV.System.SmallLang.
+Require Import PnV.System.SmallLangTotal.
 Require Import PnV.System.LGS.
 Require Import PnV.System.P.
 Require Import PnV.System.Lambda1.
 Require Import PnV.System.Lang.
 Require Import PnV.System.PGS.
+Require Import PnV.System.PGSCheckpointExpected.
+Require Import PnV.System.PGSCheckpointViability.
+Require Import PnV.System.PGSCheckpointLanguage.
+Require Import PnV.System.PGSCheckpointDiagnostics.
 Require Import PnV.System.TokenTree.
 Require Import PnV.System.VerifiedFrontend.
+Require Import PnV.System.FrontendDiagnostics.
+Require Import PnV.System.FrontendSemantics.
+Require Import PnV.System.LinearScan.
+Require Import PnV.System.FrontendBackend.
+Require Import PnV.System.ExtendedLexer.
+Require Import PnV.System.FrontendFeedback.
 Require Import PnV.System.STLC.
 
 (** ** Classical Theories *)

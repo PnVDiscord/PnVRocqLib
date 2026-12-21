@@ -679,14 +679,14 @@ Proof.
 Qed.
 
 Definition Similarity_fset_ensemble {B : Type} (Sim : Similarity A B) : Similarity (fset A) (ensemble B) :=
-  fun X => fun Y => forall x, forall y, x =~= y -> (In x X <-> E.In y Y).
+  fun X => fun Y => forall x, forall y, x =~= y -> (In x X <-> y \in Y).
 
 #[global]
 Instance fset_corresponds_to_ensemble : Similarity (fset A) (ensemble A) :=
   Similarity_fset_ensemble eq.
 
 Theorem fset_corresponds_to_ensemble_iff (X : fset A) (Y : ensemble A)
-  : X =~= Y <-> (forall z, In z X <-> E.In z Y).
+  : X =~= Y <-> (forall z, In z X <-> z \in Y).
 Proof.
   unfold is_similar_to, fset_corresponds_to_ensemble, Similarity_fset_ensemble. firstorder congruence.
 Qed.

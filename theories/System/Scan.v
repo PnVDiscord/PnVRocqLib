@@ -131,6 +131,43 @@ Proof.
   rewrite scan_all_spec in ALL. now eapply tokenizes_consumes.
 Qed.
 
+Definition prepend (tag : Tag) (word : list Sigma) (result : list (Tag * list Sigma) * list Sigma) : list (Tag * list Sigma) * list Sigma :=
+  ((tag, word) :: fst result, snd result).
+
+Fixpoint scan_until_go (cs : list Sigma) (H_SN : SN.sn strict_suffix cs) {struct H_SN} : list (Tag * list Sigma) * list Sigma :=
+  if L.null cs then
+    ([], [])
+  else
+    match B.Some_dec (SCAN cs) with
+    | inl (@exist _ _ (tag, c :: word, suffix) ONE) => prepend tag (c :: word) (scan_until_go suffix (SN.sn_inv cs H_SN suffix (scan_strict_suffix cs tag c word suffix ONE)))
+    | _ => ([], cs)
+    end.
+
+Lemma scan_until_go_pirrel (cs : list Sigma) (H_SN : SN.sn strict_suffix cs) (H_SN' : SN.sn strict_suffix cs)
+  : scan_until_go cs H_SN = scan_until_go cs H_SN'.
+Proof.
+  revert cs H_SN H_SN'. fix IH 2. intros cs [MORE] [MORE'].
+  destruct cs as [ | c cs]; [reflexivity | ].
+  cbn [scan_until_go SN.sn_inv]. destruct (B.Some_dec (SCAN (c :: cs))) as [[[[tag word] suffix] ONE] | NONE]; [ | reflexivity].
+  destruct word; [reflexivity | ]. cbn [L.null]. f_equal. apply IH.
+Qed.
+
+(** Scans maximal tokens until the input is empty or no token is found, and returns the tokens and the rest. *)
+Definition scan_until (cs : list Sigma) : list (Tag * list Sigma) * list Sigma :=
+  scan_until_go cs (SN.strict_suffix_hasSN cs).
+
+Lemma scan_until_unfold (cs : list Sigma)
+  : scan_until cs = if L.null cs then ([], []) else match SCAN cs with Some (tag, c :: word, suffix) => prepend tag (c :: word) (scan_until suffix) | _ => ([], cs) end.
+Proof.
+  unfold scan_until at 1. destruct (SN.strict_suffix_hasSN cs) as [MORE].
+  destruct cs as [ | c cs]; [reflexivity | ].
+  cbn [scan_until_go SN.sn_inv]. simpl.
+  destruct (B.Some_dec (SCAN (c :: cs))) as [[[[tag word] suffix] ONE] | NONE].
+  - destruct word as [ | c' word]; cbn beta iota; [now rewrite ONE | ].
+    rewrite scan_until_go_pirrel with (H_SN' := SN.strict_suffix_hasSN suffix). now rewrite ONE.
+  - now rewrite NONE.
+Qed.
+
 End ITERATION.
 
 Lemma scan_all_ext {Sigma : Type} {Tag : Type} (SCAN : list Sigma -> option (Tag * list Sigma * list Sigma)) (SCAN' : list Sigma -> option (Tag * list Sigma * list Sigma)) (SPLIT : forall cs : list Sigma, forall tag : Tag, forall word : list Sigma, forall suffix : list Sigma, SCAN cs = Some (tag, word, suffix) -> cs = word ++ suffix) (SPLIT' : forall cs : list Sigma, forall tag : Tag, forall word : list Sigma, forall suffix : list Sigma, SCAN' cs = Some (tag, word, suffix) -> cs = word ++ suffix) (cs : list Sigma)
@@ -146,6 +183,16 @@ Proof.
   destruct word as [ | c' word]; [reflexivity | ].
   rewrite IH; [reflexivity | ].
   eapply scan_strict_suffix; [exact SPLIT | exact ONE].
+Qed.
+
+Lemma scan_until_ext {Sigma : Type} {Tag : Type} (SCAN : list Sigma -> option (Tag * list Sigma * list Sigma)) (SCAN' : list Sigma -> option (Tag * list Sigma * list Sigma)) (SPLIT : forall cs : list Sigma, forall tag : Tag, forall word : list Sigma, forall suffix : list Sigma, SCAN cs = Some (tag, word, suffix) -> cs = word ++ suffix) (SPLIT' : forall cs : list Sigma, forall tag : Tag, forall word : list Sigma, forall suffix : list Sigma, SCAN' cs = Some (tag, word, suffix) -> cs = word ++ suffix) (cs : list Sigma)
+  (SAME : forall cs' : list Sigma, SCAN cs' = SCAN' cs')
+  : scan_until SCAN SPLIT cs = scan_until SCAN' SPLIT' cs.
+Proof.
+  induction (SN.strict_suffix_hasSN cs) as [cs _ IH].
+  rewrite !scan_until_unfold, SAME. destruct (L.null cs); [reflexivity | ].
+  destruct (SCAN' cs) as [[[tag [ | c word]] suffix] | ] eqn: ONE; try reflexivity.
+  f_equal. apply IH. eapply scan_strict_suffix; [exact SPLIT' | exact ONE].
 Qed.
 
 End Scan.

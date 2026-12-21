@@ -15,6 +15,7 @@ Require Import PnV.Logic.IntegerFol.
 Require Import PnV.System.FolProofMode.
 Require Import PnV.System.FolLiaProofMode.
 Require Import PnV.System.SmallLang.
+Require Import PnV.System.SmallLangTotal.
 
 Import IntegerFol.
 Import ZSolver.
@@ -320,3 +321,163 @@ Proof.
 Qed.
 
 End SmallLangExamples.
+
+Module SmallLangTotalExamples.
+
+Import SmallLang.
+Import SmallLangEncoding.
+Import SmallLangCompleteness.
+Import SmallLangTotalBridge.
+Import SmallLangTotalSemantic.
+Import TotalArithmetic.
+Import TotalRankEncoding.
+Import TotalRankEncoding.TotalVC.
+Import TotalIntegration.
+Import SmallLangTotalResults.
+
+#[local] Infix "\in" := E.In.
+
+Example skip_is_total (Q : assertion)
+  : total_valid Q CSkip Q.
+Proof.
+  apply total_hoare_sound. apply THSkip.
+Qed.
+
+Definition countdown (x : ivar) : cmd :=
+  CWhile (BGt (AVar x) (ALit 0)) (CAssign x (ASub (AVar x) (ALit 1))).
+
+Definition countdown_pre : ivar -> frm L_Z :=
+  nonnegative.
+
+Definition countdown_post (x : ivar) : frm L_Z :=
+  Eqn_frm (Var_trm x) (ZLit 0).
+
+Theorem countdown_total (x : ivar)
+  : total_valid (fun rho => (0 <= rho x)%Z) (countdown x) (fun rho => rho x = 0%Z).
+Proof.
+  assert (LOOP : total_valid (fun rho => (0 <= rho x)%Z) (countdown x) (fun rho => (0 <= rho x)%Z /\ ~ (0 < rho x)%Z)).
+  { unfold countdown. apply integer_variant_sound with (v := AVar x).
+    - intros rho INV GUARD. exact INV.
+    - intros z rho (INV & GUARD & RANK). exists (update x (rho x - 1)%Z rho); [econs | ].
+      change (0 < rho x)%Z in GUARD. simpl aeval in RANK. unfold E.In. simpl aeval. rewrite update_same. lia.
+  }
+  intros rho PRE. obtain [sigma RUN (INV & EXIT)] with PRE by LOOP.
+  exists sigma; [exact RUN | ]. change (sigma x = 0%Z). lia.
+Qed.
+
+Corollary countdown_formula_total (x : ivar)
+  : Total (countdown_pre x) (countdown x) (countdown_post x).
+Proof.
+  exact (countdown_total x).
+Qed.
+
+Example countdown_formula_derivable (x : ivar)
+  : fhoare (countdown_pre x) (countdown x) (countdown_post x).
+Proof.
+  apply fhoare_total_complete, countdown_formula_total.
+Qed.
+
+Example countdown_formula_certified (x : ivar)
+  : certified_hoare (countdown_pre x) (countdown x) (countdown_post x).
+Proof.
+  rewrite certified_hoare_iff_total. apply countdown_formula_total.
+Qed.
+
+Example countdown_canonical (x : ivar)
+  : FolTheory.ofTheory T_Z ⊢ total_vcgen (countdown_pre x) (total_annotate (countdown x) (countdown_post x)) (countdown_post x).
+Proof.
+  rewrite total_annotate_spec. apply fhoare_nn_sound, countdown_formula_derivable.
+Qed.
+
+Definition manual_countdown (z : ivar) : tacmd :=
+  TAWhile (BGt (AVar 0) (ALit 0)) (Eqn_frm (Var_trm 0) (Var_trm z)) z (TAAssign 0 (ASub (AVar 0) (ALit 1))).
+
+Example countdown_stale_ghost
+  : ~ total_vc_ok (countdown_pre 0) (manual_countdown 0) (countdown_post 0).
+Proof.
+  unfold manual_countdown. rewrite total_vc_while_iff. intros (FRESH & _).
+  apply FRESH. unfold observed. rewrite List.nodup_In. rewrite List.in_app_iff. left. simpl. rewrite List.in_app_iff. right. now left.
+Qed.
+
+Example countdown_manual_vc
+  : total_vc_ok (countdown_pre 0) (manual_countdown 1) (countdown_post 0).
+Proof.
+  unfold manual_countdown. rewrite total_vc_while_iff. splits.
+  - unfold observed. rewrite List.nodup_In. vm_compute. intuition discriminate.
+  - rewrite T_Z_proves_iff. intros rho PRE. unfold rank_entry. rewrite holds_exs.
+    intros NO. apply NO. exists (rho 0). rewrite holds_con, holds_nonnegative, update_same.
+    split; [exact PRE | reflexivity].
+  - rewrite T_Z_proves_iff. intros rho PRE. rewrite holds_neg, holds_tr_bexp.
+    change (rho 0 = 0%Z) in PRE. change (~ (0 < rho 0%nat)%Z). lia.
+  - rewrite T_Z_proves_iff. intros rho PRE. unfold rank_exit_pre in PRE.
+    rewrite !holds_con, holds_nonnegative, holds_neg, holds_tr_bexp in PRE.
+    change ((0 <= rho 1%nat)%Z /\ rho 0 = rho 1 /\ ~ (0 < rho 0%nat)%Z) in PRE.
+    change (rho 0 = 0%Z). lia.
+  - econs; [ | econs]. rewrite T_Z_proves_iff. intros rho PRE. unfold rank_step_pre, rank_next in PRE.
+    rewrite !holds_con, holds_assign_subst in PRE. destruct PRE as (_ & HR & _).
+    change (rho 0 = (rho 1%nat + 1)%Z) in HR. rewrite holds_assign_subst.
+    change ((rho 0%nat - 1)%Z = rho 1). lia.
+Qed.
+
+Corollary initial_nonnegative (n : nat)
+  : holds (fun _ => Z.of_nat n) (countdown_pre 0).
+Proof.
+  exact (Nat2Z.is_nonneg n).
+Qed.
+
+Definition countdown_result (n : nat) : Z :=
+  proj1_sig (certified_execution_witness _ _ _ _ (countdown_formula_certified 0) (initial_nonnegative n)) 0.
+
+Example countdown_result_three
+  : countdown_result 3 = 0%Z.
+Proof.
+  timeout 5 vm_compute. reflexivity.
+Qed.
+
+Definition always : bexp :=
+  BEq (ALit 0) (ALit 0).
+
+Definition forever : cmd :=
+  CWhile always CSkip.
+
+Lemma forever_no_exec (rho : state) (sigma : state)
+  : ~ exec forever rho sigma.
+Proof.
+  intros RUN. unfold forever in RUN. remember (CWhile always CSkip) as C eqn: EQ.
+  induction RUN; inv EQ; [now apply IHRUN2 | now apply GUARD].
+Qed.
+
+Example forever_has_every_partial_post (rho : state) (Q : frm L_Z)
+  : rho \in Wp forever (denote Q).
+Proof.
+  intros sigma RUN. exfalso. exact (forever_no_exec rho sigma RUN).
+Qed.
+
+Example forever_term_formula_false (rho : state)
+  : ~ holds rho (term_nn_frm forever).
+Proof.
+  rewrite term_nn_frm_spec. intros NN. apply NN. intros [sigma RUN]. exact (forever_no_exec rho sigma RUN).
+Qed.
+
+Example infinite_loop_has_partial_bot
+  : hoare (Neg_frm Bot_frm) forever Bot_frm.
+Proof.
+  apply cook_relative_completeness. intros rho PRE. apply forever_has_every_partial_post.
+Qed.
+
+Example infinite_loop_not_arithmetic_derivable (Q : frm L_Z)
+  : ~ fhoare (Neg_frm Bot_frm) forever Q.
+Proof.
+  intros DER. set (rho := fun _ : ivar => 0%Z).
+  assert (PRE : holds rho (Neg_frm Bot_frm)) by now rewrite holds_neg, holds_bot_false; tauto.
+  obtain NN with DER PRE by fhoare_nn_sound. apply NN.
+  intros [sigma RUN POST]. exact (forever_no_exec rho sigma RUN).
+Qed.
+
+Example nested_divergence (rho : state)
+  : ~ Terminates (CWhile always forever) rho.
+Proof.
+  intros [sigma RUN]. inv RUN; [exact (forever_no_exec _ _ BODY) | now apply GUARD].
+Qed.
+
+End SmallLangTotalExamples.

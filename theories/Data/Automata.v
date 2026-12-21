@@ -6103,11 +6103,7 @@ Proof.
   rewrite construct_reduce_spec in REDUCE by now eapply state_items_valid.
   destruct REDUCE as ([r d] & ITEM & INDEX & RULE & DOT). simpl in INDEX.
   destruct r as [ | r]; [now contradiction INDEX | ].
-  unfold LR0Item.rule, LR0Item.rules, B.dollar in RULE. simpl in RULE.
-  rewrite L.nth_error_map in RULE.
-  change (option_map (fun '(A', omega') => (of_N A', map (of_V G) omega')) (L.nth_error G.(CFG.production_rules) r) = Some (A, omega)) in RULE.
-  destruct (L.nth_error G.(CFG.production_rules) r) as [[A' omega'] | ]; simpl in RULE; [ | discriminate].
-  injection RULE as <- _. discriminate.
+  eapply LR0Item.rules_succ_nonstart. exact RULE.
 Qed.
 
 Lemma construct_start_accept_path
@@ -6261,6 +6257,8 @@ End LR0.
 Module LALR1 <: Automaton.
 
 Import FactsAboutCFG.
+
+#[local] Infix "\in" := E.In.
 
 #[universes(template), projections(primitive)]
 Record LALR1Automaton' {Q : Type} {Sigma : Type} : Type :=
@@ -6857,7 +6855,7 @@ Proof.
         - exact IN.
         - eapply reads_dependencies_closed. exact EDGE.
       }
-      assert (TRACE : exists w, E.In w (Digraph.propagate_trace (fun edge => L.In (snd edge) (reads_dependencies (fst edge))) read_seeds i source)).
+      assert (TRACE : exists w, w \in Digraph.propagate_trace (fun edge => L.In (snd edge) (reads_dependencies (fst edge))) read_seeds i source).
       { exists []. eapply Digraph.propagate_trace_init. now rewrite read_seeds_spec. }
       clear DIRECT SOURCE. revert TRACE. induction PATH as [ | next source PATH IH EDGE]; intros (w & TRACE).
       * now exists w.
@@ -6878,7 +6876,7 @@ Proof.
       * destruct IH as (source & PATH & READ). exists source. split; [ | exact READ].
         eapply rtc_cons with (y := next); [exact EDGE | exact PATH].
     + intros (source & PATH & READ).
-      assert (TRACE : exists w, E.In w (Digraph.propagate_trace (fun edge => L.In (snd edge) (includes_dependencies (fst edge))) read_table i source)).
+      assert (TRACE : exists w, w \in Digraph.propagate_trace (fun edge => L.In (snd edge) (includes_dependencies (fst edge))) read_table i source).
       { exists []. now eapply Digraph.propagate_trace_init. }
       clear READ. revert TRACE. induction PATH as [ | next source PATH IH EDGE]; intros (w & TRACE).
       * now exists w.
@@ -6891,8 +6889,8 @@ Qed.
 Theorem read_sets_lfp
   : (forall node, L.In node transition_nodes -> forall i, L.In i (FSet.data (read_sets node)) <-> (L.In i (direct_read node) \/ (exists next, L.In next (reads_dependencies node) /\ L.In i (FSet.data (read_sets next))))) /\ (forall F : Node -> nat -> Prop, (forall node, L.In node transition_nodes -> forall i, F node i <-> (L.In i (direct_read node) \/ (exists next, L.In next (reads_dependencies node) /\ F next i))) -> forall node, L.In node transition_nodes -> forall i, L.In i (FSet.data (read_sets node)) -> F node i).
 Proof.
-  assert (ADJ : forall node, forall next, L.In next (reads_dependencies node) <-> E.In (node, next) (fun edge => L.In (snd edge) (reads_dependencies (fst edge)))) by reflexivity.
-  assert (CLOSED : forall node, L.In node (FSet.data (FS.fromList transition_nodes)) -> forall next, E.In (node, next) (fun edge => L.In (snd edge) (reads_dependencies (fst edge))) -> L.In next (FSet.data (FS.fromList transition_nodes))).
+  assert (ADJ : forall node, forall next, L.In next (reads_dependencies node) <-> (node, next) \in (fun edge => L.In (snd edge) (reads_dependencies (fst edge)))) by reflexivity.
+  assert (CLOSED : forall node, L.In node (FSet.data (FS.fromList transition_nodes)) -> forall next, (node, next) \in (fun edge => L.In (snd edge) (reads_dependencies (fst edge))) -> L.In next (FSet.data (FS.fromList transition_nodes))).
   { intros node _ next EDGE. rewrite FS.in_fromList_eq_iff. eapply reads_dependencies_closed. exact EDGE. }
   pose proof (Digraph.least_solution_of_recursive_equation _ read_seeds _ _ ADJ CLOSED) as [FIXED LEAST].
   split.
@@ -6912,8 +6910,8 @@ Qed.
 Theorem follow_sets_lfp
   : (forall node, L.In node transition_nodes -> forall i, L.In i (FSet.data (follow_sets node)) <-> (L.In i (FSet.data (read_sets node)) \/ (exists next, L.In next (includes_dependencies node) /\ L.In i (FSet.data (follow_sets next))))) /\ (forall F : Node -> nat -> Prop, (forall node, L.In node transition_nodes -> forall i, F node i <-> (L.In i (FSet.data (read_sets node)) \/ (exists next, L.In next (includes_dependencies node) /\ F next i))) -> forall node, L.In node transition_nodes -> forall i, L.In i (FSet.data (follow_sets node)) -> F node i).
 Proof.
-  assert (ADJ : forall node, forall next, L.In next (includes_dependencies node) <-> E.In (node, next) (fun edge => L.In (snd edge) (includes_dependencies (fst edge)))) by reflexivity.
-  assert (CLOSED : forall node, L.In node (FSet.data (FS.fromList transition_nodes)) -> forall next, E.In (node, next) (fun edge => L.In (snd edge) (includes_dependencies (fst edge))) -> L.In next (FSet.data (FS.fromList transition_nodes))).
+  assert (ADJ : forall node, forall next, L.In next (includes_dependencies node) <-> (node, next) \in (fun edge => L.In (snd edge) (includes_dependencies (fst edge)))) by reflexivity.
+  assert (CLOSED : forall node, L.In node (FSet.data (FS.fromList transition_nodes)) -> forall next, (node, next) \in (fun edge => L.In (snd edge) (includes_dependencies (fst edge))) -> L.In next (FSet.data (FS.fromList transition_nodes))).
   { intros node _ next EDGE. rewrite FS.in_fromList_eq_iff. eapply includes_dependencies_closed. exact EDGE. }
   pose proof (Digraph.least_solution_of_recursive_equation _ read_table _ _ ADJ CLOSED) as [FIXED LEAST].
   split.
@@ -7632,6 +7630,578 @@ End GRAMMAR_CORRECTNESS.
 End CONSTRUCTION.
 
 End LALR1.
+
+Module LR1.
+
+Import FactsAboutCFG.
+
+Section CONSTRUCTION.
+
+Context {N : Type} {T : Type} (G : CFG.t N T) {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
+
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+#[local] Abbreviation Item := (LR0Item.t * T_aug T)%type.
+
+#[local] Opaque Worklist.closure LR0.item_discovery.
+
+Variant isItemSet (I : list Item) : Prop :=
+  | isItemSet_intro (S : fset Item)
+    (DATA : FSet.data S = I)
+    (BOUND : forall i, L.In i (FSet.data S) -> L.In i (LR1Item.all G))
+    : isItemSet I.
+
+Definition item_next : list Item -> list (list Item) :=
+  let step := LR1Item.goto G in
+  let alphabet := vocabulary (G_aug G) in
+  fun I => map (step I) alphabet.
+
+Lemma item_domain_closed (I : list Item)
+  (IN : isItemSet I)
+  : forall J, L.In J (item_next I) -> isItemSet J.
+Proof.
+  intros J H_J. unfold item_next, B.dollar in H_J. rewrite L.in_map_iff in H_J.
+  destruct H_J as (X & <- & H_X).
+  exists (LR1Item.closure_set G (LR1Item.shift G I X)); [reflexivity | ].
+  intros i H_i. eapply LR1Item.closure_in_all. exact H_i.
+Qed.
+
+Lemma item_domain_finite
+  : exists bound, forall Is : fset (list Item), (forall I, L.In I (FSet.data Is) -> isItemSet I) -> length (FSet.data Is) <= bound.
+Proof.
+  exists (pow2 (length (FSet.data (FS.fromList (LR1Item.all G))))). intros Is IN.
+  eapply fset_length_le_pow2. intros I H_I. obtain [items EQ BOUND] with H_I by IN.
+  exists items. split; [exact EQ | ]. intros i H_i. rewrite FS.in_fromList_eq_iff. now eapply BOUND.
+Qed.
+
+Definition item_seeds : fset (list Item) :=
+  FS.fromList [LR1Item.initial G].
+
+Lemma item_seeds_in_domain (I : list Item)
+  (IN : L.In I (FSet.data item_seeds))
+  : isItemSet I.
+Proof.
+  unfold item_seeds in IN. rewrite FS.in_fromList_eq_iff in IN. destruct IN as [<- | []].
+  exists (LR1Item.closure_set G [((0, 0), EOF)]); [reflexivity | ].
+  intros i H_i. eapply LR1Item.closure_in_all. exact H_i.
+Qed.
+
+Definition item_states : fset (list Item) :=
+  Worklist.closure item_next isItemSet item_domain_closed item_domain_finite item_seeds item_seeds_in_domain.
+
+Definition item_sets : list (list Item) :=
+  L.filter nonempty (FSet.data item_states).
+
+Corollary numbered_elements
+  : StateNumbering.elements item_sets = item_sets.
+Proof.
+  unfold StateNumbering.elements. eapply L.nodup_fixed_point. eapply L.NoDup_filter. eapply fset_NoDup.
+Qed.
+
+Definition number (Is : list (list Item)) : list Item -> nat :=
+  let index := FPM.index_map 1 Is in
+  fun I => maybe 0 id (FPM.lookup I index).
+
+Definition encode : list Item -> nat :=
+  number item_sets.
+
+Lemma encode_spec (I : list Item)
+  : encode I = StateNumbering.encode item_sets I.
+Proof.
+  unfold encode, number, StateNumbering.encode, B.dollar. rewrite numbered_elements, FPM.lookup_index_map.
+  transitivity (maybe 0 id (option_map (Nat.add 1) (list_index I item_sets))).
+  - f_equal. f_equal. apply list_index_eq_dec.
+  - now destruct (list_index I item_sets).
+Qed.
+
+Definition decode (Is : list (list Item)) : nat -> list Item :=
+  fun q => match q with O => [] | S i => maybe [] id (L.nth_error Is i) end.
+
+Definition state_items : nat -> list Item :=
+  decode item_sets.
+
+Corollary state_items_spec (q : nat)
+  : state_items q = maybe [] id (StateNumbering.decode item_sets q).
+Proof.
+  unfold state_items, decode, StateNumbering.decode, B.dollar. rewrite numbered_elements. now destruct q.
+Qed.
+
+Definition goto_word : list Sigma -> list Item :=
+  LR1Item.goto_word G.
+
+Definition state (gamma : list Sigma) : nat :=
+  encode (goto_word gamma).
+
+Definition transition_of (index : list Item -> nat) (items : nat -> list Item) : nat -> Sigma -> nat :=
+  let alphabet := vocabulary (G_aug G) in
+  let step := LR1Item.goto G in
+  fun q => let next := step (items q) in
+  fun X => if L.existsb (Prelude.eqb X) alphabet then index (next X) else 0.
+
+Definition move : nat -> Sigma -> nat :=
+  transition_of encode state_items.
+
+Definition reductions_of (items : nat -> list Item) : nat -> list (Sigma * list Sigma) :=
+  fun q => map (fun rho => (inl (fst rho), snd rho)) (LR0Item.reductions G (L.nodup (HsOrd_implies_EqDec _) (map fst (items q)))).
+
+Definition lookahead_of (items : nat -> list Item) : nat -> Sigma * list Sigma -> list Sigma :=
+  let rule := LR0Item.rule G in
+  fun q => fun rho =>
+  match rho with
+  | (inl A, omega) =>
+    L.mapMaybe (fun '(i, t) => if Prelude.eqb (rule i) (Some (A, omega)) && Prelude.eqb (snd i) (length omega) && negb (Prelude.eqb (fst i) 0) then Some (inr t) else None) (items q)
+  | (inr _, _) => []
+  end.
+
+Definition reductions : nat -> list (Sigma * list Sigma) :=
+  reductions_of state_items.
+
+Definition lookahead : nat -> Sigma * list Sigma -> list Sigma :=
+  lookahead_of state_items.
+
+Definition machine_of (Is : list (list Item)) (index : list Item -> nat) (items : nat -> list Item) : LR0.LR0Automaton G nat :=
+  LR0.mk nat_hasEqDec (L.seq 1 (length Is)) (index (LR1Item.initial G)) (transition_of index items) (index [((0, 2), EOF)]) (reductions_of items).
+
+Definition machine : LR0.LR0Automaton G nat :=
+  machine_of item_sets encode state_items.
+
+Definition construct : LALR1.LALR1Automaton G nat :=
+  let Is := item_sets in
+  let items := decode Is in
+  LALR1.mk (machine_of Is (number Is) items) (lookahead_of items).
+
+Corollary states_spec
+  : machine.(LR0.states) = StateNumbering.numbers item_sets.
+Proof.
+  unfold StateNumbering.numbers. now rewrite numbered_elements.
+Qed.
+
+Lemma states_iff (q : nat)
+  : L.In q machine.(LR0.states) <-> (L.In (state_items q) item_sets /\ encode (state_items q) = q).
+Proof.
+  rewrite states_spec, StateNumbering.decode_range, state_items_spec, encode_spec. split.
+  - intros (I & EQ). rewrite EQ. now rewrite StateNumbering.decode_spec in EQ.
+  - intros IN. eexists. now rewrite StateNumbering.decode_spec.
+Qed.
+
+Lemma item_states_iff (I : list Item)
+  : L.In I (FSet.data item_states) <-> exists gamma, L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma /\ goto_word gamma = I.
+Proof.
+  split.
+  - unfold item_states. revert I. eapply Worklist.closure_sound.
+    + intros J K (gamma & SYMBOLS & <-) IN. unfold item_next, B.dollar in IN. rewrite L.in_map_iff in IN.
+      destruct IN as (X & <- & SYMBOL). exists (gamma ++ [X]). split.
+      * rewrite L.Forall_app. split; [exact SYMBOLS | now econs].
+      * unfold goto_word, LR1Item.goto_word. now rewrite L.fold_left_app.
+    + intros J IN. unfold item_seeds in IN. rewrite FS.in_fromList_eq_iff in IN.
+      destruct IN as [<- | []]. exists []. now split; [econs | ].
+  - intros (gamma & SYMBOLS & <-).
+    pose proof (Worklist.closure_complete item_next isItemSet item_domain_closed item_domain_finite item_seeds item_seeds_in_domain) as [START STEP].
+    induction gamma as [ | X gamma IH] using L.rev_ind.
+    + eapply START. unfold item_seeds. rewrite FS.in_fromList_eq_iff. now left.
+    + rewrite L.Forall_app in SYMBOLS. destruct SYMBOLS as [GAMMA SYMBOL]. unfold goto_word, LR1Item.goto_word. rewrite L.fold_left_app.
+      eapply STEP with (x := goto_word gamma); [now eapply IH | ]. unfold item_next, B.dollar.
+      cbn [L.fold_left]. eapply L.in_map. now inv SYMBOL.
+Qed.
+
+Lemma goto_symbols (gamma : list Sigma) (p : Item)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (IN : L.In p (goto_word gamma))
+  : L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma.
+Proof.
+  destruct p as [i t]. unfold goto_word in IN. rewrite LR1Item.goto_word_valid_iff in IN by assumption.
+  destruct IN as [A beta omega alpha z LOOK RULE DOT -> ALPHA Z CONTEXT].
+  assert (PRODUCTION : L.In (A, beta ++ omega) (production_rules (G_aug G))).
+  { eapply L.nth_error_In. exact RULE. }
+  obtain [_ RULES] with GOOD by G_aug_isCFG. obtain [_ RHS] with PRODUCTION by RULES.
+  rewrite L.Forall_app in RHS |- *. tauto.
+Qed.
+
+Corollary encode_empty
+  : encode [] = 0.
+Proof.
+  rewrite encode_spec, StateNumbering.encode_zero. unfold item_sets. rewrite L.filter_In. now intros [_ EQ].
+Qed.
+
+Lemma live (gamma : list Sigma) (p : Item)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (IN : L.In p (goto_word gamma))
+  : L.In (state gamma) machine.(LR0.states).
+Proof.
+  unfold state. rewrite encode_spec, states_spec. eapply StateNumbering.encode_closed.
+  unfold item_sets. rewrite L.filter_In, item_states_iff. split.
+  - exists gamma. split; [ | reflexivity]. eapply goto_symbols; eauto.
+  - eapply nonempty_of_exists. exact IN.
+Qed.
+
+Corollary nonzero (q : nat)
+  (VALID : L.In q machine.(LR0.states))
+  : q ≠ 0.
+Proof.
+  rewrite states_spec in VALID. intros ->. now eapply StateNumbering.zero_fresh in VALID.
+Qed.
+
+Lemma state_items_state (gamma : list Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : state_items (state gamma) = goto_word gamma.
+Proof.
+  destruct (goto_word gamma) as [ | p I] eqn: EQ.
+  - unfold state. rewrite EQ, encode_empty. reflexivity.
+  - assert (IN : L.In p (goto_word gamma)).
+    { rewrite EQ. now left. }
+    obtain SYMBOLS with GOOD PRODUCTIVE IN by goto_symbols.
+    unfold state. rewrite state_items_spec, encode_spec, EQ, StateNumbering.decode_encode; [reflexivity | ].
+    unfold item_sets. rewrite L.filter_In, item_states_iff. split; [now exists gamma | reflexivity].
+Qed.
+
+Lemma state_iff (gamma : list Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : state gamma ≠ 0 <-> exists i, LR0Item.valid_prefix G gamma i.
+Proof.
+  split.
+  - intros NONZERO. unfold state in NONZERO. destruct (goto_word gamma) as [ | [i t] I] eqn: EQ.
+    + now rewrite encode_empty in NONZERO.
+    + exists i. rewrite <- LR1Item.goto_word_core by assumption. unfold goto_word in EQ. rewrite EQ. now left.
+  - intros (i & VALID). rewrite <- LR1Item.goto_word_core in VALID by assumption.
+    rewrite L.in_map_iff in VALID. destruct VALID as (p & EQ & IN).
+    eapply nonzero. eapply live; eauto.
+Qed.
+
+Lemma state_snoc (gamma : list Sigma) (X : Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : move (state gamma) X = state (gamma ++ [X]).
+Proof.
+  unfold move, transition_of. rewrite state_items_state by assumption.
+  destruct (L.existsb (Prelude.eqb X) (vocabulary (G_aug G))) eqn: TEST.
+  - unfold state, goto_word, LR1Item.goto_word. now rewrite L.fold_left_app.
+  - unfold state. destruct (goto_word (gamma ++ [X])) as [ | p I] eqn: EQ; [now rewrite encode_empty | ].
+    assert (IN : L.In p (goto_word (gamma ++ [X]))).
+    { rewrite EQ. now left. }
+    obtain SYMBOLS with GOOD PRODUCTIVE IN by goto_symbols. rewrite L.Forall_app in SYMBOLS.
+    destruct SYMBOLS as [_ SYMBOLS]. rewrite L.Forall_cons_iff in SYMBOLS.
+    assert (PRESENT : L.existsb (Prelude.eqb X) (vocabulary (G_aug G)) = true).
+    { rewrite L.existsb_exists. exists X. split; [exact (proj1 SYMBOLS) | now rewrite eqb_eq]. }
+    congruence.
+Qed.
+
+Lemma state_step (gamma : list Sigma) (X : Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : move (state gamma) X ≠ 0 <-> exists i, LR0Item.valid_prefix G gamma i /\ LR0Item.next G i = Some X.
+Proof.
+  rewrite state_snoc, state_iff by assumption. split.
+  - intros (j & PREFIX). rewrite <- LR0Item.goto_word_valid_prefix_iff in PREFIX by assumption.
+    rewrite L.fold_left_app in PREFIX. cbn [L.fold_left] in PREFIX. rewrite LR0Item.goto_spec in PREFIX.
+    destruct PREFIX as (i & IN & NEXT & PATH). exists i. split; [ | exact NEXT].
+    eapply LR0Item.goto_word_valid_prefix; eauto.
+  - intros (i & PREFIX & NEXT). exists (LR0Item.advance i). now eapply LR0Item.valid_prefix_advance.
+Qed.
+
+Lemma reachable (q : nat)
+  (VALID : L.In q machine.(LR0.states))
+  : exists gamma, L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma /\ state gamma = q.
+Proof.
+  rewrite states_iff in VALID. destruct VALID as [IN EQ].
+  unfold item_sets in IN. rewrite L.filter_In, item_states_iff in IN.
+  destruct IN as [(gamma & SYMBOLS & REACH) _]. exists gamma. split; [exact SYMBOLS | ].
+  unfold state. now rewrite REACH.
+Qed.
+
+Lemma move_inside (q : nat) (X : Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (TARGET : move q X ≠ 0)
+  : L.In q machine.(LR0.states) /\ L.In X (vocabulary (G_aug G)).
+Proof.
+  assert (SYMBOL : L.In X (vocabulary (G_aug G))).
+  { unfold move, transition_of in TARGET. destruct (L.existsb _ _) eqn: TEST; [ | contradiction].
+    rewrite L.existsb_exists in TEST. destruct TEST as (Y & IN & EQ). now rewrite eqb_eq in EQ; subst Y.
+  }
+  split; [ | exact SYMBOL]. rewrite states_spec, StateNumbering.decode_range.
+  destruct (StateNumbering.decode item_sets q) as [I | ] eqn: EQ; [now exists I | ].
+  assert (SAME : state_items q = state_items 0) by now rewrite state_items_spec, EQ.
+  assert (DEAD : move 0 X = 0).
+  { unfold move, transition_of. destruct (L.existsb _ _); [ | reflexivity].
+    change (encode (LR1Item.goto G [] X) = 0).
+    assert (EMPTY : LR1Item.goto G [] X = []).
+    { destruct (LR1Item.goto G [] X) as [ | p I] eqn: OBS; [reflexivity | ].
+      assert (IN : L.In p (LR1Item.goto G [] X)).
+      { rewrite OBS. now left. }
+      exfalso. eapply Worklist.closure_sound with (P := fun _ => False) (x := p); [tauto | | exact IN].
+      intros j SEED. rewrite LR1Item.seeds_spec in SEED. now destruct SEED as [[] _].
+    }
+    now rewrite EMPTY, encode_empty.
+  }
+  unfold move, transition_of in TARGET. rewrite SAME in TARGET. contradiction.
+Qed.
+
+Lemma lookahead_spec (q : nat) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
+  : L.In (inr t) (lookahead q (inl A, omega)) <-> (exists i, L.In (i, t) (state_items q) /\ LR0Item.rule G i = Some (A, omega) /\ snd i = length omega /\ fst i ≠ 0).
+Proof.
+  unfold lookahead, lookahead_of. rewrite L.in_mapMaybe_iff. split.
+  - intros ([i t'] & IN & EQ). destruct (_ && _)%bool eqn: TEST; inv EQ.
+    rewrite !Bool.andb_true_iff, Bool.negb_true_iff, !eqb_eq, eqb_neq in TEST. exists i. tauto.
+  - intros (i & IN & RULE & DOT & POS). exists (i, t). split; [exact IN | ].
+    destruct (_ && _)%bool eqn: TEST; [reflexivity | ].
+    exfalso. apply Bool.diff_true_false. rewrite <- TEST. symmetry. now rewrite !Bool.andb_true_iff, Bool.negb_true_iff, !eqb_eq, eqb_neq.
+Qed.
+
+Lemma lookahead_inside (q : nat) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
+  (LOOK : L.In (inr t) (lookahead q (inl A, omega)))
+  : L.In q machine.(LR0.states) /\ L.In t (terminal_symbols (G_aug G)) /\ L.In (inl A, omega) (reductions q).
+Proof.
+  rewrite lookahead_spec in LOOK. destruct LOOK as (i & IN & RULE & DOT & POS).
+  assert (VALID : L.In q machine.(LR0.states)).
+  { rewrite states_spec, StateNumbering.decode_range. rewrite state_items_spec in IN.
+    destruct (StateNumbering.decode _ q) as [I | ]; [now exists I | contradiction].
+  }
+  splits; [exact VALID | | ].
+  - rewrite states_iff in VALID. destruct VALID as [SETS _]. unfold item_sets in SETS. rewrite L.filter_In in SETS.
+    destruct SETS as [SEEN _]. unfold item_states in SEEN. obtain [S EQ BOUND] with SEEN by Worklist.closure_in_domain.
+    rewrite <- EQ in IN. obtain ITEM with IN by BOUND. unfold LR1Item.all in ITEM. now rewrite L.in_prod_iff in ITEM.
+  - unfold reductions, reductions_of. rewrite L.in_map_iff. exists (A, omega). split; [reflexivity | ].
+    rewrite LR0Item.reductions_spec. exists i. splits; [ | exact POS | exact RULE | exact DOT].
+    rewrite L.nodup_In, L.in_map_iff. now exists (i, t).
+Qed.
+
+Lemma lookahead_state (gamma : list Sigma) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : L.In (inr t) (lookahead (state gamma) (inl A, omega)) <-> lr1_reduction G gamma t A omega.
+Proof.
+  rewrite lookahead_spec, state_items_state by assumption. unfold goto_word. split.
+  - intros ([r d] & IN & RULE & DOT & INDEX). rewrite LR1Item.goto_word_valid_iff in IN by assumption.
+    destruct IN as [B beta omega' alpha z LOOK RULE' DOT' EQ ALPHA Z CONTEXT].
+    rewrite RULE in RULE'. injection RULE' as <- SAME. subst omega.
+    rewrite L.length_app in DOT. assert (EMPTY : length omega' = 0) by lia. rewrite L.length_zero_iff_nil in EMPTY.
+    subst omega'. rewrite L.app_nil_r in RULE |- *.
+    assert (NONSTART : A ≠ start_symbol').
+    { destruct r as [ | r]; [contradiction | ]. eapply LR0Item.rules_succ_nonstart. exact RULE. }
+    obtain NONEMPTY with NONSTART CONTEXT by rm_derives_nonstart_suffix_nonempty.
+    destruct z as [ | t' z]; [contradiction | ]. simpl in LOOK. subst t'.
+    econs; [ | exact NONSTART | exact ALPHA | exact Z | exact EQ | exact CONTEXT].
+    eapply L.nth_error_In. exact RULE.
+  - intros [alpha z RULE NONSTART ALPHA Z EQ CONTEXT].
+    obtain (r & INDEX) with RULE by L.In_nth_error.
+    exists (r, length omega). splits.
+    + rewrite LR1Item.goto_word_valid_iff by assumption.
+      eapply LR1Item.valid_prefix_intro with (alpha := alpha) (A := A) (beta := omega) (omega := []) (z := t :: z); eauto.
+      now rewrite L.app_nil_r.
+    + exact INDEX.
+    + reflexivity.
+    + destruct r as [ | r]; [ | discriminate].
+      inv INDEX. contradiction.
+Qed.
+
+Lemma reaches_state (gamma : list Sigma) (q : nat)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : LR0.reaches machine q gamma machine.(LR0.start_state) <-> (state gamma = q /\ q ≠ 0).
+Proof.
+  revert q. induction gamma as [ | X gamma IH] using L.rev_ind; intros q.
+  - rewrite LR0.reaches_nil_iff. change (L.In (state []) machine.(LR0.states) /\ state [] = q <-> state [] = q /\ q ≠ 0).
+    assert (VALID : L.In (state []) machine.(LR0.states)).
+    { eapply live with (p := ((0, 0), EOF)); [exact GOOD | exact PRODUCTIVE | ].
+      unfold goto_word. rewrite LR1Item.goto_word_valid_iff by assumption. eapply LR1Item.initial_valid_prefix.
+    }
+    obtain POS with VALID by nonzero. split; intros [H EQ]; subst; tauto.
+  - rewrite LR0.reaches_app, <- state_snoc by assumption. split.
+    + intros (q' & PREFIX & STEP). rewrite IH in PREFIX. destruct PREFIX as [<- POS].
+      obtain VALID with STEP by LR0.reaches_target. split; [ | now eapply nonzero].
+      exact (LR0.reaches_fold _ _ _ _ STEP).
+    + intros [<- POS]. obtain [SOURCE SYMBOL] with GOOD PRODUCTIVE POS by move_inside.
+      assert (PREFIX : LR0.reaches machine (state gamma) gamma machine.(LR0.start_state)).
+      { rewrite IH. split; [reflexivity | now eapply nonzero]. }
+      exists (state gamma). split; [exact PREFIX | ].
+      econs 2; [exact SOURCE | ]. econs 1. change (L.In (move (state gamma) X) machine.(LR0.states)).
+      rewrite state_snoc in POS |- * by assumption. unfold state in POS |- *. rewrite encode_spec in POS |- *. rewrite states_spec.
+      destruct (StateNumbering.encode_bound item_sets (goto_word (gamma ++ [X]))); [contradiction | assumption].
+Qed.
+
+Theorem construct_can_reduce_iff (q : nat) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : LALR1.can_reduce G construct q t A omega <-> exists gamma, LR0.reaches machine q gamma machine.(LR0.start_state) /\ lr1_reduction G gamma t A omega.
+Proof.
+  split.
+  - intros [[VALID REDUCE] LOOK]. obtain (gamma & SYMBOLS & EQ) with VALID by reachable.
+    exists gamma. split.
+    + rewrite reaches_state by assumption. split; [exact EQ | now eapply nonzero].
+    + rewrite <- lookahead_state, EQ by assumption. exact LOOK.
+  - intros (gamma & PATH & REDUCE). rewrite reaches_state in PATH by assumption. destruct PATH as [<- POS].
+    rewrite <- lookahead_state in REDUCE by assumption. obtain (VALID & TOKEN & RULE) with REDUCE by lookahead_inside.
+    econs; [now econs | exact REDUCE].
+Qed.
+
+(** This map only supplies an alignment to the independent checker.
+    Neither numbering nor correctness of the map is trusted there. *)
+Definition core_map : nat -> nat :=
+  let number := LR0.encode G in
+  let items := state_items in
+  fun q => number (FSet.data (FS.fromList (map fst (items q)))).
+
+Theorem reduction_goto (alpha : list Sigma) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (REDUCE : lr1_reduction G (alpha ++ omega) t A omega)
+  : move (state alpha) (inl A) ≠ 0.
+Proof.
+  destruct REDUCE as [beta z RULE SOURCE BETA Z EQ CONTEXT]. apply L.app_inv_tail in EQ. subst beta.
+  obtain [_ RULES] with GOOD by G_aug_isCFG. obtain [_ RHS] with RULE by RULES.
+  assert (SYMBOLS : L.Forall (fun X => L.In X (vocabulary (G_aug G))) (alpha ++ omega)) by now rewrite L.Forall_app.
+  obtain (i & PREFIX) with BETA Z RULE CONTEXT by lr1_complete_item.
+  obtain (q & PATH & ITEM) with GOOD SYMBOLS PREFIX by LR0.construct_path_of_valid_prefix.
+  rewrite LR0.reaches_app in PATH. destruct PATH as (q' & BEFORE & AFTER).
+  obtain (TARGET & POS & PATH) with GOOD BETA Z BEFORE CONTEXT by LALR1.construct_context_goto.
+  obtain ITEMS with TARGET by LR0.state_items_valid.
+  unfold LR0.item_sets in ITEMS. rewrite L.filter_In in ITEMS. destruct ITEMS as [_ LIVE].
+  obtain (j & IN) with LIVE by nonempty_exists.
+  rewrite state_snoc, state_iff by assumption. exists j.
+  eapply LR0.construct_valid_prefix; [exact GOOD | exact PRODUCTIVE | | exact PATH | ].
+  - eapply LR0.construct_reaches_symbols; eauto.
+  - exact IN.
+Qed.
+
+End CONSTRUCTION.
+
+Section CORE_PROJECTION.
+
+Context {N : Type} {T : Type} (G : CFG.t N T) {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
+#[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
+#[local] Abbreviation M := (LR0.construct G).
+#[local] Opaque LR0.item_discovery item_states.
+
+Corollary core_map_zero
+  : core_map G 0 = 0.
+Proof.
+  change (LR0.encode G [] = 0). apply LR0.encode_empty.
+Qed.
+
+Context (GOOD : isCFG G) (PRODUCTIVE : isAllProductive G).
+
+(** Removing lookaheads can introduce duplicates. The numbering of
+    LR(0) states is applied only after canonicalizing the item set. *)
+Lemma core_items (gamma : list Sigma)
+  : FSet.data (FS.fromList (map fst (state_items G (state G gamma)))) = L.fold_left (LR0Item.goto G) gamma (LR0Item.initial G).
+Proof.
+  assert (SET : exists S : fset LR0Item.t, FSet.data S = L.fold_left (LR0Item.goto G) gamma (LR0Item.initial G)).
+  { destruct gamma as [ | X gamma] using L.rev_ind.
+    - exists (LR0Item.closure_set G [(0, 0)]). reflexivity.
+    - rewrite L.fold_left_app. cbn [L.fold_left]. rewrite LR0Item.goto_unfold.
+      eexists. reflexivity.
+  }
+  destruct SET as (S & DATA). rewrite <- DATA, <- FS.data_eq_iff, fset_eq_spec. intros I.
+  rewrite !InA_eqProp_iff, FS.in_fromList_eq_iff, DATA, state_items_state by assumption.
+  unfold goto_word. now rewrite LR1Item.goto_word_core, LR0Item.goto_word_valid_prefix_iff by assumption.
+Qed.
+
+Theorem core_map_state (gamma : list Sigma)
+  (SYMBOLS : L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma)
+  : core_map G (state G gamma) = L.fold_left M.(LR0.transition) gamma M.(LR0.start_state).
+Proof.
+  unfold core_map. rewrite core_items.
+  change (LR0.encode G (L.fold_left (LR0Item.goto G) gamma (LR0Item.initial G)) = L.fold_left M.(LR0.transition) gamma (LR0.encode G (LR0Item.initial G))).
+  pose proof (LR0.item_states_complete G) as [INITIAL _]. now rewrite LR0.construct_fold by assumption.
+Qed.
+
+Corollary core_map_start
+  : core_map G (machine G).(LR0.start_state) = M.(LR0.start_state).
+Proof.
+  exact (core_map_state [] (L.Forall_nil _)).
+Qed.
+
+Theorem core_map_path (q : nat) (gamma : list Sigma)
+  (PATH : LR0.reaches (machine G) q gamma (machine G).(LR0.start_state))
+  : LR0.reaches M (core_map G q) gamma M.(LR0.start_state).
+Proof.
+  rewrite reaches_state in PATH by assumption. destruct PATH as [<- POS].
+  rewrite state_iff in POS by assumption. destruct POS as (I & PREFIX).
+  assert (SYMBOLS : L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma).
+  { rewrite <- LR1Item.goto_word_core in PREFIX by assumption.
+    rewrite L.in_map_iff in PREFIX. destruct PREFIX as (p & EQ & IN).
+    eapply goto_symbols; eassumption.
+  }
+  obtain (q' & REACH & _) with GOOD SYMBOLS PREFIX by LR0.construct_path_of_valid_prefix.
+  obtain EQ with REACH by LR0.reaches_fold. now rewrite core_map_state, EQ by assumption.
+Qed.
+
+Lemma core_map_inside (q : nat)
+  (STATE : L.In q (machine G).(LR0.states))
+  : L.In (core_map G q) M.(LR0.states).
+Proof.
+  obtain (gamma & SYMBOLS & EQ) with STATE by reachable.
+  assert (PATH : LR0.reaches (machine G) q gamma (machine G).(LR0.start_state)).
+  { rewrite reaches_state by assumption. split; [exact EQ | now eapply nonzero]. }
+  obtain PROJECTED with PATH by core_map_path. eapply LR0.reaches_target. exact PROJECTED.
+Qed.
+
+Theorem core_map_items (q : nat) (I : LR0Item.t)
+  (STATE : L.In q (machine G).(LR0.states))
+  : L.In I (LR0.state_items G (core_map G q)) <-> L.In I (map fst (state_items G q)).
+Proof.
+  obtain (gamma & SYMBOLS & <-) with STATE by reachable.
+  rewrite core_map_state, LR0.construct_state_items by assumption.
+  rewrite <- core_items, FS.in_fromList_eq_iff. reflexivity.
+Qed.
+
+Theorem core_map_unique (q : nat) (q' : nat)
+  (STATE : L.In q (machine G).(LR0.states))
+  (STATE' : L.In q' M.(LR0.states))
+  (CORE : forall I, L.In I (LR0.state_items G q') <-> L.In I (map fst (state_items G q)))
+  : core_map G q = q'.
+Proof.
+  eapply LR0.state_items_ext; [now apply core_map_inside | exact STATE' | ].
+  intros I. now rewrite core_map_items, CORE by assumption.
+Qed.
+
+Lemma core_map_outside (q : nat)
+  (OUTSIDE : ~ L.In q (machine G).(LR0.states))
+  : core_map G q = 0.
+Proof.
+  unfold core_map. rewrite state_items_spec. rewrite states_spec, StateNumbering.decode_range in OUTSIDE.
+  destruct (StateNumbering.decode (item_sets G) q) as [I | ] eqn: LOOKUP.
+  - exfalso. apply OUTSIDE. now exists I.
+  - change (LR0.encode G [] = 0). apply LR0.encode_empty.
+Qed.
+
+(** This covers both terminal shifts and nonterminal gotos. A symbol
+    outside the vocabulary takes both machines to the sentinel. *)
+Theorem core_map_transition (q : nat) (X : Sigma)
+  : core_map G (move G q X) = M.(LR0.transition) (core_map G q) X.
+Proof.
+  destruct (L.in_dec nat_hasEqDec q (machine G).(LR0.states)) as [STATE | OUTSIDE].
+  - obtain (gamma & SYMBOLS & <-) with STATE by reachable.
+    destruct (L.existsb (Prelude.eqb X) (vocabulary (G_aug G))) eqn: TEST.
+    + rewrite L.existsb_exists in TEST. destruct TEST as (Y & IN & SAME). rewrite eqb_eq in SAME. subst Y.
+      assert (SYMBOLS' : L.Forall (fun X => L.In X (vocabulary (G_aug G))) (gamma ++ [X])).
+      { rewrite L.Forall_app. split; [exact SYMBOLS | ]. econs; [exact IN | econs]. }
+      rewrite state_snoc, !core_map_state by assumption. now rewrite L.fold_left_app.
+    + assert (ABSENT : ~ L.In X (vocabulary (G_aug G))).
+      { intros IN. rewrite <- Bool.not_true_iff_false, L.existsb_exists in TEST.
+        apply TEST. exists X. split; [exact IN | now rewrite eqb_eq].
+      }
+      assert (ZERO : move G (state G gamma) X = 0).
+      { destruct (Nat.eq_dec (move G (state G gamma) X) 0) as [EQ | NONZERO]; [exact EQ | ].
+        obtain [_ SYMBOL] with GOOD PRODUCTIVE NONZERO by move_inside. contradiction.
+      }
+      rewrite ZERO, core_map_zero.
+      destruct (Nat.eq_dec (M.(LR0.transition) (core_map G (state G gamma)) X) 0) as [EQ | NONZERO]; [now symmetry | ].
+      obtain SYMBOL with NONZERO by LR0.construct_transition_symbol. contradiction.
+  - assert (ZERO : move G q X = 0).
+    { destruct (Nat.eq_dec (move G q X) 0) as [EQ | NONZERO]; [exact EQ | ].
+      obtain [STATE _] with GOOD PRODUCTIVE NONZERO by move_inside. contradiction.
+    }
+    rewrite ZERO, core_map_zero, core_map_outside by assumption.
+    symmetry. exact (LR0.construct_transition_spec G 0 X).
+Qed.
+
+End CORE_PROJECTION.
+
+End LR1.
 
 Module Pushdown.
 
