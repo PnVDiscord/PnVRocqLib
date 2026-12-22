@@ -3,6 +3,51 @@ Require Import PnV.Prelude.X.
 
 Module Scan.
 
+Section STATEFUL.
+
+Context {Sigma : Type} {Tag : Type} {State : Type}.
+Context (finish : State -> bool) (step : State -> list Sigma -> option (Tag * list Sigma * list Sigma * State)).
+Hypothesis PROGRESS : forall s, forall cs, forall tag, forall c, forall word, forall suffix, forall s', step s cs = Some (tag, c :: word, suffix, s') -> strict_suffix cs suffix.
+
+(** The state travels with the remaining input. Only the input decreases.
+    The final state can reject unfinished constructs at end of input. *)
+Fixpoint scan_state_go (s : State) (cs : list Sigma) (H_SN : SN.sn strict_suffix cs) {struct H_SN} : option (list (Tag * list Sigma)) :=
+  if L.null cs then
+    if finish s then Some [] else None
+  else
+    match B.Some_dec (step s cs) with
+    | inl (@exist _ _ (tag, c :: word, suffix, s') ONE) => fmap (fun tokens : list (Tag * list Sigma) => (tag, c :: word) :: tokens) (scan_state_go s' suffix (SN.sn_inv cs H_SN suffix (PROGRESS s cs tag c word suffix s' ONE)))
+    | _ => None
+    end.
+
+Lemma scan_state_go_pirrel (s : State) (cs : list Sigma) (H_SN : SN.sn strict_suffix cs) (H_SN' : SN.sn strict_suffix cs)
+  : scan_state_go s cs H_SN = scan_state_go s cs H_SN'.
+Proof.
+  revert s cs H_SN H_SN'. fix IH 3. intros s cs [MORE] [MORE'].
+  destruct cs as [ | c cs]; [reflexivity | ].
+  cbn [scan_state_go SN.sn_inv L.null].
+  destruct (B.Some_dec (step s (c :: cs))) as [[[[[tag word] suffix] s'] ONE] | NONE]; [ | reflexivity].
+  destruct word as [ | c' word]; [reflexivity | ]. simpl. f_equal. apply IH.
+Qed.
+
+Definition scan_state (s : State) (cs : list Sigma) : option (list (Tag * list Sigma)) :=
+  scan_state_go s cs (SN.strict_suffix_hasSN cs).
+
+Lemma scan_state_unfold (s : State) (cs : list Sigma)
+  : scan_state s cs = if L.null cs then if finish s then Some [] else None else match step s cs with Some (tag, c :: word, suffix, s') => fmap (fun tokens : list (Tag * list Sigma) => (tag, c :: word) :: tokens) (scan_state s' suffix) | _ => None end.
+Proof.
+  unfold scan_state at 1. destruct (SN.strict_suffix_hasSN cs) as [MORE].
+  destruct cs as [ | c cs]; [reflexivity | ].
+  cbn [scan_state_go SN.sn_inv L.null].
+  destruct (B.Some_dec (step s (c :: cs))) as [[[[[tag word] suffix] s'] ONE] | NONE].
+  - destruct word as [ | c' word]; cbn beta iota.
+    + now rewrite ONE.
+    + rewrite scan_state_go_pirrel with (H_SN' := SN.strict_suffix_hasSN suffix). now rewrite ONE.
+  - now rewrite NONE.
+Qed.
+
+End STATEFUL.
+
 Section ITERATION.
 
 Context {Sigma : Type} {Tag : Type} (SCAN : list Sigma -> option (Tag * list Sigma * list Sigma)).
@@ -17,40 +62,34 @@ Proof.
   eapply SPLIT. exact ONE.
 Qed.
 
-Fixpoint scan_all_go (cs : list Sigma) (H_SN : SN.sn strict_suffix cs) {struct H_SN} : option (list (Tag * list Sigma)) :=
-  if L.null cs then
-    Some []
-  else
-    match B.Some_dec (SCAN cs) with
-    | inl (@exist _ _ (tag, c :: word, suffix) ONE) => fmap (fun tokens : list (Tag * list Sigma) => (tag, c :: word) :: tokens) (scan_all_go suffix (SN.sn_inv cs H_SN suffix (scan_strict_suffix cs tag c word suffix ONE)))
-    | _ => None
-    end.
+Definition stateless (_ : unit) (cs : list Sigma) : option (Tag * list Sigma * list Sigma * unit) :=
+  fmap (fun token => (token, tt)) (SCAN cs).
 
-Lemma scan_all_go_pirrel (cs : list Sigma) (H_SN : SN.sn strict_suffix cs) (H_SN' : SN.sn strict_suffix cs)
-  : scan_all_go cs H_SN = scan_all_go cs H_SN'.
+Lemma stateless_progress (s : unit) (cs : list Sigma) (tag : Tag) (c : Sigma) (word : list Sigma) (suffix : list Sigma) (s' : unit)
+  (ONE : stateless s cs = Some (tag, c :: word, suffix, s'))
+  : strict_suffix cs suffix.
 Proof.
-  revert cs H_SN H_SN'. fix IH 2. intros cs [MORE] [MORE'].
-  destruct cs as [ | c cs]; [reflexivity | ].
-  cbn [scan_all_go SN.sn_inv].
-  destruct (B.Some_dec (SCAN (c :: cs))) as [[[[tag word] suffix] ONE] | NONE]; [ | reflexivity].
-  destruct word as [ | c' word]; [reflexivity | ].
-  simpl. f_equal. eapply IH.
+  unfold stateless in ONE. destruct (SCAN cs) as [token | ] eqn: SCAN_ONE; [ | discriminate].
+  inv ONE. exact (scan_strict_suffix cs tag c word suffix SCAN_ONE).
 Qed.
 
-Definition scan_all (cs : list Sigma) : option (list (Tag * list Sigma)) :=
-  scan_all_go cs (SN.strict_suffix_hasSN cs).
+Definition scan_all_go : forall cs : list Sigma, SN.sn strict_suffix cs -> option (list (Tag * list Sigma)) :=
+  scan_state_go (fun _ => true) stateless stateless_progress tt.
+
+Corollary scan_all_go_pirrel (cs : list Sigma) (H_SN : SN.sn strict_suffix cs) (H_SN' : SN.sn strict_suffix cs)
+  : scan_all_go cs H_SN = scan_all_go cs H_SN'.
+Proof.
+  apply scan_state_go_pirrel.
+Qed.
+
+Definition scan_all : list Sigma -> option (list (Tag * list Sigma)) :=
+  scan_state (fun _ => true) stateless stateless_progress tt.
 
 Lemma scan_all_unfold (cs : list Sigma)
   : scan_all cs = if L.null cs then Some [] else match SCAN cs with Some (tag, c :: word, suffix) => fmap (fun tokens : list (Tag * list Sigma) => (tag, c :: word) :: tokens) (scan_all suffix) | _ => None end.
 Proof.
-  unfold scan_all at 1. destruct (SN.strict_suffix_hasSN cs) as [MORE].
-  destruct cs as [ | c cs]; [reflexivity | ].
-  cbn [scan_all_go SN.sn_inv]. simpl.
-  destruct (B.Some_dec (SCAN (c :: cs))) as [[[[tag word] suffix] ONE] | NONE].
-  - destruct word as [ | c' word]; cbn beta iota.
-    + now rewrite ONE.
-    + rewrite scan_all_go_pirrel with (H_SN' := SN.strict_suffix_hasSN suffix). now rewrite ONE.
-  - now rewrite NONE.
+  unfold scan_all. rewrite scan_state_unfold. unfold stateless.
+  destruct (SCAN cs) as [[[tag word] suffix] | ]; reflexivity.
 Qed.
 
 Inductive tokenizes : list Sigma -> list (Tag * list Sigma) -> Prop :=

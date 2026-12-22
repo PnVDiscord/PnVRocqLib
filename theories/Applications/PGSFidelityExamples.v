@@ -7,6 +7,7 @@ Require Import PnV.Control.CFGrammar.
 Require Import PnV.System.PGS.
 Require Import PnV.System.AdvancedPGS.
 Require Import PnV.System.ActionFidelity.
+Require Import PnV.Applications.C99.
 Require Import PnV.Applications.PGSPriorityExamples.
 Require Import PnV.Applications.PGSConflictExamples.
 
@@ -127,17 +128,8 @@ Lemma _rightmost_context (alpha : list Sigma) (A : N_aug nat) (z : list (T_aug n
   (CONTEXT : rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z))
   : L.In (alpha, A, z) _contexts.
 Proof.
-  remember (alpha ++ inl A :: map inr z) as gamma eqn: EQ.
-  revert alpha A z EQ. induction CONTEXT as [ | gamma gamma' CONTEXT IH STEP]; intros alpha A z EQ.
-  - destruct alpha as [ | X alpha].
-    + simpl in EQ. injection EQ as <- EQ. destruct z; [now left | discriminate].
-    + destruct alpha; discriminate.
-  - destruct STEP as [beta y B omega BETA DECLARED RULE].
-    rewrite word_terminal_string with (G := G) in EQ, IH.
-    assert (IN : L.In (beta, B, y) _contexts) by now eapply IH.
-    enumerate_membership IN; enumerate_membership RULE.
-    all: repeat (destruct alpha as [ | X alpha]; simpl in EQ; first [discriminate EQ | injection EQ as <- EQ]).
-    all: repeat (destruct z as [ | t z]; simpl in EQ; first [discriminate EQ | injection EQ as <- EQ | solve [simpl; tauto]]).
+  eapply rm_contexts_closed; [now left | | exact CONTEXT].
+  enumerate_contexts.
 Qed.
 
 Lemma core_items (I : LR0Item.t)
@@ -422,6 +414,18 @@ Proof.
   vm_compute. now splits.
 Qed.
 
+Example execution_search
+  : paired G (fun P => fun P' => Prelude.eqb (ActionFidelity.find_execution P P' (LR1.core_map G) 2 ace) (Some (trace_ac, cell_ac)) && Prelude.eqb (ActionFidelity.find_execution P P' (LR1.core_map G) 2 bcd) (Some (trace_bc, cell_bc))) = true.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example exhausted_search
+  : paired G (fun P => fun P' => Prelude.eqb (ActionFidelity.find_execution P P' (LR1.core_map G) 1 ace) None && ActionFidelity.check_executed P P' (LR1.core_map G) ace trace_ac cell_ac) = true.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
 Definition delayed_checks (P : PGS.Parser nat nat) (P' : PGS.Parser nat nat) : bool :=
   ActionFidelity.check_delayed P P' (LR1.core_map G) ace trace_ac cell_ac reduce_A && ActionFidelity.check_delayed P P' (LR1.core_map G) bcd trace_bc cell_bc reduce_A.
 
@@ -542,8 +546,8 @@ Theorem observation_differences (prepared : PGS.PreparedParser nat nat) (prepare
   : ActionFidelity.observe (PGS.run prepared [0; 2; 4]) ≠ ActionFidelity.observe (PGS.run prepared' [0; 2; 4]) /\ ActionFidelity.observe (PGS.run prepared [1; 2; 3]) ≠ ActionFidelity.observe (PGS.run prepared' [1; 2; 3]).
 Proof.
   obtain BUILD with BUILT by PGS.build_prepared_LR1_table. obtain BUILD' with BUILT' by PGS.build_prepared_table.
-  pose proof generated_differences as (_ & CHECK). unfold paired, compare_tables in CHECK.
-  rewrite BUILD, BUILD' in CHECK. destruct (ActionFidelity.check_structure _ _ _) eqn: ALIGNED; [ | discriminate].
+  pose proof generated_differences as (_ & CHECK). unfold paired in CHECK.
+  rewrite compare_tables_ready with (BUILD := BUILD) (BUILD' := BUILD') in CHECK.
   unfold difference_checks in CHECK. rewrite Bool.andb_true_iff in CHECK. destruct CHECK as (ACE & BCD).
   split; eapply ActionFidelity.prepared_difference; eassumption.
 Qed.
@@ -600,6 +604,18 @@ Example unproductive
   : compare_tables (CFG.mk nat nat [0] [] [] 0 (fun _ => None) (fun _ => None)) = CanonicalFailure (PGS.UnproductiveNonterminal start_symbol').
 Proof.
   vm_compute. reflexivity.
+Qed.
+
+(** The extra nonterminal has no production. Grammar checking must
+    reject it before exploring any canonical states of C99. *)
+Definition unproductive_c99 : CFG.t nat nat :=
+  let G := C99Syntax.grammar in
+  CFG.mk nat nat (999 :: G.(CFG.nonterminal_symbols)) G.(CFG.terminal_symbols) G.(CFG.production_rules) G.(CFG.start_symbol) G.(CFG.terminal_priority) G.(CFG.production_priority).
+
+Example reject_before_discovery
+  : compare_tables unproductive_c99 = CanonicalFailure (PGS.UnproductiveNonterminal (of_N 999)).
+Proof.
+  timeout 10 vm_compute. reflexivity.
 Qed.
 
 Import PGSPriorityExamples.

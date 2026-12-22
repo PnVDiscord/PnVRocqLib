@@ -1,6 +1,5 @@
 (** SmallLang total-correctness extension.
-    Adapted from ce88fafc6988d6b5c1599c10af7068aef8131de0.
-    Portions of the counted encoding adapt PnVRocqLib SmallLang.v. *)
+    Adapted from ce88fafc6988d6b5c1599c10af7068aef8131de0. *)
 
 Require Import Stdlib.ZArith.ZArith.
 Require Import Stdlib.Arith.PeanoNat.
@@ -25,7 +24,7 @@ Import SmallLang.
 Import SmallLangEncoding.
 Import SmallLangCompleteness.
 
-Module SmallLangTotalBridge.
+Module SmallLangTotal.
 
 Import DoNotations.
 #[local] Open Scope monad_scope.
@@ -52,12 +51,6 @@ Proof.
   - intros [sigma RUN POST]. split; [now exists sigma | ].
     intros tau RUN'. obtain EQ with RUN RUN' by exec_deterministic. now subst tau.
   - intros ([sigma RUN] & WP). exists sigma; [exact RUN | now apply WP].
-Qed.
-
-Corollary holds_bot_false (rho : state)
-  : holds rho (@Bot_frm L_Z) <-> False.
-Proof.
-  split; [ | contradiction]. intros H. apply H. intros d. reflexivity.
 Qed.
 
 Lemma Wp_bot_iff_nontermination (C : cmd) (rho : state)
@@ -292,13 +285,6 @@ Proof.
   exists sigma. split; [exact RUN | exact (proj2 POST sigma RUN)].
 Defined.
 
-End SmallLangTotalBridge.
-
-Import SmallLangTotalBridge.
-
-Module TotalFixedPoint.
-
-#[local] Infix "\in" := E.In.
 #[local] Infix "\subseteq" := E.isSubsetOf.
 
 Section WHILE.
@@ -346,12 +332,6 @@ Proof.
 Qed.
 
 End WHILE.
-
-End TotalFixedPoint.
-
-Module SmallLangTotalSemantic.
-
-#[local] Infix "\in" := E.In.
 
 Definition assertion : Type :=
   ensemble state.
@@ -414,34 +394,6 @@ Proof.
   - intros rho PRE. exists rho; [econs | exact PRE].
   - intros rho HP. obtain HP' with HP by PRE. obtain [sigma RUN HQ] with HP' by IHDER.
     exists sigma; [exact RUN | now apply POST].
-Qed.
-
-Inductive loop_iterations (b : bexp) (C : cmd) : nat -> state -> state -> Prop :=
-  | LIzero (rho : state)
-    (EXIT : ~ beval rho b)
-    : loop_iterations b C 0 rho rho
-  | LIsucc (n : nat) (rho : state) (sigma : state) (tau : state)
-    (GUARD : beval rho b)
-    (BODY : exec C rho sigma)
-    (REST : loop_iterations b C n sigma tau)
-    : loop_iterations b C (S n) rho tau.
-
-Lemma loop_iterations_exec (b : bexp) (C : cmd) (n : nat) (rho : state) (tau : state)
-  (RUN : loop_iterations b C n rho tau)
-  : exec (CWhile b C) rho tau.
-Proof.
-  induction RUN.
-  - now apply exec_while_false.
-  - now apply exec_while_true with (sigma := sigma).
-Qed.
-
-Lemma exec_loop_iterations (b : bexp) (C : cmd) (rho : state) (tau : state)
-  (RUN : exec (CWhile b C) rho tau)
-  : exists n, loop_iterations b C n rho tau.
-Proof.
-  remember (CWhile b C) as W eqn: EQ. induction RUN; inv EQ.
-  - obtain (n & REST) with * by IHRUN2. exists (S n). now apply LIsucc with (sigma := sigma).
-  - exists 0. now apply LIzero.
 Qed.
 
 Variant iteration_assertion (b : bexp) (C : cmd) (Q : assertion) (n : nat) (rho : state) : Prop :=
@@ -551,6 +503,34 @@ Proof.
   exact (wf_variant_sound Nat.lt I v b C lt_wf BODY).
 Qed.
 
+(** The list of components is fixed by the proof, so a step cannot
+    add a component. Later components may reset after a strict drop. *)
+Definition lexicographic : list (state -> nat) -> state -> state -> Prop :=
+  List.fold_right (fun v => fun R => fun sigma => fun rho => v sigma < v rho \/ (v sigma = v rho /\ R sigma rho)) (fun _ => fun _ => False).
+
+Lemma lexicographic_wf (vs : list (state -> nat))
+  : well_founded (lexicographic vs).
+Proof.
+  assert (NORMAL : SN.hasSN (fun rho => fun sigma => lexicographic vs sigma rho)).
+  { induction vs as [ | v vs IH].
+    - intros rho. econs. intros sigma BAD. exact (False_rect _ BAD).
+    - eapply SN.inverse_image_hasSN with (R' := SN.lexicographic (fun n => fun n' => n' < n) (fun _ => fun rho => fun sigma => lexicographic vs sigma rho)) (f := fun rho => (v rho, rho)).
+      + intros rho sigma [LT | (EQ & REST)].
+        * now apply SN.lexicographic_first.
+        * apply SN.lexicographic_second; [now symmetry | exact REST].
+      + apply SN.lexicographic_hasSN; [now intros n | exact (SN.sn_of_wf lt_wf)].
+  }
+  intros rho. induction (NORMAL rho) as [rho _ IH]. econs. exact IH.
+Qed.
+
+Theorem lexicographic_variant_sound (I : assertion) (vs : list (state -> nat)) (b : bexp) (C : cmd)
+  (BODY : forall rho, rho \in I -> beval rho b -> TWp C (fun sigma => sigma \in I /\ lexicographic vs sigma rho) rho)
+  : total_valid I (CWhile b C) (fun rho => rho \in I /\ ~ beval rho b).
+Proof.
+  apply wf_variant_sound with (R := lexicographic vs) (v := id); [apply lexicographic_wf | ].
+  intros rho sigma (INV & GUARD & <-). now apply BODY.
+Qed.
+
 Corollary phase_variant_sound (I : assertion) (phase : state -> nat) (v : state -> nat) (b : bexp) (C : cmd)
   (BODY : forall p, total_valid (fun rho => rho \in I /\ beval rho b /\ (phase rho, v rho) = p) C (fun rho => rho \in I /\ lexlt (phase rho, v rho) p))
   : total_valid I (CWhile b C) (fun rho => rho \in I /\ ~ beval rho b).
@@ -571,102 +551,20 @@ Proof.
   exists sigma; [exact STEP | ]. split; [exact NEXT | lia].
 Qed.
 
-End SmallLangTotalSemantic.
-
-Import SmallLangTotalSemantic.
-
-Module TotalArithmetic.
-
 Definition NTotal (P : frm L_Z) (C : cmd) (Q : frm L_Z) : Prop :=
   forall rho, holds rho P -> ~ ~ TWp C (denote Q) rho.
 
-Lemma NTotal_Wp (P : frm L_Z) (C : cmd) (Q : frm L_Z)
-  (VALID : NTotal P C Q)
-  : hoare P C Q.
-Proof.
-  apply cook_relative_completeness. intros rho PRE. obtain NN with PRE by VALID.
-  rewrite <- twp_nn_frm_double_negated_total, twp_nn_frm_spec in NN. exact (proj2 NN).
-Qed.
+End SmallLangTotal.
 
-Corollary update_same (z : ivar) (n : Z) (rho : state)
-  : update z n rho z = n.
-Proof.
-  unfold update, upd_env. destruct (B.decide (z = z)); congruence.
-Qed.
+Import SmallLangTotal.
 
-Corollary update_other (z : ivar) (n : Z) (rho : state) (x : ivar)
-  (NE : x ≠ z)
-  : update z n rho x = rho x.
-Proof.
-  unfold update, upd_env. destruct (B.decide (x = z)); congruence.
-Qed.
-
-Lemma holds_fresh_update (z : ivar) (n : Z) (rho : state) (phi : frm L_Z)
-  (FRESH : ~ List.In z (fvs_frm phi))
-  : holds (update z n rho) phi <-> holds rho phi.
-Proof.
-  apply interpret_frm_ext. intros x FREE. apply update_other.
-  intros EQ. subst x. apply FRESH. now rewrite fv_is_free_in_frm.
-Qed.
-
-Corollary beval_fresh_update (z : ivar) (n : Z) (rho : state) (b : bexp)
-  (FRESH : ~ List.In z (fvs_frm (tr_bexp b)))
-  : beval (update z n rho) b <-> beval rho b.
-Proof.
-  rewrite <- !holds_tr_bexp. now apply holds_fresh_update.
-Qed.
-
-Lemma writes_in_vars (C : cmd)
-  : List.incl (writes C) (vars C).
-Proof.
-  induction C; simpl; intros y IN.
-  - rewrite List.in_app_iff in *. destruct IN as [LEFT | RIGHT].
-    + left. now apply IHC1.
-    + right. now apply IHC2.
-  - simpl in IN. destruct IN as [EQ | []]. now subst y; left.
-  - rewrite List.in_app_iff in IN. apply List.in_or_app. right. apply List.in_or_app.
-    destruct IN as [LEFT | RIGHT].
-    + left. now apply IHC1.
-    + right. now apply IHC2.
-  - apply List.in_or_app. right. now apply IHC.
-  - contradiction.
-Qed.
-
-Corollary not_in_writes (z : ivar) (C : cmd)
-  (FC : ~ List.In z (vars C))
-  : ~ List.In z (writes C).
-Proof.
-  intros IN. now apply FC, writes_in_vars.
-Qed.
-
-Definition except (z : ivar) (rho : state) (sigma : state) : Prop :=
-  forall x, x ≠ z -> rho x = sigma x.
-
-Lemma exec_except (z : ivar) (C : cmd) (rho : state) (sigma : state) (tau : state)
-  (FRESH : ~ List.In z (vars C))
-  (EQ : except z rho tau)
-  (RUN : exec C rho sigma)
-  : exists tau', exec C tau tau' /\ except z sigma tau'.
-Proof.
-  assert (AG : agree (vars C) rho tau).
-  { intros x IN. apply EQ. intros E. subst x. contradiction. }
-  pose proof (List.incl_refl (vars C)) as REFL. obtain (tau' & RUN' & AG') with REFL AG RUN by exec_agree.
-  exists tau'. split; [exact RUN' | ]. intros x NE.
-  assert (AGX : agree (x :: vars C) rho tau).
-  { intros y [E | IN]; [subst y | now apply AG]. now apply EQ. }
-  assert (SUB : List.incl (vars C) (x :: vars C)) by now intros y IN; right.
-  obtain (tau'' & RUN'' & AG'') with SUB AGX RUN by exec_agree.
-  obtain E with RUN'' RUN' by exec_deterministic. subst tau''. apply AG''. now left.
-Qed.
+Module SmallLangTotalEncoding.
 
 Definition rank_at (R : frm L_Z) (z : ivar) (n : nat) : frm L_Z :=
   assign_subst z (ALit (Z.of_nat n)) R.
 
 Definition rank_next (R : frm L_Z) (z : ivar) : frm L_Z :=
   assign_subst z (AAdd (AVar z) (ALit 1)) R.
-
-Definition nonnegative (z : ivar) : frm L_Z :=
-  ZLe (ZLit 0) (Var_trm z).
 
 Definition rank_entry (R : frm L_Z) (z : ivar) : frm L_Z :=
   Exs_frm z (Con_frm (nonnegative z) R).
@@ -676,12 +574,6 @@ Definition rank_step_pre (R : frm L_Z) (z : ivar) (b : bexp) : frm L_Z :=
 
 Definition rank_exit_pre (R : frm L_Z) (z : ivar) (b : bexp) : frm L_Z :=
   Con_frm (nonnegative z) (Con_frm R (Neg_frm (tr_bexp b))).
-
-Corollary holds_nonnegative (z : ivar) (rho : state)
-  : holds rho (nonnegative z) <-> (0 <= rho z)%Z.
-Proof.
-  reflexivity.
-Qed.
 
 Corollary holds_rank_at (R : frm L_Z) (z : ivar) (n : nat) (rho : state)
   : holds rho (rank_at R z n) <-> holds (update z (Z.of_nat n) rho) R.
@@ -697,242 +589,6 @@ Proof.
   - subst x. rewrite !update_same. lia.
   - rewrite !update_other by assumption. reflexivity.
 Qed.
-
-Lemma rank_while_nn (P : frm L_Z) (Q : frm L_Z) (R : frm L_Z) (z : ivar) (b : bexp) (C : cmd)
-  (FC : ~ List.In z (vars C))
-  (FB : ~ List.In z (fvs_frm (tr_bexp b)))
-  (FQ : ~ List.In z (fvs_frm Q))
-  (ENTRY : FolTheory.ofTheory T_Z ⊢ Imp_frm P (rank_entry R z))
-  (ZERO : FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_at R z 0) (Neg_frm (tr_bexp b)))
-  (EXIT : FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_exit_pre R z b) Q)
-  (BODY : NTotal (rank_step_pre R z b) C R)
-  : NTotal P (CWhile b C) Q.
-Proof.
-  rewrite T_Z_proves_iff in ENTRY, ZERO, EXIT.
-  obtain FW with FC by not_in_writes.
-  assert (DONE : forall n, forall rho, holds rho (rank_at R z n) -> ~ beval rho b -> TWp (CWhile b C) (denote Q) rho).
-  { intros n rho HR NO. exists rho; [now apply exec_while_false | ].
-    change (holds rho Q). rewrite <- holds_fresh_update with (FRESH := FQ) (n := Z.of_nat n).
-    apply EXIT. unfold rank_exit_pre. rewrite !holds_con, holds_nonnegative, holds_neg, holds_tr_bexp.
-    rewrite update_same, beval_fresh_update by assumption. rewrite holds_rank_at in HR. splits; try lia; assumption.
-  }
-  assert (COUNT : forall n, forall rho, holds rho (rank_at R z n) -> ~ ~ TWp (CWhile b C) (denote Q) rho).
-  { induction n as [ | n IH]; intros rho HR NO.
-    - apply NO. apply DONE with (n := 0); [exact HR | ].
-      pose proof (ZERO rho) as H. rewrite holds_imp, holds_neg, holds_tr_bexp in H. now apply H.
-    - destruct (beval_dec rho b) as [YES | FALSE].
-      2: { apply NO. now apply DONE with (n := S n). }
-      set (eta := update z (Z.of_nat n) rho).
-      assert (PRE : holds eta (rank_step_pre R z b)).
-      { unfold rank_step_pre, eta. rewrite !holds_con, holds_nonnegative, holds_tr_bexp.
-        rewrite update_same, holds_rank_next_instance, beval_fresh_update by assumption. splits; try lia; assumption.
-      }
-      apply BODY with (rho := eta); [exact PRE | ]. intros [eta' RUN POST].
-      assert (AG : except z eta rho) by now intros x NE; apply update_other.
-      obtain (sigma & RUN' & SAME) with FC AG RUN by exec_except.
-      assert (GHOST : eta' z = Z.of_nat n).
-      { rewrite <- exec_frame with (RUN := RUN) by exact FW. unfold eta. apply update_same. }
-      assert (RANK : holds sigma (rank_at R z n)).
-      { rewrite holds_rank_at. change (holds eta' R) in POST.
-        assert (EQ : holds eta' R <-> holds (update z (Z.of_nat n) sigma) R).
-        { apply interpret_frm_ext. intros x _. destruct (ivar_hasEqDec x z) as [E | NE].
-          - subst x. now rewrite update_same.
-          - rewrite update_other by assumption. now apply SAME.
-        }
-        now rewrite <- EQ.
-      }
-      apply IH with (rho := sigma); [exact RANK | ]. intros [tau REST HQ].
-      apply NO. exists tau; [now apply exec_while_true with (sigma := sigma) | exact HQ].
-  }
-  intros rho PRE NO. pose proof (ENTRY rho) as ENTER. unfold rank_entry in ENTER.
-  rewrite holds_imp, holds_exs in ENTER. apply ENTER; [exact PRE | ].
-  intros (k & HK). rewrite holds_con, holds_nonnegative, update_same in HK. destruct HK as (NONNEG & HR).
-  apply COUNT with (n := Z.to_nat k) (rho := rho); [ | exact NO].
-  rewrite holds_rank_at, Z2Nat.id by assumption. exact HR.
-Qed.
-
-(** Every loop has a single body derivation, with z holding the remaining rank. *)
-Inductive fhoare : frm L_Z -> cmd -> frm L_Z -> Prop :=
-  | FHSeq (P : frm L_Z) (R : frm L_Z) (Q : frm L_Z) (C : cmd) (C' : cmd)
-    (FIRST : fhoare P C R)
-    (SECOND : fhoare R C' Q)
-    : fhoare P (CSeq C C') Q
-  | FHAssign (Q : frm L_Z) (x : ivar) (e : aexp)
-    : fhoare (assign_subst x e Q) (CAssign x e) Q
-  | FHIf (P : frm L_Z) (Q : frm L_Z) (b : bexp) (C : cmd) (C' : cmd)
-    (YES : fhoare (Con_frm P (tr_bexp b)) C Q)
-    (NO : fhoare (Con_frm P (Neg_frm (tr_bexp b))) C' Q)
-    : fhoare P (CIf b C C') Q
-  | FHWhile (P : frm L_Z) (Q : frm L_Z) (R : frm L_Z) (z : ivar) (b : bexp) (C : cmd)
-    (FC : ~ List.In z (vars C))
-    (FB : ~ List.In z (fvs_frm (tr_bexp b)))
-    (FQ : ~ List.In z (fvs_frm Q))
-    (ENTRY : FolTheory.ofTheory T_Z ⊢ Imp_frm P (rank_entry R z))
-    (ZERO : FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_at R z 0) (Neg_frm (tr_bexp b)))
-    (EXIT : FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_exit_pre R z b) Q)
-    (BODY : fhoare (rank_step_pre R z b) C R)
-    : fhoare P (CWhile b C) Q
-  | FHSkip (Q : frm L_Z)
-    : fhoare Q CSkip Q
-  | FHConsequence (P : frm L_Z) (P' : frm L_Z) (Q' : frm L_Z) (Q : frm L_Z) (C : cmd)
-    (PRE : FolTheory.ofTheory T_Z ⊢ Imp_frm P P')
-    (BODY : fhoare P' C Q')
-    (POST : FolTheory.ofTheory T_Z ⊢ Imp_frm Q' Q)
-    : fhoare P C Q.
-
-Theorem fhoare_nn_sound (P : frm L_Z) (C : cmd) (Q : frm L_Z)
-  (DER : fhoare P C Q)
-  : NTotal P C Q.
-Proof.
-  induction DER.
-  - intros rho PRE NO. apply IHDER1 with (rho := rho); [exact PRE | ]. intros [sigma FIRST' MID].
-    apply IHDER2 with (rho := sigma); [exact MID | ]. intros [tau SECOND' POST].
-    apply NO. exists tau; [now apply exec_seq with (sigma := sigma) | exact POST].
-  - intros rho PRE NO. apply NO. exists (update x (aeval rho e) rho); [econs | ]. now rewrite holds_assign_subst in PRE.
-  - intros rho PRE NEG. destruct (beval_dec rho b) as [TRUE | FALSE].
-    + apply IHDER1 with (rho := rho).
-      * rewrite holds_con, holds_tr_bexp. now split.
-      * intros [sigma RUN POST]. apply NEG. exists sigma; [now apply exec_if_true | exact POST].
-    + apply IHDER2 with (rho := rho).
-      * rewrite holds_con, holds_neg, holds_tr_bexp. now split.
-      * intros [sigma RUN POST]. apply NEG. exists sigma; [now apply exec_if_false | exact POST].
-  - eapply rank_while_nn; eauto.
-  - intros rho PRE NO. apply NO. exists rho; [econs | exact PRE].
-  - rewrite T_Z_proves_iff in PRE, POST. intros rho HP NO.
-    apply IHDER with (rho := rho); [now apply PRE | ]. intros [sigma RUN HQ].
-    apply NO. exists sigma; [exact RUN | now apply POST].
-Qed.
-
-Theorem fhoare_sound_under_stability (P : frm L_Z) (C : cmd) (Q : frm L_Z)
-  (TS : TerminationStable)
-  (DER : fhoare P C Q)
-  : Total P C Q.
-Proof.
-  intros rho PRE. rewrite <- twp_frm_exact_under_stability by exact TS.
-  rewrite twp_nn_frm_double_negated_total. exact (fhoare_nn_sound P C Q DER rho PRE).
-Qed.
-
-End TotalArithmetic.
-
-Import TotalArithmetic.
-
-Module SmallLangTotalCountEncoding.
-
-Section COUNTED_FORMULA.
-
-Context (xs : list ivar) (b : bexp) (C : cmd).
-
-Let l :=
-  List.length xs.
-
-Variant count_reach (len : nat) (s : state) (ns : list Z) : Prop :=
-  | count_reach_intro (t : state)
-    (RUN : loop_iterations b C len s t)
-    (OUT : read xs t = ns)
-    : count_reach len s ns.
-
-Lemma counted_loop_trace (len : nat) (s : state) (t : state)
-  (RUN : loop_iterations b C len s t)
-  : exists f : nat -> state, f 0 = s /\ f len = t /\ ~ beval t b /\ forall i, i < len -> beval (f i) b /\ exec C (f i) (f (S i)).
-Proof.
-  induction RUN as [rho EXIT | n rho sigma tau GUARD BODY REST IH].
-  - exists (fun _ => rho). repeat split; auto. all: lia.
-  - destruct IH as (f & START & LAST & EXIT & STEP).
-    exists (fun i => match i with 0 => rho | S j => f j end).
-    splits; [reflexivity | exact LAST | exact EXIT | ].
-    intros [ | i] LT.
-    + simpl. now rewrite START.
-    + apply STEP. lia.
-Qed.
-
-Lemma decode_counted_loop (m : Z) (n : Z) (len : nat) (s : state)
-  (INPUT : read xs s = decode m n 0 l)
-  (EXIT : forall t, read xs t = decode m n len l -> ~ beval t b)
-  (STEPS : forall i, i < len -> adjacent xs b C m n i)
-  : ~ ~ count_reach len s (decode m n len l).
-Proof.
-  assert (ALL : forall r, forall i, forall t, i + r = len -> read xs t = decode m n i l -> ~ ~ count_reach r t (decode m n len l)).
-  { induction r as [ | r IH]; intros i t EQ READ NO.
-    - replace i with len in READ by lia. apply NO. exists t; [now apply LIzero, EXIT | exact READ].
-    - assert (LT : i < len) by lia. obtain (GUARD & BODY) with LT READ by STEPS.
-      apply BODY. intros [u RUN NEXT].
-      apply IH with (i := S i) (t := u); [lia | exact NEXT | ].
-      intros [v REST LAST]. apply NO. exists v; [now apply LIsucc with (sigma := u) | exact LAST].
-  }
-  now apply ALL with (i := 0) (r := len).
-Qed.
-
-Lemma encode_counted_loop (len : nat) (s : state) (t : state)
-  (FV : List.incl (fvs_frm (tr_bexp b)) xs)
-  (INCL : List.incl (vars C) xs)
-  (RUN : loop_iterations b C len s t)
-  : exists m, exists n, (0 <= m)%Z /\ (0 <= n)%Z /\ read xs s = decode m n 0 l /\ read xs t = decode m n len l /\ ~ beval t b /\ forall i, i < len -> adjacent xs b C m n i.
-Proof.
-  obtain (f & START & LAST & EXIT & STEP) with RUN by counted_loop_trace.
-  pose proof (encode_trace (fun j => read xs (f j)) len l (fun j => read_length xs (f j))) as (m & n & M & N & CODE).
-  exists m, n. splits; [exact M | exact N | now rewrite CODE, START by lia | now rewrite CODE, LAST by lia | exact EXIT | ].
-  intros i LT u EQ. rewrite CODE in EQ |- * by lia.
-  assert (AGREE : agree xs (f i) u) by now rewrite <- read_agree.
-  obtain (GUARD & BODY) with LT by STEP.
-  split; [now rewrite <- beval_agree with (xs := xs) (rho := f i) | ].
-  obtain (v & RUN' & EQ') with INCL AGREE BODY by exec_agree.
-  intros NO. apply NO. exists v; [exact RUN' | ]. symmetry. now rewrite read_agree.
-Qed.
-
-Context (R : list ivar -> list ivar -> frm L_Z).
-Context (NODUP : List.NoDup xs) (FV : List.incl (fvs_frm (tr_bexp b)) xs) (REP : represents xs C R).
-
-(** The time parameter kp is preserved, even if it also belongs to us or vs.
-    The trace metadata k and the two coding parameters are fresh. *)
-Definition run_count_raw (us : list ivar) (vs : list ivar) (kp : ivar) : frm L_Z :=
-  let used := us ++ vs ++ [kp] in
-  let k := S (maxs used) in
-  exists_block (Con_frm (Eqn_frm (Var_trm k) (Var_trm kp)) (Con_frm (Con_frm (nonnegative k) (Con_frm (nonnegative (S k)) (nonnegative (S (S k))))) (loop_checks xs b R k us vs))) (fresh used 3).
-
-Lemma run_count_raw_spec (us : list ivar) (vs : list ivar) (kp : ivar) (rho : state) (s : state) (len : nat)
-  (INCL : List.incl (vars C) xs)
-  (INLEN : List.length us = l)
-  (OUTLEN : List.length vs = l)
-  (INPUT : read us rho = read xs s)
-  (TIME : rho kp = Z.of_nat len)
-  : holds rho (run_count_raw us vs kp) <-> ~ ~ count_reach len s (read vs rho).
-Proof.
-  unfold run_count_raw. set (used := us ++ vs ++ [kp]).
-  set (k := S (maxs used)). set (meta := fresh used 3).
-  assert (PRESERVE : forall ns, read us (write meta ns rho) = read us rho /\ read vs (write meta ns rho) = read vs rho /\ write meta ns rho kp = rho kp).
-  { intros ns. splits.
-    - apply read_outside. intros x IN. apply fresh_outside. unfold used. rewrite !List.in_app_iff. tauto.
-    - apply read_outside. intros x IN. apply fresh_outside. unfold used. rewrite !List.in_app_iff. tauto.
-    - apply fresh_agree. unfold used. rewrite !List.in_app_iff. simpl. tauto.
-  }
-  rewrite holds_exists_block. split.
-  - intros CODE NO. apply CODE. intros (ns & SIZE & SAT).
-    rewrite !holds_con, !holds_nonnegative in SAT. destruct SAT as (MATCH & (K & M & N) & CHECK).
-    set (eta := write meta ns rho) in *.
-    change (eta k = eta kp) in MATCH.
-    pose proof (PRESERVE ns) as (U & V & KP). fold eta in U, V, KP.
-    assert (EQ : eta k = Z.of_nat len) by congruence.
-    rewrite loop_checks_spec with (C := C) (len := len) (m := eta (S k)) (n := eta (S (S k))) in CHECK by easy.
-    destruct CHECK as (FIRST & LAST & EXIT & STEPS).
-    rewrite U, INPUT in FIRST. rewrite V in LAST. rewrite LAST in NO.
-    eapply decode_counted_loop; [exact FIRST | | exact STEPS | exact NO].
-    intros t READ. assert (OUT : read vs eta = read xs t) by now rewrite V, LAST.
-    now rewrite <- guard_spec with (xs := xs) (us := vs) (rho := eta).
-  - intros NN NO. apply NN. intros [t RUN FINAL].
-    obtain (m & n & M & N & FIRST & LAST & EXIT & STEPS) with FV INCL RUN by encode_counted_loop.
-    set (ns := [Z.of_nat len; m; n]). set (eta := write meta ns rho).
-    pose proof (fresh_read rho used 3 ns eq_refl) as VALUES.
-    change ([eta k; eta (S k); eta (S (S k))] = [Z.of_nat len; m; n]) in VALUES.
-    injection VALUES as EK EM EN. pose proof (PRESERVE ns) as (U & V & KP). fold eta in U, V, KP.
-    assert (OUT : read vs eta = read xs t) by now rewrite V.
-    apply NO. exists ns. split; [reflexivity | ]. rewrite !holds_con, !holds_nonnegative. fold eta.
-    split.
-    + change (eta k = eta kp). congruence.
-    + split; [lia | ]. rewrite loop_checks_spec with (C := C) (len := len) (m := m) (n := n) by assumption.
-      rewrite guard_spec with (s := t) by assumption. rewrite U, INPUT, V, <- FINAL. tauto.
-Qed.
-
-End COUNTED_FORMULA.
 
 Definition run_count_frm (xs : list ivar) (b : bexp) (C : cmd) (us : list ivar) (vs : list ivar) (kp : ivar) : frm L_Z :=
   subst_frm (project (us ++ vs ++ [kp])) (run_count_raw xs b (run_raw xs C) us vs kp).
@@ -967,12 +623,6 @@ Proof.
   - intros [t RUN LAST]. apply NO. now exists t.
   - intros (t & RUN & LAST). apply NO. now exists t.
 Qed.
-
-End SmallLangTotalCountEncoding.
-
-Import SmallLangTotalCountEncoding.
-
-Module TotalRankEncoding.
 
 Definition rank_formula (b : bexp) (C : cmd) (Q : frm L_Z) (z : ivar) : frm L_Z :=
   let xs := observed (CWhile b C) Q in
@@ -1080,15 +730,261 @@ Proof.
     rewrite rank_formula_spec with (rho := sigma) (COUNT := FINALCOUNT) by reflexivity. now intros BAD; apply BAD.
 Qed.
 
-Module TotalVC.
+(** Each phase term is interpreted in the same way as integer_variant_sound.
+    A component can decrease through zero. The later components are then free. *)
+Definition phase_ranks : list (trm L_Z) -> list (state -> nat) :=
+  List.map (fun t => fun rho => Z.to_nat (value rho t + 1)).
 
-(** A sequence names its intermediate assertion. A loop annotates the
-    iteration count by a formula R with a distinguished variable z. *)
+Definition phase_vars (b : bexp) (C : cmd) (I : frm L_Z) (ts : list (trm L_Z)) : list ivar :=
+  vars (CWhile b C) ++ fvs_frm I ++ List.flat_map fvs_trm ts.
+
+Definition phase_ghosts (b : bexp) (C : cmd) (I : frm L_Z) (ts : list (trm L_Z)) : list ivar :=
+  fresh (phase_vars b C I ts) (List.length ts).
+
+Fixpoint phase_decrease (zs : list ivar) (ts : list (trm L_Z)) {struct zs} : frm L_Z :=
+  match zs, ts with
+  | z :: zs', t :: ts' =>
+    let drop := Con_frm (nonnegative z) (ZLt t (Var_trm z)) in
+    Imp_frm (Neg_frm drop) (Con_frm (Eqn_frm t (Var_trm z)) (phase_decrease zs' ts'))
+  | _, _ => Bot_frm
+  end.
+
+Definition phase_pre (b : bexp) (I : frm L_Z) (zs : list ivar) (ts : list (trm L_Z)) : frm L_Z :=
+  Con_frm I (Con_frm (tr_bexp b) (equations zs ts)).
+
+Definition phase_post (I : frm L_Z) (zs : list ivar) (ts : list (trm L_Z)) : frm L_Z :=
+  Con_frm I (phase_decrease zs ts).
+
+Lemma phase_decrease_sound (zs : list ivar) (ts : list (trm L_Z)) (rho : state) (sigma : state) (eta : state)
+  (OLD : read zs eta = List.map (value rho) ts)
+  (NEW : List.map (value eta) ts = List.map (value sigma) ts)
+  (DECR : holds eta (phase_decrease zs ts))
+  : lexicographic (phase_ranks ts) sigma rho.
+Proof.
+  revert ts OLD NEW DECR. induction zs as [ | z zs IH]; intros [ | t ts] OLD NEW DECR; try discriminate.
+  - now rewrite holds_bot_false in DECR.
+  - injection OLD as HEAD TAIL. injection NEW as HEAD' TAIL'.
+    simpl phase_decrease in DECR. rewrite holds_imp, holds_neg, !holds_con, holds_nonnegative in DECR.
+    change (holds _ (ZLt _ _)) with (value eta t < eta z)%Z in DECR.
+    change (holds _ (Eqn_frm _ _)) with (value eta t = eta z) in DECR.
+    assert (DROP : ((0 <= eta z)%Z /\ (value eta t < eta z)%Z) \/ ~ ((0 <= eta z)%Z /\ (value eta t < eta z)%Z)) by lia.
+    destruct DROP as [DROP | NO].
+    + left. simpl. lia.
+    + obtain (EQ & REST) with NO by DECR. right. split; [now simpl; lia | now apply IH].
+Qed.
+
+Lemma phase_agree (b : bexp) (C : cmd) (I : frm L_Z) (ts : list (trm L_Z)) (eta : state) (rho : state)
+  (AGREE : agree (phase_vars b C I ts) eta rho)
+  : (holds eta I <-> holds rho I) /\ (beval eta b <-> beval rho b) /\ List.map (value eta) ts = List.map (value rho) ts.
+Proof.
+  unfold phase_vars in AGREE. simpl vars in AGREE. splits.
+  - apply interpret_frm_ext. intros x FREE. apply AGREE. rewrite !List.in_app_iff. right. left. now rewrite fv_is_free_in_frm.
+  - rewrite <- !holds_tr_bexp. apply interpret_frm_ext. intros x FREE. apply AGREE. rewrite !List.in_app_iff. left. left. now rewrite fv_is_free_in_frm.
+  - apply List.map_ext_in. intros t IN. apply interpret_trm_ext with (STRUCTURE := Z_structure). intros x FREE.
+    apply AGREE. rewrite !List.in_app_iff, List.in_flat_map. right. right. exists t. now rewrite fv_is_free_in_trm.
+Qed.
+
+End SmallLangTotalEncoding.
+
+Import SmallLangTotalEncoding.
+
+Module SmallLangTotalCompleteness.
+
+Lemma NTotal_Wp (P : frm L_Z) (C : cmd) (Q : frm L_Z)
+  (VALID : NTotal P C Q)
+  : hoare P C Q.
+Proof.
+  apply cook_relative_completeness. intros rho PRE. obtain NN with PRE by VALID.
+  rewrite <- twp_nn_frm_double_negated_total, twp_nn_frm_spec in NN. exact (proj2 NN).
+Qed.
+
+Definition except (z : ivar) (rho : state) (sigma : state) : Prop :=
+  forall x, x ≠ z -> rho x = sigma x.
+
+Lemma exec_except (z : ivar) (C : cmd) (rho : state) (sigma : state) (tau : state)
+  (FRESH : ~ List.In z (vars C))
+  (EQ : except z rho tau)
+  (RUN : exec C rho sigma)
+  : exists tau', exec C tau tau' /\ except z sigma tau'.
+Proof.
+  assert (AG : agree (vars C) rho tau).
+  { intros x IN. apply EQ. intros E. subst x. contradiction. }
+  pose proof (List.incl_refl (vars C)) as REFL. obtain (tau' & RUN' & AG') with REFL AG RUN by exec_agree.
+  exists tau'. split; [exact RUN' | ]. intros x NE.
+  assert (AGX : agree (x :: vars C) rho tau).
+  { intros y [E | IN]; [subst y | now apply AG]. now apply EQ. }
+  assert (SUB : List.incl (vars C) (x :: vars C)) by now intros y IN; right.
+  obtain (tau'' & RUN'' & AG'') with SUB AGX RUN by exec_agree.
+  obtain E with RUN'' RUN' by exec_deterministic. subst tau''. apply AG''. now left.
+Qed.
+
+Lemma rank_while_nn (P : frm L_Z) (Q : frm L_Z) (R : frm L_Z) (z : ivar) (b : bexp) (C : cmd)
+  (FC : ~ List.In z (vars C))
+  (FB : ~ List.In z (fvs_frm (tr_bexp b)))
+  (FQ : ~ List.In z (fvs_frm Q))
+  (ENTRY : FolTheory.ofTheory T_Z ⊢ Imp_frm P (rank_entry R z))
+  (ZERO : FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_at R z 0) (Neg_frm (tr_bexp b)))
+  (EXIT : FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_exit_pre R z b) Q)
+  (BODY : NTotal (rank_step_pre R z b) C R)
+  : NTotal P (CWhile b C) Q.
+Proof.
+  rewrite T_Z_proves_iff in ENTRY, ZERO, EXIT.
+  obtain FW with FC by not_in_writes.
+  assert (DONE : forall n, forall rho, holds rho (rank_at R z n) -> ~ beval rho b -> TWp (CWhile b C) (denote Q) rho).
+  { intros n rho HR NO. exists rho; [now apply exec_while_false | ].
+    change (holds rho Q). rewrite <- holds_fresh_update with (FRESH := FQ) (n := Z.of_nat n).
+    apply EXIT. unfold rank_exit_pre. rewrite !holds_con, holds_nonnegative, holds_neg, holds_tr_bexp.
+    rewrite update_same, beval_fresh_update by assumption. rewrite holds_rank_at in HR. splits; try lia; assumption.
+  }
+  assert (COUNT : forall n, forall rho, holds rho (rank_at R z n) -> ~ ~ TWp (CWhile b C) (denote Q) rho).
+  { induction n as [ | n IH]; intros rho HR NO.
+    - apply NO. apply DONE with (n := 0); [exact HR | ].
+      pose proof (ZERO rho) as H. rewrite holds_imp, holds_neg, holds_tr_bexp in H. now apply H.
+    - destruct (beval_dec rho b) as [YES | FALSE].
+      2: { apply NO. now apply DONE with (n := S n). }
+      set (eta := update z (Z.of_nat n) rho).
+      assert (PRE : holds eta (rank_step_pre R z b)).
+      { unfold rank_step_pre, eta. rewrite !holds_con, holds_nonnegative, holds_tr_bexp.
+        rewrite update_same, holds_rank_next_instance, beval_fresh_update by assumption. splits; try lia; assumption.
+      }
+      apply BODY with (rho := eta); [exact PRE | ]. intros [eta' RUN POST].
+      assert (AG : except z eta rho) by now intros x NE; apply update_other.
+      obtain (sigma & RUN' & SAME) with FC AG RUN by exec_except.
+      assert (GHOST : eta' z = Z.of_nat n).
+      { rewrite <- exec_frame with (RUN := RUN) by exact FW. unfold eta. apply update_same. }
+      assert (RANK : holds sigma (rank_at R z n)).
+      { rewrite holds_rank_at. change (holds eta' R) in POST.
+        assert (EQ : holds eta' R <-> holds (update z (Z.of_nat n) sigma) R).
+        { apply interpret_frm_ext. intros x _. destruct (ivar_hasEqDec x z) as [E | NE].
+          - subst x. now rewrite update_same.
+          - rewrite update_other by assumption. now apply SAME.
+        }
+        now rewrite <- EQ.
+      }
+      apply IH with (rho := sigma); [exact RANK | ]. intros [tau REST HQ].
+      apply NO. exists tau; [now apply exec_while_true with (sigma := sigma) | exact HQ].
+  }
+  intros rho PRE NO. pose proof (ENTRY rho) as ENTER. unfold rank_entry in ENTER.
+  rewrite holds_imp, holds_exs in ENTER. apply ENTER; [exact PRE | ].
+  intros (k & HK). rewrite holds_con, holds_nonnegative, update_same in HK. destruct HK as (NONNEG & HR).
+  apply COUNT with (n := Z.to_nat k) (rho := rho); [ | exact NO].
+  rewrite holds_rank_at, Z2Nat.id by assumption. exact HR.
+Qed.
+
+Lemma phase_while_nn (P : frm L_Z) (Q : frm L_Z) (I : frm L_Z) (ts : list (trm L_Z)) (b : bexp) (C : cmd)
+  (ENTRY : FolTheory.ofTheory T_Z ⊢ Imp_frm P I)
+  (EXIT : FolTheory.ofTheory T_Z ⊢ Imp_frm (Con_frm I (Neg_frm (tr_bexp b))) Q)
+  (BODY : let zs := phase_ghosts b C I ts in NTotal (phase_pre b I zs ts) C (phase_post I zs ts))
+  : NTotal P (CWhile b C) Q.
+Proof.
+  rewrite T_Z_proves_iff in ENTRY, EXIT.
+  set (xs := phase_vars b C I ts). set (zs := phase_ghosts b C I ts).
+  assert (INCL : List.incl (vars C) xs).
+  { intros x IN. unfold xs, phase_vars. simpl vars. rewrite !List.in_app_iff. tauto. }
+  intros rho PRE. assert (INV : holds rho I) by now apply ENTRY. clear PRE.
+  induction (lexicographic_wf (phase_ranks ts) rho) as [rho _ IH]. intros NO.
+  destruct (beval_dec rho b) as [GUARD | DONE].
+  - set (ns := List.map (value rho) ts). set (eta := write zs ns rho).
+    assert (AG : agree xs eta rho) by apply fresh_agree.
+    assert (READ : read zs eta = ns) by now apply fresh_read, List.length_map.
+    obtain (INV' & GUARD' & EQ) with AG by phase_agree.
+    assert (START : holds eta (phase_pre b I zs ts)).
+    { unfold phase_pre. rewrite !holds_con, holds_tr_bexp, equations_spec, EQ, INV', GUARD'.
+      - now splits.
+      - apply fresh_length.
+    }
+    apply BODY with (rho := eta); [exact START | ]. intros [eta' RUN POST].
+    change (holds eta' (phase_post I zs ts)) in POST. unfold phase_post in POST.
+    rewrite holds_con in POST. destruct POST as (NEXT & DECR).
+    obtain (sigma & RUN' & SAME) with INCL AG RUN by exec_agree.
+    obtain (INV'' & _ & EQ') with SAME by phase_agree. rewrite INV'' in NEXT.
+    assert (OLD : read zs eta' = ns).
+    { rewrite <- READ, read_agree. intros z IN. symmetry. apply exec_frame with (C := C); [exact RUN | ].
+      apply not_in_writes. intros BAD. apply fresh_outside with (xs := xs) (l := List.length ts) (x := z); [now apply INCL | exact IN].
+    }
+    assert (LT : lexicographic (phase_ranks ts) sigma rho) by now eapply phase_decrease_sound with (OLD := OLD) (NEW := EQ').
+    apply IH with (y := sigma); [exact LT | exact NEXT | ]. intros [tau REST HQ].
+    apply NO. exists tau; [now apply exec_while_true with (sigma := sigma) | exact HQ].
+  - apply NO. exists rho; [now apply exec_while_false | ]. apply EXIT.
+    rewrite holds_con, holds_neg, holds_tr_bexp. now split.
+Qed.
+
+(** Every loop has one body derivation, using an exact rank or a lexicographic descent. *)
+Inductive fhoare : frm L_Z -> cmd -> frm L_Z -> Prop :=
+  | FHSeq (P : frm L_Z) (R : frm L_Z) (Q : frm L_Z) (C : cmd) (C' : cmd)
+    (FIRST : fhoare P C R)
+    (SECOND : fhoare R C' Q)
+    : fhoare P (CSeq C C') Q
+  | FHAssign (Q : frm L_Z) (x : ivar) (e : aexp)
+    : fhoare (assign_subst x e Q) (CAssign x e) Q
+  | FHIf (P : frm L_Z) (Q : frm L_Z) (b : bexp) (C : cmd) (C' : cmd)
+    (YES : fhoare (Con_frm P (tr_bexp b)) C Q)
+    (NO : fhoare (Con_frm P (Neg_frm (tr_bexp b))) C' Q)
+    : fhoare P (CIf b C C') Q
+  | FHWhile (P : frm L_Z) (Q : frm L_Z) (R : frm L_Z) (z : ivar) (b : bexp) (C : cmd)
+    (FC : ~ List.In z (vars C))
+    (FB : ~ List.In z (fvs_frm (tr_bexp b)))
+    (FQ : ~ List.In z (fvs_frm Q))
+    (ENTRY : FolTheory.ofTheory T_Z ⊢ Imp_frm P (rank_entry R z))
+    (ZERO : FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_at R z 0) (Neg_frm (tr_bexp b)))
+    (EXIT : FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_exit_pre R z b) Q)
+    (BODY : fhoare (rank_step_pre R z b) C R)
+    : fhoare P (CWhile b C) Q
+  | FHPhase (P : frm L_Z) (Q : frm L_Z) (I : frm L_Z) (ts : list (trm L_Z)) (b : bexp) (C : cmd)
+    (ENTRY : FolTheory.ofTheory T_Z ⊢ Imp_frm P I)
+    (EXIT : FolTheory.ofTheory T_Z ⊢ Imp_frm (Con_frm I (Neg_frm (tr_bexp b))) Q)
+    (BODY : let zs := phase_ghosts b C I ts in fhoare (phase_pre b I zs ts) C (phase_post I zs ts))
+    : fhoare P (CWhile b C) Q
+  | FHSkip (Q : frm L_Z)
+    : fhoare Q CSkip Q
+  | FHConsequence (P : frm L_Z) (P' : frm L_Z) (Q' : frm L_Z) (Q : frm L_Z) (C : cmd)
+    (PRE : FolTheory.ofTheory T_Z ⊢ Imp_frm P P')
+    (BODY : fhoare P' C Q')
+    (POST : FolTheory.ofTheory T_Z ⊢ Imp_frm Q' Q)
+    : fhoare P C Q.
+
+Theorem fhoare_nn_sound (P : frm L_Z) (C : cmd) (Q : frm L_Z)
+  (DER : fhoare P C Q)
+  : NTotal P C Q.
+Proof.
+  induction DER.
+  - intros rho PRE NO. apply IHDER1 with (rho := rho); [exact PRE | ]. intros [sigma FIRST' MID].
+    apply IHDER2 with (rho := sigma); [exact MID | ]. intros [tau SECOND' POST].
+    apply NO. exists tau; [now apply exec_seq with (sigma := sigma) | exact POST].
+  - intros rho PRE NO. apply NO. exists (update x (aeval rho e) rho); [econs | ]. now rewrite holds_assign_subst in PRE.
+  - intros rho PRE NEG. destruct (beval_dec rho b) as [TRUE | FALSE].
+    + apply IHDER1 with (rho := rho).
+      * rewrite holds_con, holds_tr_bexp. now split.
+      * intros [sigma RUN POST]. apply NEG. exists sigma; [now apply exec_if_true | exact POST].
+    + apply IHDER2 with (rho := rho).
+      * rewrite holds_con, holds_neg, holds_tr_bexp. now split.
+      * intros [sigma RUN POST]. apply NEG. exists sigma; [now apply exec_if_false | exact POST].
+  - eapply rank_while_nn; eauto.
+  - eapply phase_while_nn; eauto.
+  - intros rho PRE NO. apply NO. exists rho; [econs | exact PRE].
+  - rewrite T_Z_proves_iff in PRE, POST. intros rho HP NO.
+    apply IHDER with (rho := rho); [now apply PRE | ]. intros [sigma RUN HQ].
+    apply NO. exists sigma; [exact RUN | now apply POST].
+Qed.
+
+Theorem fhoare_sound_under_stability (P : frm L_Z) (C : cmd) (Q : frm L_Z)
+  (TS : TerminationStable)
+  (DER : fhoare P C Q)
+  : Total P C Q.
+Proof.
+  intros rho PRE. rewrite <- twp_frm_exact_under_stability by exact TS.
+  rewrite twp_nn_frm_double_negated_total. exact (fhoare_nn_sound P C Q DER rho PRE).
+Qed.
+
+(** A sequence names its intermediate assertion. A loop carries either
+    a count formula with a distinguished variable or an invariant with
+    a finite list of phase terms, most significant first. *)
 Inductive tacmd : Type :=
   | TASeq (A : tacmd) (R : frm L_Z) (A' : tacmd)
   | TAAssign (x : ivar) (e : aexp)
   | TAIf (b : bexp) (A : tacmd) (A' : tacmd)
   | TAWhile (b : bexp) (R : frm L_Z) (z : ivar) (A : tacmd)
+  | TAPhase (b : bexp) (I : frm L_Z) (ts : list (trm L_Z)) (A : tacmd)
   | TASkip.
 
 Fixpoint total_erase (A : tacmd) {struct A} : cmd :=
@@ -1096,7 +992,7 @@ Fixpoint total_erase (A : tacmd) {struct A} : cmd :=
   | TASeq A' _ A'' => CSeq (total_erase A') (total_erase A'')
   | TAAssign x e => CAssign x e
   | TAIf b A' A'' => CIf b (total_erase A') (total_erase A'')
-  | TAWhile b _ _ A' => CWhile b (total_erase A')
+  | TAWhile b _ _ A' | TAPhase b _ _ A' => CWhile b (total_erase A')
   | TASkip => CSkip
   end.
 
@@ -1112,6 +1008,9 @@ Fixpoint total_vc (P : frm L_Z) (A : tacmd) (Q : frm L_Z) {struct A} : list (frm
       [Bot_frm]
     else
       Imp_frm P (rank_entry R z) :: Imp_frm (rank_at R z 0) (Neg_frm (tr_bexp b)) :: Imp_frm (rank_exit_pre R z b) Q :: total_vc (rank_step_pre R z b) A' R
+  | TAPhase b inv_ ts A' =>
+    let zs := phase_ghosts b (total_erase A') inv_ ts in
+    Imp_frm P inv_ :: Imp_frm (Con_frm inv_ (Neg_frm (tr_bexp b))) Q :: total_vc (phase_pre b inv_ zs ts) A' (phase_post inv_ zs ts)
   | TASkip => [Imp_frm P Q]
   end.
 
@@ -1145,6 +1044,12 @@ Proof.
   - rewrite !List.Forall_cons_iff. tauto.
 Qed.
 
+Corollary total_vc_phase_iff (P : frm L_Z) (b : bexp) (I : frm L_Z) (ts : list (trm L_Z)) (A : tacmd) (Q : frm L_Z)
+  : let zs := phase_ghosts b (total_erase A) I ts in total_vc_ok P (TAPhase b I ts A) Q <-> (FolTheory.ofTheory T_Z ⊢ Imp_frm P I) /\ (FolTheory.ofTheory T_Z ⊢ Imp_frm (Con_frm I (Neg_frm (tr_bexp b))) Q) /\ total_vc_ok (phase_pre b I zs ts) A (phase_post I zs ts).
+Proof.
+  unfold total_vc_ok. simpl total_vc. now rewrite !List.Forall_cons_iff.
+Qed.
+
 Theorem total_vc_derivable (P : frm L_Z) (A : tacmd) (Q : frm L_Z)
   (OK : total_vc_ok P A Q)
   : fhoare P (total_erase A) Q.
@@ -1159,6 +1064,8 @@ Proof.
   - rewrite total_vc_while_iff in OK. destruct OK as (FRESH & ENTRY & ZERO & EXIT & BODY).
     obtain (FC & FB & FQ) with FRESH by rank_ghost_outside.
     apply FHWhile with (R := R) (z := z); [exact FC | exact FB | exact FQ | exact ENTRY | exact ZERO | exact EXIT | now apply IHA].
+  - rewrite total_vc_phase_iff in OK. destruct OK as (ENTRY & EXIT & BODY).
+    apply FHPhase with (I := I) (ts := ts); [exact ENTRY | exact EXIT | now apply IHA].
   - inv OK. eapply FHConsequence with (P' := Q) (Q' := Q); [eassumption | apply FHSkip | ].
     rewrite T_Z_proves_iff. intros rho. rewrite holds_imp. auto.
 Qed.
@@ -1233,10 +1140,6 @@ Proof.
   intros OK. obtain VALID with OK by total_vc_sound. now rewrite total_erase_annotate in VALID.
 Qed.
 
-End TotalVC.
-
-Import TotalVC.
-
 Theorem fhoare_nn_complete (P : frm L_Z) (C : cmd) (Q : frm L_Z)
   (VALID : NTotal P C Q)
   : fhoare P C Q.
@@ -1279,13 +1182,6 @@ Proof.
     obtain [sigma RUN POST] with DER PRE by SOUND. now exists sigma.
   - intros TS P C Q DER. now apply fhoare_sound_under_stability.
 Qed.
-
-End TotalRankEncoding.
-
-Import TotalRankEncoding.
-Import TotalRankEncoding.TotalVC.
-
-Module TotalIntegration.
 
 Variant certified_hoare (P : frm L_Z) (C : cmd) (Q : frm L_Z) : Prop :=
   | certified_hoare_intro
@@ -1347,12 +1243,6 @@ Proof.
   - intros (A & <- & PROVED). rewrite total_vcgen_iff in PROVED. now apply total_vc_derivable.
 Qed.
 
-End TotalIntegration.
-
-Import TotalIntegration.
-
-Module SmallLangTotalResults.
-
 Corollary arithmetic_hoare_iff_obligation (P : frm L_Z) (C : cmd) (Q : frm L_Z)
   : fhoare P C Q <-> FolTheory.ofTheory T_Z ⊢ Imp_frm P (twp_nn_frm C Q).
 Proof.
@@ -1379,4 +1269,4 @@ Definition arithmetic_execution_witness (P : frm L_Z) (C : cmd) (Q : frm L_Z) (r
 Definition certified_execution_witness (P : frm L_Z) (C : cmd) (Q : frm L_Z) (rho : state) (CERT : certified_hoare P C Q) : holds rho P -> {sigma : state | exec C rho sigma /\ holds sigma Q} :=
   total_has_execution_witness P C Q rho (proj1 (certified_hoare_iff_total P C Q) CERT).
 
-End SmallLangTotalResults.
+End SmallLangTotalCompleteness.

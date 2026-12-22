@@ -12,19 +12,25 @@
   { "C99Actions.rules_covered": []
   , "C99Semantics.run_ast_no_semantic_failure": []
   , "C99Semantics.run_ast_selected": []
+  , "C99Semantics.run_ast_total_failure": []
+  , "C99Semantics.run_ast_total_failure_iff": []
   , "parse_program_selected": []
   }
 , "PnV.Applications.C99Feedback":
   { "C99Feedback.Stream.run_stream_equiv": []
   , "C99Feedback.fetch_context_postorder": []
+  , "C99Feedback.postorder_context_iff": []
   , "C99Feedback.run_feedback_correct": []
   , "C99Labels.run_correct": []
   , "C99Visibility.c99_visible_typedefs": []
   }
 , "PnV.Applications.FrontendExamples":
-  { "C99Diagnostics.run_located_erases": []
+  { "C99Diagnostics.Source.line_column_spec": []
+  , "C99Diagnostics.classification_failure_at_iff": []
+  , "C99Diagnostics.run_located_erases": []
   , "C99Diagnostics.syntax_error_position": []
   , "C99Diagnostics.syntax_error_prefix": []
+  , "C99Diagnostics.syntax_error_priority": []
   , "C99Diagnostics.syntax_error_sound": []
   }
 , "PnV.Applications.PGSNonterminationExamples":
@@ -52,6 +58,7 @@
   }
 , "PnV.Control.Regex":
   { "KleeneDeduction.regex_sound": []
+  , "KleeneDeduction.rename_derivable": []
   , "KleeneDeduction.sound": []
   , "pumping_lemma": []
   , "reduce_regex_size": []
@@ -67,6 +74,9 @@
   , "DFA.to_regex_total": []
   , "FiniteKleeneCompleteness.interpret_inclusion": []
   , "FiniteKleeneCompleteness.regex_complete": []
+  , "KleeneCompleteness.counterexample_spec": []
+  , "KleeneCompleteness.derivable_iff": []
+  , "KleeneCompleteness.regex_complete": []
   , "LALR1.construct_can_reduce_grammar_iff": []
   , "LR1.construct_can_reduce_iff": []
   , "LR1.core_map_transition": []
@@ -77,6 +87,7 @@
   , "PushdownCertificate.check_pump": []
   , "PushdownCertificate.check_sound": []
   , "PushdownCertificate.generate": []
+  , "XReDFA.compile_correct": []
   , "eNFA.thompson_accepts": []
   , "eNFA.thompson_rules_accepts": []
   }
@@ -254,6 +265,9 @@
   { "ActionFidelity.check_action_fidelity_spec": []
   , "ActionFidelity.check_delayed_sound": []
   , "ActionFidelity.check_difference_sound": []
+  , "ActionFidelity.find_execution_sound": []
+  , "GeneratedFidelity.build_structural": []
+  , "GeneratedFidelity.compare_tables_ready": []
   , "GeneratedFidelity.diagnose_faithful_iff": []
   , "GeneratedFidelity.lalr_faithful_sound": []
   }
@@ -286,9 +300,12 @@
   { "ClassicalFolProofMode.envs_entails_sound_at": ["Stdlib.Logic.Classical_Prop.classic"]
   }
 , "PnV.System.ConflictCertificate":
-  { "ambiguity_not_LR1": []
+  { "NotLALR1.same_coreb_items": []
+  , "NotLALR1.same_coreb_spec": []
+  , "ambiguity_not_LR1": []
   , "build_explained_certified": []
   , "build_explained_erases": []
+  , "build_explained_sound": []
   , "not_LALR1_check_complete": []
   , "not_LALR1_check_sound": []
   , "not_LR1_check_sound": []
@@ -303,9 +320,6 @@
   }
 , "PnV.System.ExtendedLexer":
   { "ModalLexer.modal_scan_correct": []
-  , "URe.compile_correct": []
-  , "UTF8.utf8_range_correct": []
-  , "XRe.compile_correct": []
   }
 , "PnV.System.FolFramework":
   { "AxiomSchema.instance_of_dec": []
@@ -322,6 +336,9 @@
   , "FolHoas.schema_consequence_sound": []
   , "FolProofMode.envs_entails": []
   , "FolProofMode.envs_entails_iff_imp": []
+  }
+, "PnV.System.FrontendFeedback":
+  { "PGSDefault.run_default_correct": []
   }
 , "PnV.System.HOPUSolver":
   { "HOPUSession.extend_anchored_complete": []
@@ -368,6 +385,7 @@
   }
 , "PnV.System.PGSCheckpointDiagnostics":
   { "PGSCheckpointDiagnostics.expected_report_exact": []
+  , "PGSCheckpointDiagnostics.expected_report_priority": []
   , "PGSCheckpointDiagnostics.expected_report_sound": []
   }
 , "PnV.System.PGSCheckpointLanguage":
@@ -393,12 +411,18 @@
   , "SmallLangEncoding.wp_frm_spec": []
   }
 , "PnV.System.SmallLangTotal":
-  { "SmallLangTotalSemantic.total_hoare_iff_valid": []
-  , "TotalFixedPoint.TWp_while_is_least_fixed_point": []
-  , "TotalIntegration.certified_hoare_iff_total": []
-  , "TotalIntegration.certified_vc_iff_total": []
-  , "TotalRankEncoding.fhoare_nn_iff": []
-  , "TotalRankEncoding.fhoare_total_iff": []
-  , "TotalRankEncoding.positive_soundness_iff_termination_stability": []
+  { "SmallLangTotal.TWp_while_is_least_fixed_point": []
+  , "SmallLangTotal.lexicographic_variant_sound": []
+  , "SmallLangTotal.total_hoare_iff_valid": []
+  , "SmallLangTotalCompleteness.certified_hoare_iff_total": []
+  , "SmallLangTotalCompleteness.certified_vc_iff_total": []
+  , "SmallLangTotalCompleteness.fhoare_nn_iff": []
+  , "SmallLangTotalCompleteness.fhoare_total_iff": []
+  , "SmallLangTotalCompleteness.positive_soundness_iff_termination_stability": []
+  , "SmallLangTotalCompleteness.total_vc_phase_iff": []
+  }
+, "PnV.System.UTF8":
+  { "URe.compile_correct": []
+  , "UTF8.utf8_range_correct": []
   }
 }

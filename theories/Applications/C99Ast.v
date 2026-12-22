@@ -245,13 +245,13 @@ Qed.
 
 End C99Actions.
 
-Module C99Semantics := CompiledSemantics C99Input C99Generated C99TokenKinds C99Actions.
+Module C99Semantics := CompiledSemantics C99Input C99Generated C99TokenKinds C99Tokens C99Actions.
 
-Definition parse_program (source : string) : C99Semantics.Tokens.Failure + list C99Ast.external :=
+Definition parse_program (source : string) : C99Tokens.Failure + list C99Ast.external :=
   fmap snd (C99Semantics.run_ast_total (list_ascii_of_string source)).
 
 Theorem parse_program_selected (source : string) (ds : list C99Ast.external)
-  : parse_program source = inr ds <-> exists tau : C99Semantics.Tokens.tree, exists xs : C99Ast.spelling, C99Semantics.Tokens.Core.selected_source_parse_tree (list_ascii_of_string source) (C99Semantics.Tokens.erase tau) /\ C99Semantics.Tokens.source_tokens (list_ascii_of_string source) (C99Semantics.Tokens.tokens tau) /\ C99Semantics.eval_root tau = Some (xs, ds).
+  : parse_program source = inr ds <-> exists tau : C99Tokens.tree, exists xs : C99Ast.spelling, C99Tokens.Core.selected_source_parse_tree (list_ascii_of_string source) (C99Tokens.erase tau) /\ C99Tokens.source_tokens (list_ascii_of_string source) (C99Tokens.tokens tau) /\ C99Semantics.eval_root tau = Some (xs, ds).
 Proof.
   unfold parse_program. split.
   - destruct (C99Semantics.run_ast_total (list_ascii_of_string source)) as [error | [xs ds']] eqn: RUN; [discriminate | ].

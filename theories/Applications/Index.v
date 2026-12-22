@@ -107,6 +107,7 @@ Require Import PnV.System.FrontendDiagnostics.
 Require Import PnV.System.FrontendSemantics.
 Require Import PnV.System.LinearScan.
 Require Import PnV.System.FrontendBackend.
+Require Import PnV.System.UTF8.
 Require Import PnV.System.ExtendedLexer.
 Require Import PnV.System.FrontendFeedback.
 Require Import PnV.System.STLC.

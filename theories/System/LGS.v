@@ -3,6 +3,7 @@ Require Import Stdlib.NArith.NArith.
 Require Import PnV.Data.BinaryTrie.
 Require Import PnV.Prelude.Prelude.
 Require Import PnV.Prelude.X.
+Require Import PnV.Prelude.PnVTacs.
 Require Import PnV.Control.Monad.
 Require Import PnV.Control.Regex.
 Require Import PnV.System.Scan.
@@ -684,6 +685,53 @@ Variant stuck (cs : list Sigma) : Prop :=
     (NONEMPTY : cs ≠ [])
     (BLOCKED : forall tag, forall word, forall suffix, ~ maximal_munch cs tag word suffix).
 
+Lemma maximal_unique (cs : list Sigma) (tag : nat) (word : list Sigma) (suffix : list Sigma) (tag' : nat) (word' : list Sigma) (suffix' : list Sigma)
+  (TOKEN : maximal_munch cs tag word suffix)
+  (TOKEN' : maximal_munch cs tag' word' suffix')
+  : tag = tag' /\ word = word' /\ suffix = suffix'.
+Proof.
+  destruct TOKEN as [i e -> EQ NE RULE MATCH FIRST LONGEST].
+  destruct TOKEN' as [i' e' -> EQ' NE' RULE' MATCH' FIRST' LONGEST'].
+  obtain IN with RULE by L.nth_error_In. obtain IN' with RULE' by L.nth_error_In.
+  obtain LE with EQ' IN' MATCH' by LONGEST. obtain LE' with EQ IN MATCH by LONGEST'.
+  assert (SPLIT : word ++ suffix = word' ++ suffix') by congruence.
+  assert (LEN : length word = length word') by lia.
+  obtain (-> & ->) with SPLIT LEN by L.app_eq_length_inv.
+  destruct (Nat.lt_trichotomy i i') as [LT | [-> | GT]].
+  - contradiction (FIRST' i LT e RULE MATCH).
+  - now splits.
+  - contradiction (FIRST i' GT e' RULE' MATCH').
+Qed.
+
+Corollary lexes_consumes (cs : list Sigma) (ts : list (nat * list Sigma))
+  (LEXES : lexes cs ts)
+  : L.concat (L.map snd ts) = cs.
+Proof.
+  induction LEXES as [ | cs tag word suffix ts [i e TAG EQ NE RULE MATCH FIRST LONGEST] REST IH]; [reflexivity | ].
+  simpl. now rewrite IH.
+Qed.
+
+(** No maximal munch starts at the end of the input. The trailing and
+    modal backends apply this to the plain match inside their tokens. *)
+Lemma maximal_nil (tag : nat) (word : list Sigma) (suffix : list Sigma)
+  (TOKEN : maximal_munch [] tag word suffix)
+  : False.
+Proof.
+  destruct TOKEN as [i e TAG EQ NE RULE MATCH FIRST LONGEST]. symmetry in EQ.
+  obtain (EMPTY & _) with EQ by L.app_eq_nil. contradiction.
+Qed.
+
+Lemma lexes_functional (cs : list Sigma) (ts : list (nat * list Sigma)) (ts' : list (nat * list Sigma))
+  (LEXES : lexes cs ts)
+  (LEXES' : lexes cs ts')
+  : ts = ts'.
+Proof.
+  revert ts' LEXES'. induction LEXES as [ | cs tag word suffix ts TOKEN REST IH]; intros ts' LEXES'; inv LEXES'; try reflexivity.
+  - contradiction (maximal_nil _ _ _ TOKEN).
+  - contradiction (maximal_nil _ _ _ TOKEN).
+  - obtain (-> & -> & ->) with TOKEN TOKEN0 by maximal_unique. f_equal. now apply IH.
+Qed.
+
 End REGEX_SEMANTICS.
 
 Section CORRECTNESS.
@@ -836,6 +884,9 @@ Proof.
 Qed.
 
 End CORRECTNESS.
+
+Definition scan_one_runtime {Sigma : Type} (encode : Sigma -> BinNums.N) (runtime : DFA.RuntimeTable) : list Sigma -> option (nat * list Sigma * list Sigma) :=
+  scan_from_using (fun q : BinNums.N => N.eqb q 0%N) (DFA.runtime_next encode runtime) (DFA.runtime_tag runtime) (N.of_nat runtime.(DFA.runtime_start)).
 
 End LGS.
 
@@ -1301,11 +1352,8 @@ Definition resolve_runtime {Sigma : Type} (encode : Sigma -> BinNums.N) (runtime
     end
   end.
 
-Definition scan_whole_runtime {Sigma : Type} (encode : Sigma -> BinNums.N) (runtime : DFA.RuntimeTable) : list Sigma -> option (nat * list Sigma * list Sigma) :=
-  LGS.scan_from_using (fun q : BinNums.N => N.eqb q 0%N) (DFA.runtime_next encode runtime) (DFA.runtime_tag runtime) (N.of_nat runtime.(DFA.runtime_start)).
-
 Definition scan_one_runtime {Sigma : Type} (encode : Sigma -> BinNums.N) (runtime : RuntimeTable) (cs : list Sigma) : option (nat * list Sigma * list Sigma) := do
-  '(tag, word, suffix) <- scan_whole_runtime encode runtime.(runtime_whole) cs;
+  '(tag, word, suffix) <- LGS.scan_one_runtime encode runtime.(runtime_whole) cs;
   fmap (fun result => (tag, fst result, resume_input cs (fst result) (snd result) suffix)) (resolve_runtime encode runtime tag word).
 
 Lemma resolve_runtime_split {Sigma : Type} (encode : Sigma -> BinNums.N) (runtime : RuntimeTable) (tag : nat) (cs : list Sigma) (word : list Sigma) (context : list Sigma)
@@ -1324,7 +1372,7 @@ Lemma scan_one_runtime_split {Sigma : Type} (encode : Sigma -> BinNums.N) (runti
   : cs = word ++ suffix.
 Proof.
   unfold scan_one_runtime in SCAN.
-  destruct (scan_whole_runtime encode runtime.(runtime_whole) cs) as [[[tag' word'] suffix'] | ] eqn: ONE; [ | discriminate].
+  destruct (LGS.scan_one_runtime encode runtime.(runtime_whole) cs) as [[[tag' word'] suffix'] | ] eqn: ONE; [ | discriminate].
   simpl in SCAN. destruct (resolve_runtime encode runtime tag' word') as [[word'' context] | ] eqn: RESOLVE; [ | discriminate].
   simpl in SCAN. injection SCAN as <- <- <-.
   obtain SPLIT with ONE by LGS.scan_from_using_split.
@@ -1371,9 +1419,9 @@ Proof.
 Qed.
 
 Lemma scan_whole_runtime_spec (data : DFA.Table Sigma) (cs : list Sigma)
-  : scan_whole_runtime encode (DFA.compile_runtime encode data) cs = LGS.scan_one (DFA.table_to_dfa data) cs.
+  : LGS.scan_one_runtime encode (DFA.compile_runtime encode data) cs = LGS.scan_one (DFA.table_to_dfa data) cs.
 Proof.
-  unfold scan_whole_runtime, LGS.scan_one, LGS.scan_from.
+  unfold LGS.scan_one_runtime, LGS.scan_one, LGS.scan_from.
   eapply LGS.scan_from_using_map with (encode := N.of_nat).
   - intros [ | q]; reflexivity.
   - intros q c. eapply DFA.compile_runtime_next. exact INJECTIVE.
@@ -1384,7 +1432,7 @@ Lemma scan_one_runtime_spec (data : Table Sigma) (cs : list Sigma)
   : scan_one_runtime encode (compile_runtime encode data) cs = scan_one data cs.
 Proof.
   unfold scan_one_runtime.
-  change (match scan_whole_runtime encode (DFA.compile_runtime encode data.(whole)) cs with Some (tag, word, suffix) => fmap (fun result => (tag, fst result, resume_input cs (fst result) (snd result) suffix)) (resolve_runtime encode (compile_runtime encode data) tag word) | None => None end = scan_one data cs).
+  change (match LGS.scan_one_runtime encode (DFA.compile_runtime encode data.(whole)) cs with Some (tag, word, suffix) => fmap (fun result => (tag, fst result, resume_input cs (fst result) (snd result) suffix)) (resolve_runtime encode (compile_runtime encode data) tag word) | None => None end = scan_one data cs).
   rewrite scan_whole_runtime_spec. unfold scan_one.
   destruct (LGS.scan_one (DFA.table_to_dfa data.(whole)) cs) as [[[tag word] suffix] | ]; [ | reflexivity].
   now rewrite resolve_runtime_spec.
@@ -1531,6 +1579,53 @@ Inductive lexes : list Sigma -> list (nat * list Sigma) -> Prop :=
     (TOKEN : maximal_munch cs tag word suffix)
     (REST : lexes suffix tokens)
     : lexes cs ((tag, word) :: tokens).
+
+Lemma maximal_unique (cs : list Sigma) (tag : nat) (word : list Sigma) (suffix : list Sigma) (tag' : nat) (word' : list Sigma) (suffix' : list Sigma)
+  (TOKEN : maximal_munch cs tag word suffix)
+  (TOKEN' : maximal_munch cs tag' word' suffix')
+  : tag = tag' /\ word = word' /\ suffix = suffix'.
+Proof.
+  destruct TOKEN as [i r full ctx tail -> RULE FULL BOUNDARY -> NE].
+  destruct TOKEN' as [i' r' full' ctx' tail' -> RULE' FULL' BOUNDARY' -> NE'].
+  obtain (EQ & -> & ->) with FULL FULL' by LGS.maximal_unique.
+  injection EQ as ->. rewrite RULE' in RULE. injection RULE as <-.
+  obtain (-> & ->) with BOUNDARY BOUNDARY' by longest_split_unique. now splits.
+Qed.
+
+Lemma token_split (cs : list Sigma) (tag : nat) (word : list Sigma) (suffix : list Sigma)
+  (TOKEN : maximal_munch cs tag word suffix)
+  : cs = word ++ suffix /\ word ≠ [].
+Proof.
+  destruct TOKEN as [i r full ctx tail TAG RULE FULL BOUNDARY -> NE].
+  destruct FULL as [j e TAG' EQ _ _ _ _ _]. destruct BOUNDARY as [SPLIT _ _ _].
+  split; [now rewrite EQ, SPLIT, L.app_assoc | exact NE].
+Qed.
+
+Lemma lexes_consumes (cs : list Sigma) (ts : list (nat * list Sigma))
+  (LEXES : lexes cs ts)
+  : L.concat (L.map snd ts) = cs.
+Proof.
+  induction LEXES as [ | cs tag word suffix ts TOKEN REST IH]; [reflexivity | ].
+  obtain (-> & _) with TOKEN by token_split. simpl. now rewrite IH.
+Qed.
+
+Corollary maximal_nil (tag : nat) (word : list Sigma) (suffix : list Sigma)
+  (TOKEN : maximal_munch [] tag word suffix)
+  : False.
+Proof.
+  destruct TOKEN as [i r full ctx tail _ _ FULL _ _ _]. exact (LGS.maximal_nil _ _ _ _ FULL).
+Qed.
+
+Lemma lexes_functional (cs : list Sigma) (ts : list (nat * list Sigma)) (ts' : list (nat * list Sigma))
+  (LEXES : lexes cs ts)
+  (LEXES' : lexes cs ts')
+  : ts = ts'.
+Proof.
+  revert ts' LEXES'. induction LEXES as [ | cs tag word suffix ts TOKEN REST IH]; intros ts' LEXES'; inv LEXES'; try reflexivity.
+  - contradiction (maximal_nil _ _ _ TOKEN).
+  - contradiction (maximal_nil _ _ _ TOKEN).
+  - obtain (-> & -> & ->) with TOKEN TOKEN0 by maximal_unique. f_equal. now apply IH.
+Qed.
 
 End REGEX_SEMANTICS.
 

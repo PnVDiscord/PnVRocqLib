@@ -272,6 +272,29 @@ Next Obligation.
   - f_equal. erewrite le_pirrel with (LE1 := H_lt). eapply getFin_runFin_id.
 Qed.
 
+(** Every position below [n], in increasing order. *)
+Fixpoint indices (n : nat) {struct n} : list (Fin.t n) :=
+  match n with
+  | O => []
+  | S n' => FZ :: L.map FS (indices n')
+  end.
+
+#[global, refine]
+Instance Fin_isFinite {n : nat} : isFinite (Fin.t n) :=
+  { finite_hasEqDec := Fin_hasEqDec
+  ; finite_enumeration := indices n
+  }.
+Proof.
+  - induction n as [ | n IH]; [Fin.case0 | Fin.caseS i].
+    + now left.
+    + right. now apply L.in_map.
+  - induction n as [ | n IH]; simpl; econs.
+    + rewrite L.in_map_iff. intros (i & EQ & _). discriminate.
+    + eapply L.NoDup_map_injective_on; [ | exact IH].
+      intros i i' _ _ EQ. apply evalFin_inj. apply f_equal with (f := evalFin) in EQ.
+      change (S (evalFin i) = S (evalFin i')) in EQ. now injection EQ.
+Defined.
+
 #[local] Infix "=~=" := is_similar_to.
 
 Inductive Similarity_Fin : forall n : nat, Similarity (Fin.t n) nat :=

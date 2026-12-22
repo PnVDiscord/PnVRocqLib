@@ -3,15 +3,14 @@ Require Import PnV.Prelude.Prelude.
 Require Import PnV.Prelude.X.
 Require Import PnV.Prelude.PnVTacs.
 Require Import PnV.System.Scan.
+Require Import PnV.System.AdvancedPGS.
 Require Import PnV.System.VerifiedFrontend.
 Require Import PnV.System.PGSCheckpointExpected.
 Require Import PnV.System.PGSCheckpointViability.
 Require Import PnV.System.PGSCheckpointLanguage.
 Require Import PnV.System.PGSCheckpointDiagnostics.
 
-Module CompiledDiagnostics (Input : FrontendInput) (Artifacts : FrontendArtifacts Input).
-
-Module Core := CompiledFrontend Input Artifacts.
+Module CompiledDiagnostics (Input : FrontendInput) (Artifacts : FrontendArtifacts Input) (Core : CompiledInterface PlainBackend Input Input Artifacts).
 
 Module Source.
 
@@ -41,6 +40,23 @@ Definition line_column (cs : list ascii) (offset : nat) : nat * nat :=
   let step := fun '(line, column) => fun c => if Ascii.eqb c (ascii_of_nat 10) then (S line, 1) else (line, S column) in
   L.fold_left step (L.firstn offset cs) (1, 1).
 
+(** A line feed starts a new line. Count columns in bytes, with
+    one-based coordinates and offsets clamped to the source length. *)
+Fixpoint width (reversed : list ascii) {struct reversed} : nat :=
+  match reversed with
+  | [] => 0
+  | c :: rest => if Ascii.eqb c (ascii_of_nat 10) then 0 else S (width rest)
+  end.
+
+Theorem line_column_spec (cs : list ascii) (offset : nat)
+  : let before := L.firstn offset cs in line_column cs offset = (S (length (L.filter (fun c => Ascii.eqb c (ascii_of_nat 10)) before)), S (width (L.rev before))).
+Proof.
+  unfold line_column. generalize (L.firstn offset cs). intros before.
+  induction before as [ | c before IH] using L.rev_ind; [reflexivity | ].
+  rewrite L.fold_left_app, IH, L.filter_app, L.length_app, L.rev_app_distr.
+  cbn [L.fold_left L.rev L.app L.filter width]. destruct (Ascii.eqb c (ascii_of_nat 10)); simpl; f_equal; lia.
+Qed.
+
 Variant LocatedFailure : Type :=
   | LexicalFailureAt (offset : nat)
   | ClassificationFailureAt (p : position) (lexeme : Core.Generator.Lexeme)
@@ -48,9 +64,9 @@ Variant LocatedFailure : Type :=
 
 Definition erase_location (result : LocatedFailure + raw_parse_tree N T) : Core.Generator.Failure + raw_parse_tree N T :=
   match result with
-  | inl (LexicalFailureAt _) => inl Core.Generator.LexicalFailure
-  | inl (ClassificationFailureAt _ _) => inl Core.Generator.ClassificationFailure
-  | inl (SyntaxFailureAt _ info) => inl (Core.Generator.SyntaxFailure info.(details).(failure_error))
+  | inl (LexicalFailureAt _) => inl LexicalFailure
+  | inl (ClassificationFailureAt _ _) => inl ClassificationFailure
+  | inl (SyntaxFailureAt _ info) => inl (SyntaxFailure info.(details).(failure_error))
   | inr tau => inr tau
   end.
 
@@ -87,6 +103,16 @@ Proof.
     inv ERROR. obtain (before & after & -> & -> & BAD & OK) with MORE by IH.
     exists (entry :: before), after. splits; try reflexivity; [exact BAD | ]. econs; [congruence | exact OK].
   - inv ERROR. exists [], rest. splits; try reflexivity; [exact TOKEN | econs].
+Qed.
+
+Lemma classification_failure_first (p : position) (before : list Core.Generator.Lexeme) (lexeme : Core.Generator.Lexeme) (after : list Core.Generator.Lexeme)
+  (BAD : classify lexeme = None)
+  (OK : L.Forall (fun entry => (classify entry ≠ None)%type) before)
+  : located_convert p (before ++ lexeme :: after) = inl (L.fold_left advance before p, lexeme).
+Proof.
+  revert p. induction OK as [ | entry before GOOD OK IH]; intros p.
+  - simpl. now rewrite BAD.
+  - cbn [L.app located_convert L.fold_left]. destruct (classify entry); [now rewrite IH | contradiction].
 Qed.
 
 Definition origin (cs : list ascii) (lexemes : list Core.Generator.Lexeme) (ts : list (T * position)) (index : nat) : position :=
@@ -167,7 +193,7 @@ Definition run_located (prepared : Core.Generator.PreparedFrontend) (cs : list a
   finish prepared.(Core.Generator.parser) cs (LGS.scan_until prepared.(Core.Generator.lexer) cs).
 
 Lemma report_erases (prepared : Core.Generator.PreparedFrontend) (cs : list ascii) (lexemes : list Core.Generator.Lexeme)
-  : erase_location (report prepared.(Core.Generator.parser) cs lexemes) = match Core.Generator.convert lexemes with None => inl Core.Generator.ClassificationFailure | Some x => either (fun error => inl (Core.Generator.SyntaxFailure error)) inr (PGS.run prepared.(Core.Generator.parser) x) end.
+  : erase_location (report prepared.(Core.Generator.parser) cs lexemes) = match Core.Generator.convert lexemes with None => inl ClassificationFailure | Some x => either (fun error => inl (SyntaxFailure error)) inr (PGS.run prepared.(Core.Generator.parser) x) end.
 Proof.
   unfold report. rewrite <- located_convert_erases with (p := initial).
   destruct (located_convert initial lexemes) as [[p lexeme] | ts]; [reflexivity | ].
@@ -180,7 +206,7 @@ Qed.
 Theorem run_located_erases (prepared : Core.Generator.PreparedFrontend) (cs : list ascii)
   : erase_location (run_located prepared cs) = Core.Generator.run prepared cs.
 Proof.
-  unfold run_located, finish, Core.Generator.run, Core.Generator.run_using. rewrite LGS.scan_all_until.
+  unfold run_located, finish, Core.Generator.run, Core.Generator.run_using, PlainBackend.scan, PlainScanner.scan. rewrite LGS.scan_all_until.
   destruct (LGS.scan_until prepared.(Core.Generator.lexer) cs) as [lexemes [ | c rest]]; [apply report_erases | reflexivity].
 Qed.
 
@@ -201,6 +227,22 @@ Proof.
     assert (SCAN : LGS.scan_until prepared.(Core.Generator.lexer) cs = (lexemes, rest)).
     { rewrite CORRECT. now split; [ | right]. }
     rewrite SCAN. destruct BAD as [NONEMPTY _]. destruct rest; [contradiction | reflexivity].
+Qed.
+
+Theorem classification_failure_at_iff (prepared : Core.Generator.PreparedFrontend) (cs : list ascii) (p : position) (lexeme : Core.Generator.Lexeme)
+  : run_located prepared cs = inl (ClassificationFailureAt p lexeme) <-> exists before, exists after, LGS.lexes rules cs (before ++ lexeme :: after) /\ p = mkPosition (length before) (length (L.concat (L.map snd before))) /\ classify lexeme = None /\ L.Forall (fun entry => (classify entry ≠ None)%type) before.
+Proof.
+  unfold run_located, finish. split.
+  - destruct (LGS.scan_until prepared.(Core.Generator.lexer) cs) as [lexemes [ | c rest]] eqn: SCAN; [ | discriminate].
+    cbn [L.null]. unfold report. destruct (located_convert initial lexemes) as [[p' lexeme'] | ts] eqn: FAIL.
+    + intros ERROR. inv ERROR. obtain (before & after & EQ & POS & BAD & OK) with FAIL by classification_failure_spec.
+      exists before, after. rewrite advance_prefix in POS. splits; try assumption.
+      rewrite <- EQ, <- Core.Generator.lex_correct with (prepared := prepared). now rewrite LGS.scan_all_scan_until.
+    + destruct (run_with_expected grammar prepared.(Core.Generator.parser) (L.map fst ts)); discriminate.
+  - intros (before & after & TOKENS & -> & BAD & OK).
+    rewrite <- Core.Generator.lex_correct with (prepared := prepared), LGS.scan_all_scan_until in TOKENS.
+    rewrite TOKENS. cbn [L.null]. unfold report.
+    rewrite classification_failure_first, advance_prefix by assumption. reflexivity.
 Qed.
 
 (** This origin theorem does not need a conflict-free grammar. It
@@ -226,19 +268,41 @@ Proof.
       pose proof (f_equal (@length T) DECOMPOSE) as SIZE. rewrite L.length_app, L.length_map in SIZE. lia.
 Qed.
 
-(** Soundness needs no conflict freedom: the consumed tokens form a viable
-    prefix, each reported terminal extends it to one, and a reported EOF
-    makes it a sentence. *)
+Lemma syntax_error_tokens (prepared : Core.Generator.PreparedFrontend) (cs : list ascii) (p : position) (info : SyntaxErrorInfo N T)
+  (FAIL : run_located prepared cs = inl (SyntaxFailureAt p info))
+  : exists x, Core.Generator.source_tokens cs x /\ run_with_expected grammar prepared.(Core.Generator.parser) x = inl info.
+Proof.
+  obtain (lexemes & x & LEXES & CONVERT & SYNTAX & _) with FAIL by syntax_error_position.
+  exists x. split; [ | exact SYNTAX].
+  eapply Core.Generator.source_tokens_intro; [exact LEXES | exact CONVERT].
+Qed.
+
+(** Even with conflicts, the consumed tokens form a prefix of a sentence.
+    Each reported terminal extends this prefix to another such prefix.
+    A reported EOF makes the prefix itself a sentence. *)
 Theorem syntax_error_sound (prepared : Core.Generator.PreparedFrontend) (cs : list ascii) (p : position) (info : SyntaxErrorInfo N T)
   (FAIL : run_located prepared cs = inl (SyntaxFailureAt p info))
   : exists x, Core.Generator.source_tokens cs x /\ PGSCheckpointViability.language_prefix grammar (L.firstn info.(details).(token_index) x) /\ (forall t, L.In (of_T t) info.(expected_tokens) -> PGSCheckpointViability.language_prefix grammar (L.firstn info.(details).(token_index) x ++ [t])) /\ (L.In EOF info.(expected_tokens) -> L.firstn info.(details).(token_index) x \in language grammar).
 Proof.
-  obtain (lexemes & x & LEXES & CONVERT & SYNTAX & POSITION) with FAIL by syntax_error_position.
+  obtain (x & TOKENS & SYNTAX) with FAIL by syntax_error_tokens.
   pose proof prepared.(Core.Generator.parser_generated) as BUILD.
   obtain LOCATED with SYNTAX by run_with_expected_located.
   obtain VIABLE with BUILD LOCATED by PGSCheckpointLanguage.syntax_error_viable.
   obtain [TERMINAL FINAL] with BUILD SYNTAX by expected_report_sound.
-  exists x. splits; [now eapply Core.Generator.source_tokens_intro with (lexemes := lexemes) | exact VIABLE | exact TERMINAL | exact FINAL].
+  exists x. splits; [exact TOKENS | exact VIABLE | exact TERMINAL | exact FINAL].
+Qed.
+
+(** Every terminal starting a continuation in the priority language
+    is reported. EOF is reported exactly when the consumed prefix
+    belongs to that language. *)
+Theorem syntax_error_priority (prepared : Core.Generator.PreparedFrontend) (cs : list ascii) (p : position) (info : SyntaxErrorInfo N T)
+  (FAIL : run_located prepared cs = inl (SyntaxFailureAt p info))
+  : exists x, Core.Generator.source_tokens cs x /\ (forall t, forall y, (L.firstn info.(details).(token_index) x ++ t :: y) \in AdvancedPGS.priority_language grammar -> L.In (of_T t) info.(expected_tokens)) /\ (L.In EOF info.(expected_tokens) <-> L.firstn info.(details).(token_index) x \in AdvancedPGS.priority_language grammar).
+Proof.
+  obtain (x & TOKENS & SYNTAX) with FAIL by syntax_error_tokens.
+  pose proof prepared.(Core.Generator.parser_generated) as BUILD.
+  obtain [TERMINAL FINAL] with BUILD SYNTAX by expected_report_priority.
+  exists x. splits; [exact TOKENS | exact TERMINAL | exact FINAL].
 Qed.
 
 Theorem syntax_error_prefix (prepared : Core.Generator.PreparedFrontend) (cs : list ascii) (p : position) (info : SyntaxErrorInfo N T)
@@ -246,12 +310,12 @@ Theorem syntax_error_prefix (prepared : Core.Generator.PreparedFrontend) (cs : l
   (FAIL : run_located prepared cs = inl (SyntaxFailureAt p info))
   : exists x, Core.Generator.source_tokens cs x /\ PGSCheckpointViability.language_prefix grammar (L.firstn info.(details).(token_index) x) /\ match L.nth_error x info.(details).(token_index) with Some t => ~ PGSCheckpointViability.language_prefix grammar (L.firstn (S info.(details).(token_index)) x) | None => info.(details).(token_index) = length x /\ ~ x \in language grammar end /\ (forall t, L.In (of_T t) info.(expected_tokens) <-> PGSCheckpointViability.language_prefix grammar (L.firstn info.(details).(token_index) x ++ [t])) /\ (L.In EOF info.(expected_tokens) <-> L.firstn info.(details).(token_index) x \in language grammar).
 Proof.
-  obtain (lexemes & x & LEXES & CONVERT & SYNTAX & POSITION) with FAIL by syntax_error_position.
+  obtain (x & TOKENS & SYNTAX) with FAIL by syntax_error_tokens.
   pose proof prepared.(Core.Generator.parser_generated) as BUILD.
   obtain LOCATED with SYNTAX by run_with_expected_located.
   obtain [VIABLE NEXT] with BUILD UNIQUE LOCATED by PGSCheckpointLanguage.syntax_error_earliest.
   obtain [TERMINAL FINAL] with BUILD UNIQUE SYNTAX by expected_report_exact.
-  exists x. splits; [now eapply Core.Generator.source_tokens_intro with (lexemes := lexemes) | exact VIABLE | exact NEXT | exact TERMINAL | exact FINAL].
+  exists x. splits; [exact TOKENS | exact VIABLE | exact NEXT | exact TERMINAL | exact FINAL].
 Qed.
 
 End Source.
@@ -276,6 +340,12 @@ Proof.
   rewrite run_located_spec, Source.run_located_erases. symmetry. apply Core.run_equiv.
 Qed.
 
+Corollary classification_failure_at_iff (cs : list ascii) (p : position) (lexeme : Core.Generator.Lexeme)
+  : run_located cs = inl (ClassificationFailureAt p lexeme) <-> exists before, exists after, LGS.lexes rules cs (before ++ lexeme :: after) /\ p = mkPosition (length before) (length (L.concat (L.map snd before))) /\ classify lexeme = None /\ L.Forall (fun entry => (classify entry ≠ None)%type) before.
+Proof.
+  rewrite run_located_spec. apply Source.classification_failure_at_iff.
+Qed.
+
 Corollary syntax_error_position (cs : list ascii) (p : position) (info : PGSCheckpointDiagnostics.SyntaxErrorInfo N T)
   (FAIL : run_located cs = inl (SyntaxFailureAt p info))
   : exists lexemes, exists x, LGS.lexes rules cs lexemes /\ Core.Generator.convert lexemes = Some x /\ PGSCheckpointDiagnostics.run_with_expected grammar Core.prepared_parser x = inl info /\ token_position cs lexemes x info.(PGSCheckpointDiagnostics.details).(PGSCheckpoint.token_index) p.
@@ -288,6 +358,13 @@ Corollary syntax_error_sound (cs : list ascii) (p : position) (info : PGSCheckpo
   : exists x, Core.Generator.source_tokens cs x /\ PGSCheckpointViability.language_prefix grammar (L.firstn info.(PGSCheckpointDiagnostics.details).(PGSCheckpoint.token_index) x) /\ (forall t, L.In (of_T t) info.(PGSCheckpointDiagnostics.expected_tokens) -> PGSCheckpointViability.language_prefix grammar (L.firstn info.(PGSCheckpointDiagnostics.details).(PGSCheckpoint.token_index) x ++ [t])) /\ (L.In EOF info.(PGSCheckpointDiagnostics.expected_tokens) -> L.firstn info.(PGSCheckpointDiagnostics.details).(PGSCheckpoint.token_index) x \in language grammar).
 Proof.
   rewrite run_located_spec in FAIL. exact (Source.syntax_error_sound Core.prepared_frontend cs p info FAIL).
+Qed.
+
+Corollary syntax_error_priority (cs : list ascii) (p : position) (info : PGSCheckpointDiagnostics.SyntaxErrorInfo N T)
+  (FAIL : run_located cs = inl (SyntaxFailureAt p info))
+  : exists x, Core.Generator.source_tokens cs x /\ (forall t, forall y, (L.firstn info.(PGSCheckpointDiagnostics.details).(PGSCheckpoint.token_index) x ++ t :: y) \in AdvancedPGS.priority_language grammar -> L.In (of_T t) info.(PGSCheckpointDiagnostics.expected_tokens)) /\ (L.In EOF info.(PGSCheckpointDiagnostics.expected_tokens) <-> L.firstn info.(PGSCheckpointDiagnostics.details).(PGSCheckpoint.token_index) x \in AdvancedPGS.priority_language grammar).
+Proof.
+  rewrite run_located_spec in FAIL. exact (Source.syntax_error_priority Core.prepared_frontend cs p info FAIL).
 Qed.
 
 Corollary syntax_error_prefix (cs : list ascii) (p : position) (info : PGSCheckpointDiagnostics.SyntaxErrorInfo N T)

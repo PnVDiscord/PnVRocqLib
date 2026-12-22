@@ -14,6 +14,158 @@ Require Export PnV.System.LGS.
 Require Export PnV.System.PGS.
 Require Export PnV.System.AdvancedPGS.
 
+Module Type LexerBackend.
+
+Parameter Rule : Type.
+Parameter Runtime : Type.
+Parameter prepare : list Rule -> option Runtime.
+Parameter scan : Runtime -> list ascii -> option (list (nat * list ascii)).
+Parameter lexes : list Rule -> list ascii -> list (nat * list ascii) -> Prop.
+Parameter scan_correct : forall rules : list Rule, forall r : Runtime, forall cs : list ascii, forall ts : list (nat * list ascii), prepare rules = Some r -> (scan r cs = Some ts <-> lexes rules cs ts).
+Parameter scan_rejects : forall rules : list Rule, forall r : Runtime, forall cs : list ascii, prepare rules = Some r -> (scan r cs = None <-> forall ts : list (nat * list ascii), ~ lexes rules cs ts).
+Parameter lexes_consumes : forall rules : list Rule, forall cs : list ascii, forall ts : list (nat * list ascii), lexes rules cs ts -> L.concat (L.map snd ts) = cs.
+Parameter lexes_functional : forall rules : list Rule, forall cs : list ascii, forall ts : list (nat * list ascii), forall ts' : list (nat * list ascii), lexes rules cs ts -> lexes rules cs ts' -> ts = ts'.
+
+End LexerBackend.
+
+Module Type CompilableBackend.
+
+Include LexerBackend.
+
+Parameter Table : Type.
+Parameter Compiled : Type.
+Parameter reference : Table -> Runtime.
+Parameter compile : Table -> Compiled.
+Parameter run : Compiled -> list ascii -> option (list (nat * list ascii)).
+Parameter run_spec : forall table : Table, forall data : Compiled, forall cs : list ascii, compile table = data -> run data cs = scan (reference table) cs.
+
+End CompilableBackend.
+
+(** A backend that already prepares an executable scanner needs no
+    additional compilation step. *)
+Module PreparedBackend (Backend : LexerBackend) <: CompilableBackend.
+
+Include Backend.
+
+Definition Table : Type :=
+  Runtime.
+
+Definition Compiled : Type :=
+  Runtime.
+
+Definition reference : Table -> Runtime :=
+  id.
+
+Definition compile : Table -> Compiled :=
+  id.
+
+Definition run : Compiled -> list ascii -> option (list (nat * list ascii)) :=
+  scan.
+
+Corollary run_spec (table : Table) (data : Compiled) (cs : list ascii)
+  (COMPILED : compile table = data)
+  : run data cs = scan (reference table) cs.
+Proof.
+  now subst data.
+Qed.
+
+End PreparedBackend.
+
+Module PlainScanner <: LexerBackend.
+
+#[local] Opaque LGS.prepare LGS.scan_all.
+
+Definition Rule : Type :=
+  regex ascii.
+
+Definition Runtime : Type :=
+  DFA.t nat ascii.
+
+Definition prepare : list Rule -> option Runtime :=
+  LGS.prepare_ascii.
+
+Definition scan : Runtime -> list ascii -> option (list (nat * list ascii)) :=
+  LGS.scan_all.
+
+Definition lexes : list Rule -> list ascii -> list (nat * list ascii) -> Prop :=
+  LGS.lexes.
+
+Corollary scan_correct (rules : list Rule) (r : Runtime) (cs : list ascii) (ts : list (nat * list ascii))
+  (PREPARED : prepare rules = Some r)
+  : scan r cs = Some ts <-> lexes rules cs ts.
+Proof.
+  exact (@LGS.scan_all_correct ascii LGS.ascii_hasEqDec LGS.ascii_alphabet rules r LGS.ascii_alphabet_complete PREPARED cs ts).
+Qed.
+
+Corollary scan_rejects (rules : list Rule) (r : Runtime) (cs : list ascii)
+  (PREPARED : prepare rules = Some r)
+  : scan r cs = None <-> forall ts, ~ lexes rules cs ts.
+Proof.
+  exact (@LGS.scan_all_rejects ascii LGS.ascii_hasEqDec LGS.ascii_alphabet rules r LGS.ascii_alphabet_complete PREPARED cs).
+Qed.
+
+Corollary lexes_consumes (rules : list Rule) (cs : list ascii) (ts : list (nat * list ascii))
+  (LEXES : lexes rules cs ts)
+  : L.concat (L.map snd ts) = cs.
+Proof.
+  exact (LGS.lexes_consumes rules cs ts LEXES).
+Qed.
+
+Corollary lexes_functional (rules : list Rule) (cs : list ascii) (ts : list (nat * list ascii)) (ts' : list (nat * list ascii))
+  (LEXES : lexes rules cs ts)
+  (LEXES' : lexes rules cs ts')
+  : ts = ts'.
+Proof.
+  exact (LGS.lexes_functional rules cs ts ts' LEXES LEXES').
+Qed.
+
+Definition Table : Type :=
+  DFA.Table ascii.
+
+Definition Compiled : Type :=
+  DFA.RuntimeTable.
+
+Definition reference : Table -> Runtime :=
+  DFA.table_to_dfa.
+
+Definition compile : Table -> Compiled :=
+  DFA.compile_runtime N_of_ascii.
+
+End PlainScanner.
+
+Module PlainBackend <: CompilableBackend.
+
+Include PlainScanner.
+
+Definition run : Compiled -> list ascii -> option (list (nat * list ascii)) :=
+  LGS.scan_runtime N_of_ascii.
+
+Corollary run_spec (table : Table) (data : Compiled) (cs : list ascii)
+  (COMPILED : compile table = data)
+  : run data cs = scan (reference table) cs.
+Proof.
+  exact (LGS.scan_runtime_spec N_of_ascii table data cs LGS.ascii_encode_injective COMPILED).
+Qed.
+
+End PlainBackend.
+
+(** Input supplies the grammar and classification policy. The separate
+    rule argument lets a client reuse both with a different lexer. *)
+Module Type FrontendRules (Backend : LexerBackend).
+
+Parameter rules : list Backend.Rule.
+
+End FrontendRules.
+
+Variant FrontendFailure (N : Type) (T : Type) : Type :=
+  | LexicalFailure
+  | ClassificationFailure
+  | SyntaxFailure (error : PGS.ParseError N T).
+
+#[global] Arguments LexicalFailure {N} {T}.
+#[global] Arguments ClassificationFailure {N} {T}.
+#[global] Arguments SyntaxFailure {N} {T} (error).
+
 Module Type FrontendInput.
 
 Parameter N : Type.
@@ -48,7 +200,7 @@ Instance T_hasEqDec : hasEqDec T :=
 
 End FrontendEquality.
 
-Module VerifiedFrontend (Input : FrontendInput).
+Module VerifiedFrontendOver (Backend : LexerBackend) (Input : FrontendInput) (Rules : FrontendRules Backend).
 
 Import Input.
 Import FactsAboutCFG.
@@ -84,9 +236,9 @@ Qed.
 #[projections(primitive)]
 Record PreparedFrontend : Type :=
   mk_frontend
-  { lexer : DFA.t nat ascii
+  { lexer : Backend.Runtime
   ; parser : PGS.PreparedParser N T
-  ; lexer_generated : LGS.prepare_ascii rules = Some lexer
+  ; lexer_generated : Backend.prepare Rules.rules = Some lexer
   ; parser_generated : PGS.build grammar = inr parser.(PGS.prepared_table)
   } as prepared.
 
@@ -94,7 +246,7 @@ Variant GenerationError : Type :=
   | NullableLexer
   | ParserGenerationError (error : PGS.BuildError N T).
 
-Definition assemble (lexer_result : option (DFA.t nat ascii)) (parser_result : PGS.BuildError N T + PGS.PreparedParser N T) (LEXER : LGS.prepare_ascii rules = lexer_result) (PARSER : PGS.build_prepared grammar = parser_result) : GenerationError + PreparedFrontend.
+Definition assemble (lexer_result : option Backend.Runtime) (parser_result : PGS.BuildError N T + PGS.PreparedParser N T) (LEXER : Backend.prepare Rules.rules = lexer_result) (PARSER : PGS.build_prepared grammar = parser_result) : GenerationError + PreparedFrontend.
 Proof.
   destruct lexer_result as [M | ].
   - destruct parser_result as [error | prepared].
@@ -105,9 +257,9 @@ Proof.
 Defined.
 
 Definition generate : GenerationError + PreparedFrontend :=
-  assemble (LGS.prepare_ascii rules) (PGS.build_prepared grammar) eq_refl eq_refl.
+  assemble (Backend.prepare Rules.rules) (PGS.build_prepared grammar) eq_refl eq_refl.
 
-Lemma assemble_complete (lexer_result : option (DFA.t nat ascii)) (parser_result : PGS.BuildError N T + PGS.PreparedParser N T) (LEXER : LGS.prepare_ascii rules = lexer_result) (PARSER : PGS.build_prepared grammar = parser_result) (M : DFA.t nat ascii) (parser' : PGS.PreparedParser N T)
+Lemma assemble_complete (lexer_result : option Backend.Runtime) (parser_result : PGS.BuildError N T + PGS.PreparedParser N T) (LEXER : Backend.prepare Rules.rules = lexer_result) (PARSER : PGS.build_prepared grammar = parser_result) (M : Backend.Runtime) (parser' : PGS.PreparedParser N T)
   (LEXER' : lexer_result = Some M)
   (PARSER' : parser_result = inr parser')
   : exists prepared : PreparedFrontend, assemble lexer_result parser_result LEXER PARSER = inr prepared.
@@ -125,15 +277,13 @@ Proof.
   obtain (parser' & PARSER) with NORMAL by PGS.prepare_complete.
   assert (BUILT : PGS.build_prepared grammar = inr parser').
   { unfold N_hasEqDec, T_hasEqDec in PARSER.
-    unfold PGS.build_prepared. rewrite BUILD. simpl. now rewrite PARSER.
+    unfold PGS.build_prepared, PGS.prepare_built. rewrite BUILD. simpl. now rewrite PARSER.
   }
   unfold generate. eapply assemble_complete; [exact LEXER | exact BUILT].
 Qed.
 
-Variant Failure : Type :=
-  | LexicalFailure
-  | ClassificationFailure
-  | SyntaxFailure (error : PGS.ParseError N T).
+Definition Failure : Type :=
+  FrontendFailure N T.
 
 Definition run_using (scanner : list ascii -> option (list Lexeme)) (parse : list T -> PGS.ParseError N T + raw_parse_tree N T) (cs : list ascii) : Failure + raw_parse_tree N T :=
   match scanner cs with
@@ -146,7 +296,7 @@ Definition run_using (scanner : list ascii -> option (list Lexeme)) (parse : lis
   end.
 
 Definition run (prepared : PreparedFrontend) : list ascii -> Failure + raw_parse_tree N T :=
-  run_using (LGS.scan_all prepared.(lexer)) (PGS.run prepared.(parser)).
+  run_using (Backend.scan prepared.(lexer)) (PGS.run prepared.(parser)).
 
 Definition run_string (prepared : PreparedFrontend) (source : string) : Failure + raw_parse_tree N T :=
   run prepared (list_ascii_of_string source).
@@ -161,7 +311,7 @@ Proof.
   assert (SAME : prepared.(lexer) = prepared'.(lexer)) by congruence.
   assert (SAME' : prepared.(parser).(PGS.prepared_table) = prepared'.(parser).(PGS.prepared_table)) by congruence.
   unfold run, run_using. rewrite SAME.
-  destruct (LGS.scan_all prepared'.(lexer) cs) as [lexemes | ]; [ | reflexivity].
+  destruct (Backend.scan prepared'.(lexer) cs) as [lexemes | ]; [ | reflexivity].
   destruct (convert lexemes) as [x | ]; [ | reflexivity].
   rewrite PGS.run_certificates_equal with (prepared' := prepared'.(parser)) by exact SAME'.
   reflexivity.
@@ -180,7 +330,7 @@ Qed.
     in [lexemes], even when classification omits them from the parser input. *)
 Variant source_tokens (cs : list ascii) (x : list T) : Prop :=
   | source_tokens_intro (lexemes : list Lexeme)
-    (LEXES : LGS.lexes rules cs lexemes)
+    (LEXES : Backend.lexes Rules.rules cs lexemes)
     (CLASSIFIES : convert lexemes = Some x).
 
 Variant source_parse_tree (cs : list ascii) (tau : raw_parse_tree N T) : Prop :=
@@ -194,15 +344,15 @@ Variant selected_source_parse_tree (cs : list ascii) (tau : raw_parse_tree N T) 
     (TREE : AdvancedPGS.selected_parse_tree grammar x tau).
 
 Corollary lex_correct (prepared : PreparedFrontend) (cs : list ascii) (lexemes : list Lexeme)
-  : LGS.scan_all prepared.(lexer) cs = Some lexemes <-> LGS.lexes rules cs lexemes.
+  : Backend.scan prepared.(lexer) cs = Some lexemes <-> Backend.lexes Rules.rules cs lexemes.
 Proof.
-  exact (@LGS.scan_all_correct ascii LGS.ascii_hasEqDec LGS.ascii_alphabet rules prepared.(lexer) LGS.ascii_alphabet_complete prepared.(lexer_generated) cs lexemes).
+  exact (Backend.scan_correct Rules.rules prepared.(lexer) cs lexemes prepared.(lexer_generated)).
 Qed.
 
 Corollary lex_rejects (prepared : PreparedFrontend) (cs : list ascii)
-  : LGS.scan_all prepared.(lexer) cs = None <-> forall lexemes : list Lexeme, ~ LGS.lexes rules cs lexemes.
+  : Backend.scan prepared.(lexer) cs = None <-> forall lexemes : list Lexeme, ~ Backend.lexes Rules.rules cs lexemes.
 Proof.
-  exact (@LGS.scan_all_rejects ascii LGS.ascii_hasEqDec LGS.ascii_alphabet rules prepared.(lexer) LGS.ascii_alphabet_complete prepared.(lexer_generated) cs).
+  exact (Backend.scan_rejects Rules.rules prepared.(lexer) cs prepared.(lexer_generated)).
 Qed.
 
 Lemma parse_selected_iff (prepared : PreparedFrontend) (x : list T) (tau : raw_parse_tree N T)
@@ -240,7 +390,7 @@ Theorem run_selected_iff (prepared : PreparedFrontend) (cs : list ascii) (tau : 
   : run prepared cs = inr tau <-> selected_source_parse_tree cs tau.
 Proof.
   split.
-  - unfold run, run_using. destruct (LGS.scan_all prepared.(lexer) cs) as [lexemes | ] eqn: LEXER; [ | discriminate].
+  - unfold run, run_using. destruct (Backend.scan prepared.(lexer) cs) as [lexemes | ] eqn: LEXER; [ | discriminate].
     destruct (convert lexemes) as [x | ] eqn: CLASSIFIES; [ | discriminate].
     destruct (PGS.run prepared.(parser) x) as [error | tau'] eqn: PARSER; [discriminate | ].
     intros EQ. injection EQ as <-. econs.
@@ -312,36 +462,40 @@ Proof.
   exact (prepared.(parser).(PGS.prepared_termination) x).
 Qed.
 
-End VerifiedFrontend.
+End VerifiedFrontendOver.
+
+Module VerifiedFrontend (Input : FrontendInput) := VerifiedFrontendOver PlainBackend Input Input.
 
 (** Generation supplies these finite artifacts and proofs once.  A compiled
     module only interprets the stored tables when it processes source text. *)
-Module Type FrontendArtifacts (Input : FrontendInput).
+Module Type FrontendArtifactsOver (Backend : CompilableBackend) (Input : FrontendInput) (Rules : FrontendRules Backend).
 
 Import Input.
 Import FactsAboutCFG.
 
-Parameter lexer_data : DFA.Table ascii.
-Parameter lexer_runtime_data : DFA.RuntimeTable.
-Parameter lexer_runtime_generated : DFA.compile_runtime N_of_ascii lexer_data = lexer_runtime_data.
+Parameter lexer_data : Backend.Table.
+Parameter lexer_runtime_data : Backend.Compiled.
+Parameter lexer_runtime_generated : Backend.compile lexer_data = lexer_runtime_data.
 Parameter parser_data : PGS.Parser N T.
 Parameter parser_start : nat.
 Parameter parser_starts : parser_data.(PGS.start_state) = parser_start.
 Parameter runtime_data : PGS.RuntimeTable N T.
 Parameter terminal_encoder_data : SymbolDictionary.Encoder (T_aug T).
 Parameter terminal_encoder_generated : SymbolDictionary.compile_encoder (fst (fst runtime_data)) = terminal_encoder_data.
-Parameter lexer_generated : LGS.prepare_ascii rules = Some (DFA.table_to_dfa lexer_data).
+Parameter lexer_generated : Backend.prepare Rules.rules = Some (Backend.reference lexer_data).
 Parameter parser_generated : PGS.build grammar = inr parser_data.
 Parameter runtime_generated : PGS.compile_runtime parser_data = runtime_data.
 Parameter parser_terminates : PGS.initial_termination parser_data.
 
-End FrontendArtifacts.
+End FrontendArtifactsOver.
 
-Module CompiledFrontend (Input : FrontendInput) (Artifacts : FrontendArtifacts Input).
+Module Type FrontendArtifacts (Input : FrontendInput) := FrontendArtifactsOver PlainBackend Input Input.
+
+Module Type CompiledInterface (Backend : CompilableBackend) (Input : FrontendInput) (Rules : FrontendRules Backend) (Artifacts : FrontendArtifactsOver Backend Input Rules).
 
 Import Input.
 Import FactsAboutCFG.
-Module Generator := VerifiedFrontend Input.
+Module Generator := VerifiedFrontendOver Backend Input Rules.
 Import Generator.Equality.
 #[local] Opaque PGS.run PGS.run_using PGS.run_encoded LGS.scan_all Generator.convert.
 
@@ -355,15 +509,15 @@ Definition prepared_parser : PGS.PreparedParser N T :=
   PGS.mk_prepared_cached Artifacts.parser_data Artifacts.runtime_data Artifacts.runtime_generated Artifacts.parser_terminates.
 
 Definition prepared_frontend : Generator.PreparedFrontend :=
-  Generator.mk_frontend (DFA.table_to_dfa Artifacts.lexer_data) prepared_parser Artifacts.lexer_generated Artifacts.parser_generated.
+  Generator.mk_frontend (Backend.reference Artifacts.lexer_data) prepared_parser Artifacts.lexer_generated Artifacts.parser_generated.
 
 Definition lexer : list ascii -> option (list Lexeme) :=
-  LGS.scan_runtime N_of_ascii Artifacts.lexer_runtime_data.
+  Backend.run Artifacts.lexer_runtime_data.
 
 Definition tokenize (cs : list ascii) : Failure + list T :=
   match lexer cs with
-  | None => inl Generator.LexicalFailure
-  | Some lexemes => maybe (inl Generator.ClassificationFailure) inr (Generator.convert lexemes)
+  | None => inl LexicalFailure
+  | Some lexemes => maybe (inl ClassificationFailure) inr (Generator.convert lexemes)
   end.
 
 Corollary runtime_terminates
@@ -398,7 +552,7 @@ Definition run_string (source : string) : Failure + raw_parse_tree N T :=
   run (list_ascii_of_string source).
 
 Lemma run_stages (cs : list ascii)
-  : run cs = match tokenize cs with inl error => inl error | inr x => either (fun error : PGS.ParseError N T => inl (Generator.SyntaxFailure error)) inr (parser x) end.
+  : run cs = match tokenize cs with inl error => inl error | inr x => either (fun error : PGS.ParseError N T => inl (SyntaxFailure error)) inr (parser x) end.
 Proof.
   unfold run, Generator.run_using, tokenize.
   destruct (lexer cs) as [lexemes | ]; [ | reflexivity].
@@ -415,9 +569,9 @@ Definition selected_source_parse_tree : list ascii -> raw_parse_tree N T -> Prop
   Generator.selected_source_parse_tree.
 
 Corollary lexer_equiv (cs : list ascii)
-  : lexer cs = LGS.scan_all (DFA.table_to_dfa Artifacts.lexer_data) cs.
+  : lexer cs = Backend.scan (Backend.reference Artifacts.lexer_data) cs.
 Proof.
-  eapply LGS.scan_runtime_spec; [eapply LGS.ascii_encode_injective | exact Artifacts.lexer_runtime_generated].
+  exact (Backend.run_spec Artifacts.lexer_data Artifacts.lexer_runtime_data cs Artifacts.lexer_runtime_generated).
 Qed.
 
 Lemma parser_equiv (x : list T)
@@ -431,21 +585,21 @@ Lemma run_equiv (cs : list ascii)
   : run cs = Generator.run prepared_frontend cs.
 Proof.
   unfold run, Generator.run, Generator.run_using. rewrite lexer_equiv.
-  change (Generator.run_using (LGS.scan_all (DFA.table_to_dfa Artifacts.lexer_data)) parser cs = Generator.run_using (LGS.scan_all (DFA.table_to_dfa Artifacts.lexer_data)) (PGS.run prepared_parser) cs).
+  change (Generator.run_using (Backend.scan (Backend.reference Artifacts.lexer_data)) parser cs = Generator.run_using (Backend.scan (Backend.reference Artifacts.lexer_data)) (PGS.run prepared_parser) cs).
   unfold Generator.run_using.
-  destruct (LGS.scan_all (DFA.table_to_dfa Artifacts.lexer_data) cs) as [lexemes | ]; [ | reflexivity].
+  destruct (Backend.scan (Backend.reference Artifacts.lexer_data) cs) as [lexemes | ]; [ | reflexivity].
   destruct (Generator.convert lexemes) as [x | ]; [ | reflexivity].
   now rewrite parser_equiv.
 Qed.
 
 Corollary lexer_correct (cs : list ascii) (lexemes : list Lexeme)
-  : lexer cs = Some lexemes <-> LGS.lexes rules cs lexemes.
+  : lexer cs = Some lexemes <-> Backend.lexes Rules.rules cs lexemes.
 Proof.
   rewrite lexer_equiv. exact (Generator.lex_correct prepared_frontend cs lexemes).
 Qed.
 
 Corollary lexer_rejects (cs : list ascii)
-  : lexer cs = None <-> forall lexemes : list Lexeme, ~ LGS.lexes rules cs lexemes.
+  : lexer cs = None <-> forall lexemes : list Lexeme, ~ Backend.lexes Rules.rules cs lexemes.
 Proof.
   rewrite lexer_equiv. exact (Generator.lex_rejects prepared_frontend cs).
 Qed.
@@ -581,7 +735,15 @@ Proof.
   exists prepared. split; [exact GENERATED | ]. intros cs. rewrite run_equiv. eapply RUN.
 Qed.
 
-End CompiledFrontend.
+End CompiledInterface.
+
+Module CompiledFrontendOver (Backend : CompilableBackend) (Input : FrontendInput) (Rules : FrontendRules Backend) (Artifacts : FrontendArtifactsOver Backend Input Rules).
+
+Include CompiledInterface Backend Input Rules Artifacts.
+
+End CompiledFrontendOver.
+
+Module CompiledFrontend (Input : FrontendInput) (Artifacts : FrontendArtifacts Input) := CompiledFrontendOver PlainBackend Input Input Artifacts.
 
 Module Type FrontendTokenKinds (Input : FrontendInput).
 
@@ -594,11 +756,11 @@ End FrontendTokenKinds.
 
 (** The scanner and parser still run once.  Decoration merely replaces each
     terminal leaf with its classified kind and the exact source spelling. *)
-Module TokenFrontend (Input : FrontendInput) (Artifacts : FrontendArtifacts Input) (Kinds : FrontendTokenKinds Input).
+Module Type TokensInterface (Backend : CompilableBackend) (Input : FrontendInput) (Rules : FrontendRules Backend) (Artifacts : FrontendArtifactsOver Backend Input Rules) (Kinds : FrontendTokenKinds Input).
 
 Import Input.
 Import FactsAboutCFG.
-Module Core := CompiledFrontend Input Artifacts.
+Module Core := CompiledFrontendOver Backend Input Rules Artifacts.
 Import Core.Generator.Equality.
 Import DoNotations.
 #[local] Open Scope type_scope.
@@ -659,8 +821,8 @@ Qed.
 
 Definition tokenize (cs : list ascii) : Failure + list token :=
   match lexer cs with
-  | None => inl Core.Generator.LexicalFailure
-  | Some lexemes => maybe (inl Core.Generator.ClassificationFailure) inr (convert lexemes)
+  | None => inl LexicalFailure
+  | Some lexemes => maybe (inl ClassificationFailure) inr (convert lexemes)
   end.
 
 Lemma tokenize_terminals (cs : list ascii)
@@ -674,7 +836,7 @@ Qed.
 
 Variant source_tokens (cs : list ascii) (x : list token) : Prop :=
   | source_tokens_intro (lexemes : list Core.Lexeme)
-    (LEXES : LGS.lexes rules cs lexemes)
+    (LEXES : Backend.lexes Rules.rules cs lexemes)
     (CLASSIFIES : convert lexemes = Some x).
 
 Theorem tokenize_correct (cs : list ascii) (x : list token)
@@ -805,7 +967,7 @@ Qed.
 
 Definition run (cs : list ascii) : Failure + tree := do
   'x <- tokenize cs;
-  either (fun error : PGS.ParseError N T => inl (Core.Generator.SyntaxFailure error)) inr (parser x).
+  either (fun error : PGS.ParseError N T => inl (SyntaxFailure error)) inr (parser x).
 
 Definition run_string (source : string) : Failure + tree :=
   run (list_ascii_of_string source).
@@ -956,4 +1118,31 @@ Proof.
   exact (Artifacts.parser_terminates (terminals x)).
 Qed.
 
-End TokenFrontend.
+End TokensInterface.
+
+Module TokenFrontendOver (Backend : CompilableBackend) (Input : FrontendInput) (Rules : FrontendRules Backend) (Artifacts : FrontendArtifactsOver Backend Input Rules) (Kinds : FrontendTokenKinds Input).
+
+Include TokensInterface Backend Input Rules Artifacts Kinds.
+
+End TokenFrontendOver.
+
+Module TokenFrontend (Input : FrontendInput) (Artifacts : FrontendArtifacts Input) (Kinds : FrontendTokenKinds Input) := TokenFrontendOver PlainBackend Input Input Artifacts Kinds.
+
+Module IdentityKinds (Input : FrontendInput) <: FrontendTokenKinds Input.
+
+Definition t : Type :=
+  Input.T.
+
+Definition of_terminal : Input.T -> t :=
+  id.
+
+Definition to_terminal : t -> Input.T :=
+  id.
+
+Corollary to_of_terminal (t' : Input.T)
+  : to_terminal (of_terminal t') = t'.
+Proof.
+  reflexivity.
+Qed.
+
+End IdentityKinds.

@@ -346,11 +346,7 @@ Theorem grammar_LALR1_iff_conflict_free
 Proof.
   split.
   - intros LALR q t a a' CANDIDATE CANDIDATE'.
-    assert (STATE : L.In q M.(LR0.states)).
-    { destruct CANDIDATE as [TARGET | A omega REDUCE LOOKAHEAD].
-      - eapply LR0.construct_transition_source. exact TARGET.
-      - eapply LR0.construct_reduce_source. exact REDUCE.
-    }
+    obtain [STATE _] with CANDIDATE by PGS.candidate_inside.
     obtain (gamma & SYMBOLS & PATH) with GOOD STATE by LR0.construct_reachable.
     obtain GRAMMAR with GOOD PRODUCTIVE PATH CANDIDATE by candidate_grammar.
     obtain GRAMMAR' with GOOD PRODUCTIVE PATH CANDIDATE' by candidate_grammar.
@@ -494,6 +490,13 @@ Proof.
   - now rewrite grammar_rank_erase in RANK'.
   - now rewrite grammar_rank_erase.
   - now rewrite grammar_rank_erase.
+Qed.
+
+Corollary shift_target (M : LALR1.LALR1Automaton G nat) (q : nat) (t : T_aug T) (q' : nat)
+  (CANDIDATE : PGS.candidate G M q t (PGS.Shift q'))
+  : q' = M.(LALR1.lr0).(LR0.transition) q (inr t).
+Proof.
+  now inv CANDIDATE.
 Qed.
 
 Corollary candidate_erase_injective (M : LALR1.LALR1Automaton G nat) (q : nat) (t : T_aug T) (a : PGS.action N T) (a' : PGS.action N T)
@@ -3581,7 +3584,7 @@ Theorem build_prepared_totality_iff (P : Parser N T)
   : (exists prepared, build_prepared G = inr prepared) <-> forall x, SN.sn (SN.step_relation (run_step P)) (run_initial P x).
 Proof.
   change ((exists prepared, build_prepared G = inr prepared) <-> initial_termination P).
-  rewrite <- prepare_initial_iff. unfold build_prepared. rewrite BUILD. simpl.
+  rewrite <- prepare_initial_iff. unfold build_prepared, prepare_built. rewrite BUILD. simpl.
   destruct (prepare P) as [prepared | ]; simpl.
   - split; intros _; exists prepared; reflexivity.
   - split; intros (prepared & EQ); discriminate.
@@ -3591,7 +3594,7 @@ Theorem build_prepared_divergence_iff (P : Parser N T)
   (BUILD : build G = inr P)
   : build_prepared G = inl UncertifiedTermination <-> exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
 Proof.
-  rewrite <- prepare_failure_iff. unfold build_prepared. rewrite BUILD. simpl.
+  rewrite <- prepare_failure_iff. unfold build_prepared, prepare_built. rewrite BUILD. simpl.
   destruct (prepare P); simpl; split; congruence.
 Qed.
 
@@ -3599,7 +3602,7 @@ Theorem build_prepared_not_sn_iff (P : Parser N T)
   (BUILD : build G = inr P)
   : build_prepared G = inl UncertifiedTermination <-> exists x, ~ SN.sn (SN.step_relation (run_step P)) (run_initial P x).
 Proof.
-  rewrite <- prepare_failure_not_sn_iff. unfold build_prepared. rewrite BUILD. simpl.
+  rewrite <- prepare_failure_not_sn_iff. unfold build_prepared, prepare_built. rewrite BUILD. simpl.
   destruct (prepare P); simpl; split; congruence.
 Qed.
 
@@ -3860,7 +3863,7 @@ Context {N : Type} {T : Type} (G : CFG.t N T) {N_isPoset : isPoset N} {T_isPoset
 
 #[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
 #[local] Abbreviation M := (LR1.construct G).
-#[local] Opaque LR1.item_states.
+#[local] Opaque LR1.item_discovery.
 
 Lemma candidate_LR1_exact (gamma : list Sigma) (t : T_aug T) (a : PGS.action N T)
   (GOOD : isCFG G)
@@ -3949,7 +3952,7 @@ Lemma LR1_shift (gamma : list Sigma) (t : T_aug T) (q : nat)
 Proof.
   obtain (GOOD & PRODUCTIVE & _) with BUILD by build_LR1_inr.
   rewrite build_LR1_action with (BUILD := BUILD) in ACTION. destruct ACTION as [IN _].
-  rewrite PGS.candidates_spec in IN. inv IN. now eapply LR1.state_snoc.
+  rewrite PGS.candidates_spec in IN. rewrite shift_target with (CANDIDATE := IN). now eapply LR1.state_snoc.
 Qed.
 
 Lemma LR1_goto (alpha : list Sigma) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
@@ -4098,7 +4101,7 @@ Section LR1_GENERATOR.
 
 Context {N : Type} {T : Type} (G : CFG.t N T) {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
-#[local] Opaque LR1.item_states.
+#[local] Opaque LR1.item_discovery.
 
 Lemma lr1_stack_sn (P : PGS.Parser N T) (c : raw_parse_forest N T * list T)
   (BUILD : build_LR1 G = inr P)
@@ -4132,7 +4135,7 @@ Proof.
   obtain (P & BUILD) with GOOD PRODUCTIVE UNIQUE by build_LR1_conflict_free.
   obtain NORMAL with BUILD LR by build_LR1_initial_sn.
   obtain (prepared & PREPARED) with NORMAL by PGS.prepare_complete.
-  exists prepared. unfold build_prepared_LR1. rewrite BUILD. simpl. now rewrite PREPARED.
+  exists prepared. unfold build_prepared_LR1, prepare_built. rewrite BUILD. simpl. now rewrite PREPARED.
 Qed.
 
 Theorem lr1_generator_correct

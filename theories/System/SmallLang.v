@@ -27,6 +27,19 @@ Definition state : Type :=
 Definition update : ivar -> Z -> state -> state :=
   @upd_env L_Z Z_structure.
 
+Corollary update_same (z : ivar) (n : Z) (rho : state)
+  : update z n rho z = n.
+Proof.
+  unfold update, upd_env. destruct (B.decide (z = z)); congruence.
+Qed.
+
+Corollary update_other (z : ivar) (n : Z) (rho : state) (x : ivar)
+  (NE : x ≠ z)
+  : update z n rho x = rho x.
+Proof.
+  unfold update, upd_env. destruct (B.decide (x = z)); congruence.
+Qed.
+
 Inductive aexp : Set :=
   | AAdd (e : aexp) (e' : aexp)
   | ASub (e : aexp) (e' : aexp)
@@ -202,6 +215,27 @@ Proof.
   - tauto.
 Qed.
 
+Corollary holds_bot_false (rho : state)
+  : holds rho (@Bot_frm L_Z) <-> False.
+Proof.
+  split; [ | contradiction]. intros H. apply H. intros d. reflexivity.
+Qed.
+
+Lemma holds_fresh_update (z : ivar) (n : Z) (rho : state) (phi : frm L_Z)
+  (FRESH : ~ List.In z (fvs_frm phi))
+  : holds (update z n rho) phi <-> holds rho phi.
+Proof.
+  rewrite fv_is_free_in_frm in FRESH.
+  symmetry. apply not_free_no_effect_on_interpret_frm. now destruct (is_free_in_frm z phi).
+Qed.
+
+Corollary beval_fresh_update (z : ivar) (n : Z) (rho : state) (b : bexp)
+  (FRESH : ~ List.In z (fvs_frm (tr_bexp b)))
+  : beval (update z n rho) b <-> beval rho b.
+Proof.
+  rewrite <- !holds_tr_bexp. now apply holds_fresh_update.
+Qed.
+
 Definition assign_subst (x : ivar) (e : aexp) : frm L_Z -> frm L_Z :=
   subst_frm (one_subst x (tr_aexp e)).
 
@@ -269,6 +303,29 @@ Fixpoint writes (C : cmd) {struct C} : list ivar :=
   | CWhile _ C1 => writes C1
   | CSkip => []
   end.
+
+Lemma writes_in_vars (C : cmd)
+  : List.incl (writes C) (vars C).
+Proof.
+  induction C; simpl; intros y IN.
+  - rewrite List.in_app_iff in *. destruct IN as [LEFT | RIGHT].
+    + left. now apply IHC1.
+    + right. now apply IHC2.
+  - simpl in IN. destruct IN as [EQ | []]. now subst y; left.
+  - rewrite List.in_app_iff in IN. apply List.in_or_app. right. apply List.in_or_app.
+    destruct IN as [LEFT | RIGHT].
+    + left. now apply IHC1.
+    + right. now apply IHC2.
+  - apply List.in_or_app. right. now apply IHC.
+  - contradiction.
+Qed.
+
+Corollary not_in_writes (z : ivar) (C : cmd)
+  (FC : ~ List.In z (vars C))
+  : ~ List.In z (writes C).
+Proof.
+  intros IN. now apply FC, writes_in_vars.
+Qed.
 
 Definition agree (xs : list ivar) (rho : state) (rho' : state) : Prop :=
   forall x, List.In x xs -> rho x = rho' x.
@@ -1096,6 +1153,15 @@ Proof.
   unfold guard. rewrite rename_frm with (s := s) by assumption. apply holds_tr_bexp.
 Qed.
 
+Definition nonnegative (z : ivar) : frm L_Z :=
+  ZLe (ZLit 0) (Var_trm z).
+
+Corollary holds_nonnegative (z : ivar) (rho : state)
+  : holds rho (nonnegative z) <-> (0 <= rho z)%Z.
+Proof.
+  reflexivity.
+Qed.
+
 Section ROWS.
 
 Context (xs : list ivar) (b : bexp) (C : cmd) (R : list ivar -> list ivar -> frm L_Z).
@@ -1209,90 +1275,177 @@ Proof.
   now rewrite INLEN, OUTLEN.
 Qed.
 
-Definition run_loop (us : list ivar) (vs : list ivar) : frm L_Z :=
-  let k := S (maxs (us ++ vs)) in
-  let pos := fun x => ZLe (ZLit 0%Z) (Var_trm x) in
-  exists_block (Con_frm (Con_frm (pos k) (Con_frm (pos (S k)) (pos (S (S k))))) (loop_checks k us vs)) (fresh (us ++ vs) 3).
+Inductive loop_iterations : nat -> state -> state -> Prop :=
+  | LIzero (rho : state)
+    (EXIT : ~ beval rho b)
+    : loop_iterations 0 rho rho
+  | LIsucc (n : nat) (rho : state) (sigma : state) (tau : state)
+    (GUARD : beval rho b)
+    (BODY : exec C rho sigma)
+    (REST : loop_iterations n sigma tau)
+    : loop_iterations (S n) rho tau.
 
-Lemma loop_trace (s : state) (s' : state)
-  (RUN : exec (CWhile b C) s s')
-  : exists len, exists f : nat -> state, f 0 = s /\ f len = s' /\ ~ beval s' b /\ forall i, i < len -> beval (f i) b /\ exec C (f i) (f (S i)).
+Lemma loop_iterations_exec (n : nat) (rho : state) (tau : state)
+  (RUN : loop_iterations n rho tau)
+  : exec (CWhile b C) rho tau.
+Proof.
+  induction RUN.
+  - now apply exec_while_false.
+  - now apply exec_while_true with (sigma := sigma).
+Qed.
+
+Lemma exec_loop_iterations (rho : state) (tau : state)
+  (RUN : exec (CWhile b C) rho tau)
+  : exists n, loop_iterations n rho tau.
 Proof.
   remember (CWhile b C) as W eqn: EQ. induction RUN; inv EQ.
-  - obtain (len & f & START & LAST & EXIT & STEP) with * by IHRUN2.
-    exists (S len), (fun i => match i with 0 => rho | S j => f j end).
+  - obtain (n & REST) with * by IHRUN2. exists (S n). now apply LIsucc with (sigma := sigma).
+  - exists 0. now apply LIzero.
+Qed.
+
+Variant count_reach (len : nat) (s : state) (ns : list Z) : Prop :=
+  | count_reach_intro (t : state)
+    (RUN : loop_iterations len s t)
+    (OUT : read xs t = ns)
+    : count_reach len s ns.
+
+Lemma counted_loop_trace (len : nat) (s : state) (t : state)
+  (RUN : loop_iterations len s t)
+  : exists f : nat -> state, f 0 = s /\ f len = t /\ ~ beval t b /\ forall i, i < len -> beval (f i) b /\ exec C (f i) (f (S i)).
+Proof.
+  induction RUN as [rho EXIT | n rho sigma tau GUARD BODY REST IH].
+  - exists (fun _ => rho). repeat split; auto. all: lia.
+  - destruct IH as (f & START & LAST & EXIT & STEP).
+    exists (fun i => match i with 0 => rho | S j => f j end).
     splits; [reflexivity | exact LAST | exact EXIT | ].
     intros [ | i] LT.
     + simpl. now rewrite START.
     + apply STEP. lia.
-  - exists 0, (fun _ => rho). repeat split; auto. all: lia.
 Qed.
 
-Lemma decode_loop (m : Z) (n : Z) (len : nat) (s : state)
+Lemma decode_counted_loop (m : Z) (n : Z) (len : nat) (s : state)
   (INPUT : read xs s = decode m n 0 l)
-  (EXIT : forall s', read xs s' = decode m n len l -> ~ beval s' b)
+  (EXIT : forall t, read xs t = decode m n len l -> ~ beval t b)
   (STEPS : forall i, i < len -> adjacent m n i)
-  : ~ ~ Reach xs (CWhile b C) s (decode m n len l).
+  : ~ ~ count_reach len s (decode m n len l).
 Proof.
-  assert (ALL : forall r, forall i, forall t, i + r = len -> read xs t = decode m n i l -> ~ ~ Reach xs (CWhile b C) t (decode m n len l)).
+  assert (ALL : forall r, forall i, forall t, i + r = len -> read xs t = decode m n i l -> ~ ~ count_reach r t (decode m n len l)).
   { induction r as [ | r IH]; intros i t EQ READ NO.
-    - replace i with len in READ by lia. apply NO. exists t; [ | exact READ]. now apply exec_while_false, EXIT.
-    - assert (LT : i < len) by lia. obtain (TRUE & BODY) with LT READ by STEPS.
-      apply BODY. intros [u RUN NEXT]. assert (EQ' : S i + r = len) by lia.
-      apply IH with (i := S i) (t := u); [exact EQ' | exact NEXT | ]. intros [v REST LAST]. apply NO. exists v; [now apply exec_while_true with (sigma := u) | exact LAST].
+    - replace i with len in READ by lia. apply NO. exists t; [now apply LIzero, EXIT | exact READ].
+    - assert (LT : i < len) by lia. obtain (GUARD & BODY) with LT READ by STEPS.
+      apply BODY. intros [u RUN NEXT].
+      apply IH with (i := S i) (t := u); [lia | exact NEXT | ].
+      intros [v REST LAST]. apply NO. exists v; [now apply LIsucc with (sigma := u) | exact LAST].
   }
   now apply ALL with (i := 0) (r := len).
 Qed.
 
-Lemma encode_loop (s : state) (s' : state)
+Lemma encode_counted_loop (len : nat) (s : state) (t : state)
   (INCL : List.incl (vars C) xs)
-  (RUN : exec (CWhile b C) s s')
-  : exists len, exists m, exists n, (0 <= m)%Z /\ (0 <= n)%Z /\ read xs s = decode m n 0 l /\ read xs s' = decode m n len l /\ ~ beval s' b /\ forall i, i < len -> adjacent m n i.
+  (RUN : loop_iterations len s t)
+  : exists m, exists n, (0 <= m)%Z /\ (0 <= n)%Z /\ read xs s = decode m n 0 l /\ read xs t = decode m n len l /\ ~ beval t b /\ forall i, i < len -> adjacent m n i.
 Proof.
-  obtain (len & f & START & LAST & EXIT & STEP) with RUN by loop_trace.
+  obtain (f & START & LAST & EXIT & STEP) with RUN by counted_loop_trace.
   pose proof (encode_trace (fun j => read xs (f j)) len l (fun j => read_length xs (f j))) as (m & n & M & N & CODE).
-  exists len, m, n. splits; [exact M | exact N | now rewrite CODE, START by lia | now rewrite CODE, LAST by lia | exact EXIT | ].
-  intros i LT t EQ. rewrite CODE in EQ |- * by lia.
-  assert (AGREE : agree xs (f i) t) by now rewrite <- read_agree.
-  obtain (TRUE & BODY) with LT by STEP.
+  exists m, n. splits; [exact M | exact N | now rewrite CODE, START by lia | now rewrite CODE, LAST by lia | exact EXIT | ].
+  intros i LT u EQ. rewrite CODE in EQ |- * by lia.
+  assert (AGREE : agree xs (f i) u) by now rewrite <- read_agree.
+  obtain (GUARD & BODY) with LT by STEP.
   split; [now rewrite <- beval_agree with (xs := xs) (rho := f i) | ].
-  obtain (u & RUN' & EQ') with INCL AGREE BODY by exec_agree.
-  intros NO. apply NO. exists u; [exact RUN' | ]. symmetry. now rewrite read_agree.
+  obtain (v & RUN' & EQ') with INCL AGREE BODY by exec_agree.
+  intros NO. apply NO. exists v; [exact RUN' | ]. symmetry. now rewrite read_agree.
 Qed.
+
+(** A count observation adds a single equality to the same trace formula.
+    Without one the fresh variables and the formula reduce to the original run_loop. *)
+Definition trace_vars (kp : option ivar) (us : list ivar) (vs : list ivar) : list ivar :=
+  us ++ match kp with Some z => vs ++ [z] | None => vs end.
+
+Definition time_check (kp : option ivar) (k : ivar) (phi : frm L_Z) : frm L_Z :=
+  match kp with Some z => Con_frm (Eqn_frm (Var_trm k) (Var_trm z)) phi | None => phi end.
+
+Definition time_matches (kp : option ivar) (rho : state) (len : nat) : Prop :=
+  match kp with Some z => rho z = Z.of_nat len | None => True end.
+
+Definition run_with_time (kp : option ivar) (us : list ivar) (vs : list ivar) : frm L_Z :=
+  let used := trace_vars kp us vs in
+  let k := S (maxs used) in
+  let check := Con_frm (Con_frm (nonnegative k) (Con_frm (nonnegative (S k)) (nonnegative (S (S k))))) (loop_checks k us vs) in
+  exists_block (time_check kp k check) (fresh used 3).
+
+Lemma run_with_time_spec (kp : option ivar) (us : list ivar) (vs : list ivar) (rho : state) (s : state)
+  (INCL : List.incl (vars C) xs)
+  (INLEN : List.length us = l)
+  (OUTLEN : List.length vs = l)
+  (INPUT : read us rho = read xs s)
+  : holds rho (run_with_time kp us vs) <-> ~ ~ (exists len, time_matches kp rho len /\ count_reach len s (read vs rho)).
+Proof.
+  unfold run_with_time. set (used := trace_vars kp us vs).
+  set (k := S (maxs used)). set (meta := fresh used 3).
+  assert (PRESERVE : forall ns, read us (write meta ns rho) = read us rho /\ read vs (write meta ns rho) = read vs rho).
+  { intros ns. split; apply read_outside; intros x IN; apply fresh_outside; unfold used, trace_vars; destruct kp; rewrite !List.in_app_iff; tauto. }
+  assert (TIME : forall ns, forall phi, holds (write meta ns rho) (time_check kp k phi) <-> (match kp with Some z => rho z = write meta ns rho k | None => True end) /\ holds (write meta ns rho) phi).
+  { intros ns phi. destruct kp as [z | ]; [ | simpl time_check; tauto].
+    unfold time_check. rewrite holds_con. change (holds _ (Eqn_frm _ _)) with (write meta ns rho k = write meta ns rho z).
+    assert (IN : List.In z used) by now unfold used, trace_vars; rewrite !List.in_app_iff; simpl; tauto.
+    unfold meta. rewrite fresh_agree with (x := z) by exact IN. intuition congruence.
+  }
+  rewrite holds_exists_block. split.
+  - intros CODE NO. apply CODE. intros (ns & SIZE & SAT).
+    rewrite TIME, !holds_con, !holds_nonnegative in SAT. destruct SAT as (MATCH & (K & M & N) & CHECK).
+    set (eta := write meta ns rho) in *.
+    set (len := Z.to_nat (eta k)).
+    assert (EQ : eta k = Z.of_nat len) by now unfold len; lia.
+    rewrite loop_checks_spec with (len := len) (m := eta (S k)) (n := eta (S (S k))) in CHECK by easy.
+    destruct CHECK as (FIRST & LAST & EXIT & STEPS).
+    pose proof (PRESERVE ns) as (U & V). fold eta in U, V. rewrite U, INPUT in FIRST. rewrite V in LAST.
+    assert (OBS : time_matches kp rho len) by now unfold time_matches; rewrite <- EQ; exact MATCH.
+    eapply decode_counted_loop; [exact FIRST | | exact STEPS | ].
+    + intros t READ. assert (OUT : read vs eta = read xs t) by now rewrite V, LAST.
+      now rewrite <- guard_spec with (xs := xs) (us := vs) (rho := eta).
+    + intros REACH. apply NO. exists len. now rewrite LAST.
+  - intros NN NO. apply NN. intros (len & OBS & [t RUN FINAL]).
+    obtain (m & n & M & N & FIRST & LAST & EXIT & STEPS) with INCL RUN by encode_counted_loop.
+    set (ns := [Z.of_nat len; m; n]). set (eta := write meta ns rho).
+    pose proof (fresh_read rho used 3 ns eq_refl) as VALUES.
+    change ([eta k; eta (S k); eta (S (S k))] = [Z.of_nat len; m; n]) in VALUES.
+    injection VALUES as EK EM EN. pose proof (PRESERVE ns) as (U & V). fold eta in U, V.
+    assert (OUT : read vs eta = read xs t) by now rewrite V.
+    apply NO. exists ns. split; [reflexivity | ]. rewrite TIME, !holds_con, !holds_nonnegative. fold eta.
+    split; [now rewrite EK | ]. split; [lia | ].
+    rewrite loop_checks_spec with (len := len) (m := m) (n := n) by assumption.
+    rewrite guard_spec with (s := t) by assumption. rewrite U, INPUT, V, <- FINAL. tauto.
+Qed.
+
+Definition run_loop : list ivar -> list ivar -> frm L_Z :=
+  run_with_time None.
 
 Lemma run_loop_spec
   (INCL : List.incl (vars C) xs)
   : represents xs (CWhile b C) run_loop.
 Proof.
   intros us vs rho s INLEN OUTLEN INPUT. unfold run_loop.
-  set (k := S (maxs (us ++ vs))). set (meta := fresh (us ++ vs) 3).
-  assert (PRESERVE : forall ns, read us (write meta ns rho) = read us rho /\ read vs (write meta ns rho) = read vs rho).
-  { intros ns. split; apply read_outside; intros x IN; apply fresh_outside; rewrite List.in_app_iff; tauto. }
-  rewrite holds_exists_block. split.
-  - intros CODE NO. apply CODE. intros (ns & SIZE & SAT).
-    rewrite !holds_con in SAT. destruct SAT as ((K & M & N) & CHECK).
-    set (eta := write meta ns rho).
-    change (0 <= eta k)%Z in K. change (0 <= eta (S k))%Z in M. change (0 <= eta (S (S k)))%Z in N.
-    set (len := Z.to_nat (eta k)).
-    assert (EQ : eta k = Z.of_nat len) by now unfold len; lia.
-    rewrite loop_checks_spec with (len := len) (m := eta (S k)) (n := eta (S (S k))) in CHECK by easy.
-    destruct CHECK as (FIRST & LAST & EXIT & STEPS).
-    pose proof (PRESERVE ns) as (U & V). rewrite U, INPUT in FIRST. rewrite V in LAST. rewrite LAST in NO.
-    eapply decode_loop; [exact FIRST | | exact STEPS | exact NO].
-    intros t READ. assert (OUT : read vs eta = read xs t) by now unfold eta; rewrite V, LAST.
-    now rewrite <- guard_spec with (xs := xs) (us := vs) (rho := eta).
-  - intros EX NO. apply EX. intros [t RUN FINAL].
-    obtain (len & m & n & M & N & FIRST & LAST & EXIT & STEPS) with INCL RUN by encode_loop.
-    set (ns := [Z.of_nat len; m; n]). set (eta := write meta ns rho).
-    pose proof (fresh_read rho (us ++ vs) 3 ns eq_refl) as VALUES.
-    change ([eta k; eta (S k); eta (S (S k))] = [Z.of_nat len; m; n]) in VALUES.
-    injection VALUES as EK EM EN. pose proof (PRESERVE ns) as (U & V).
-    assert (OUT : read vs eta = read xs t) by now unfold eta; rewrite V.
-    apply NO. exists ns. split; [reflexivity | ]. rewrite !holds_con.
-    split.
-    + change ((0 <= eta k)%Z /\ (0 <= eta (S k))%Z /\ (0 <= eta (S (S k)))%Z). lia.
-    + rewrite loop_checks_spec with (len := len) (m := m) (n := n) by assumption.
-      rewrite guard_spec with (s := t) by assumption. rewrite U, INPUT, V, <- FINAL. tauto.
+  rewrite run_with_time_spec with (s := s) by assumption. split; intros NN NO; apply NN.
+  - intros (len & _ & [t ITER LAST]). apply NO. exists t; [now apply loop_iterations_exec with (n := len) | exact LAST].
+  - intros [t RUN LAST]. obtain (len & ITER) with RUN by exec_loop_iterations.
+    apply NO. exists len. split; [exact I | now exists t].
+Qed.
+
+Definition run_count_raw (us : list ivar) (vs : list ivar) (kp : ivar) : frm L_Z :=
+  run_with_time (Some kp) us vs.
+
+Lemma run_count_raw_spec (us : list ivar) (vs : list ivar) (kp : ivar) (rho : state) (s : state) (len : nat)
+  (INCL : List.incl (vars C) xs)
+  (INLEN : List.length us = l)
+  (OUTLEN : List.length vs = l)
+  (INPUT : read us rho = read xs s)
+  (TIME : rho kp = Z.of_nat len)
+  : holds rho (run_count_raw us vs kp) <-> ~ ~ count_reach len s (read vs rho).
+Proof.
+  unfold run_count_raw. rewrite run_with_time_spec with (s := s) by assumption.
+  simpl time_matches. split; intros NN NO; apply NN.
+  - intros (len' & EQ & REACH). replace len' with len in REACH by lia. contradiction.
+  - intros REACH. apply NO. now exists len.
 Qed.
 
 End ROWS.

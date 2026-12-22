@@ -8,6 +8,7 @@ Require Import PnV.Control.Monad.
 Require Import PnV.Control.Regex.
 Require Import PnV.Data.Automata.
 Require Import PnV.System.LGS.
+Require Import PnV.System.VerifiedFrontend.
 Require Import PnV.System.ExtendedLexer.
 Require Import PnV.Applications.C99.
 
@@ -77,7 +78,7 @@ Qed.
 Corollary characters_spec (codes : list nat) (xs : list ascii)
   : Re.in_regex eq xs (C99Lexical.characters codes) <-> exists c, xs = [c] /\ L.In c (L.map ascii_of_nat codes).
 Proof.
-  unfold C99Lexical.characters. rewrite <- L.map_map with (f := ascii_of_nat) (g := Re.Char). apply XRe.chars_spec.
+  apply XRe.chars_spec.
 Qed.
 
 Lemma except_spec (codes : list nat) (xs : list ascii)
@@ -120,7 +121,7 @@ Proof.
   split.
   - intros IN. unfold stars in IN. remember (Re.Star (Re.Char "*")) as e eqn: EQ.
     induction IN; inv EQ; [econs | ].
-    change (Re.in_regex eq s1 (Re.Char "*")) in H_in1. rewrite XRe.in_char in H_in1. subst s1.
+    change (Re.in_regex eq s1 (Re.Char "*")) in H_in1. rewrite in_regex_char in H_in1. subst s1.
     econs; [reflexivity | now apply IHIN0].
   - intros ALL. induction ALL as [ | c cs EQ ALL IH]; [econs | ]. subst c.
     change (Re.in_regex eq (["*"] ++ cs) stars). apply Re.in_Star_app; [now econs | exact IH].
@@ -130,7 +131,7 @@ Lemma plus_stars (cs : list ascii)
   : Re.in_regex eq cs (C99Lexical.plus (Re.Char "*")) <-> L.Forall (eq "*") cs /\ cs ≠ [].
 Proof.
   unfold C99Lexical.plus. rewrite in_regex_append. split.
-  - intros (xs & ys & -> & IN & STARS). rewrite XRe.in_char in IN. subst xs.
+  - intros (xs & ys & -> & IN & STARS). rewrite in_regex_char in IN. subst xs.
     split; [ | discriminate]. econs; [reflexivity | now rewrite <- stars_spec].
   - intros (ALL & NE). inv ALL; [contradiction | ].
     exists ["*"], l. splits; [reflexivity | now econs | ]. change (Re.in_regex eq l stars). now rewrite stars_spec.
@@ -183,7 +184,7 @@ Lemma clean_prepend (xs : list ascii) (ys : list ascii)
   (CLEAN : clean ys)
   : clean (xs ++ ys).
 Proof.
-  rewrite XRe.in_star in PIECES. destruct PIECES as (xss & -> & ALL).
+  rewrite in_regex_star in PIECES. destruct PIECES as (xss & -> & ALL).
   induction ALL as [ | xs xss PIECE ALL IH]; [exact CLEAN | ]. rewrite piece_spec in PIECE.
   destruct PIECE as (xs' & c & -> & STARS & NE & NEXT). simpl. rewrite <- !L.app_assoc.
   apply clean_stars; [exact STARS | | ].
@@ -233,8 +234,8 @@ Proof.
   - apply in_regex_empty.
   - change (Re.in_regex eq cs (Re.Append (Re.Char c) (C99Lexical.sequence (L.map Re.Char xs))) <-> cs = c :: xs).
     rewrite in_regex_append. split.
-    + intros (first & rest & -> & EQ & IN). rewrite IH in IN. rewrite XRe.in_char in EQ. now subst first rest.
-    + intros ->. exists [c], xs. rewrite XRe.in_char, IH. now splits.
+    + intros (first & rest & -> & EQ & IN). rewrite IH in IN. rewrite in_regex_char in EQ. now subst first rest.
+    + intros ->. exists [c], xs. rewrite in_regex_char, IH. now splits.
 Qed.
 
 Lemma block_comment_spec (cs : list ascii)
@@ -257,9 +258,9 @@ Proof.
 Qed.
 
 Corollary block_comment_equiv (cs : list ascii)
-  : Re.in_regex eq cs C99Lexical.block_comment <-> Re.in_regex eq cs (XRe.to_regex LGS.ascii_alphabet comment).
+  : Re.in_regex eq cs C99Lexical.block_comment <-> Re.in_regex eq cs (XReDFA.to_regex LGS.ascii_alphabet comment).
 Proof.
-  rewrite XRe.compile_correct by apply LGS.ascii_alphabet_complete. apply block_comment_spec.
+  rewrite XReDFA.compile_correct by apply LGS.ascii_alphabet_complete. apply block_comment_spec.
 Qed.
 
 End ExtendedBlockComment.
@@ -355,3 +356,118 @@ Proof.
 Qed.
 
 End UnicodeIdentifier.
+
+(** Each frontend recognizes a nonempty sequence of tokens. The common
+    grammar and classifier leave all distinctions to the lexer backend. *)
+Module TokenSequence <: FrontendInput.
+
+Definition N : Type :=
+  nat.
+
+Definition T : Type :=
+  nat.
+
+#[global]
+Instance N_isPoset : isPoset N :=
+  nat_isPoset.
+
+#[global]
+Instance T_isPoset : isPoset T :=
+  nat_isPoset.
+
+#[global]
+Instance HsOrd_N : HsOrd N :=
+  HsOrd_nat.
+
+#[global]
+Instance HsOrd_T : HsOrd T :=
+  HsOrd_nat.
+
+Definition grammar : CFG.t N T :=
+  CFG.mk N T [0] [0] [(0, [inr 0]); (0, [inr 0; inl 0])] 0 (fun _ => None) (fun _ => None).
+
+Definition rules : list (regex ascii) :=
+  [Re.Char "x"%char].
+
+Definition classify (_ : nat * list ascii) : option (list T) :=
+  Some [0].
+
+End TokenSequence.
+
+Module Intersection <: FrontendRules ExtendedBackend.
+
+Definition rules : list ExtendedBackend.Rule :=
+  [XRe.And (XRe.Union (XRe.Char "x"%char) (XRe.Char "y"%char)) (XRe.Char "x"%char)].
+
+End Intersection.
+
+Module UnicodeRuleset <: FrontendRules UnicodeBackend.
+
+Definition rules : list UnicodeBackend.Rule :=
+  [UnicodeIdentifier.ident].
+
+End UnicodeRuleset.
+
+Module BooleanFrontend := VerifiedFrontendOver ExtendedBackend TokenSequence Intersection.
+Module CommentFrontend := VerifiedFrontendOver ModalBackend TokenSequence ModalComments.
+Module GreekFrontend := VerifiedFrontendOver UnicodeBackend TokenSequence UnicodeRuleset.
+
+Module ExtendedFrontends.
+
+Import FactsAboutCFG.
+Import DoNotations.
+#[local] Open Scope monad_scope.
+
+Definition tokens {Error : Type} {Prepared : Type} (generate : Error + Prepared) (run : Prepared -> list ascii -> FrontendFailure nat nat + raw_parse_tree nat nat) (cs : list ascii) : option (FrontendFailure nat nat + list (T_aug nat)) :=
+  match generate with
+  | inl _ => None
+  | inr prepared => Some (fmap yield (run prepared cs))
+  end.
+
+Definition intersection_tags (cs : list ascii) : option (list nat) := do
+  'r <- ExtendedBackend.prepare Intersection.rules;
+  fmap (L.map fst) (ExtendedBackend.scan r cs).
+
+Example intersection_scan
+  : intersection_tags (list_ascii_of_string "xx") = Some [1; 1].
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example intersection_tokens
+  : tokens BooleanFrontend.generate BooleanFrontend.run (list_ascii_of_string "xx") = Some (inr [of_T 0; of_T 0]).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example intersection_excludes_y
+  : tokens BooleanFrontend.generate BooleanFrontend.run (list_ascii_of_string "y") = Some (inl LexicalFailure).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example nested_comment_tokens
+  : tokens CommentFrontend.generate CommentFrontend.run (list_ascii_of_string "/*/*y*/*/") = Some (inr (L.repeat (of_T 0) 5)).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example unclosed_comment
+  : tokens CommentFrontend.generate CommentFrontend.run (list_ascii_of_string "/*y") = Some (inl LexicalFailure).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example unicode_token
+  : tokens GreekFrontend.generate GreekFrontend.run UnicodeIdentifier.input = Some (inr [of_T 0]).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example empty_syntax_error
+  : exists error, tokens GreekFrontend.generate GreekFrontend.run [] = Some (inl (SyntaxFailure error)).
+Proof.
+  vm_compute. eexists. reflexivity.
+Qed.
+
+End ExtendedFrontends.

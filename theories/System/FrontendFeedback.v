@@ -14,8 +14,7 @@ Section SCAN.
 
 Context {State : Type} (runtime : DFA.RuntimeTable) (consume : State -> nat * list ascii -> State).
 
-Definition scan_one : list ascii -> option (nat * list ascii * list ascii) :=
-  LGS.scan_from_using (fun q : BinNums.N => N.eqb q 0%N) (DFA.runtime_next N_of_ascii runtime) (DFA.runtime_tag runtime) (N.of_nat runtime.(DFA.runtime_start)).
+#[local] Abbreviation scan_one := (LGS.scan_one_runtime N_of_ascii runtime).
 
 Definition scan_step (s : list ascii * State) : list ascii * State + option State :=
   if L.null (fst s) then
@@ -47,12 +46,18 @@ Defined.
 Definition stream (cs : list ascii) (s : State) : option State :=
   SN.run scan_step (cs, s) (SN.sn_intro_deferred 50 (fun _ => scan_normal (cs, s))).
 
+Corollary scan_runtime_unfold (cs : list ascii)
+  : LGS.scan_runtime N_of_ascii runtime cs = if L.null cs then Some [] else match scan_one cs with Some (tag, c :: word, suffix) => fmap (fun tokens : list (nat * list ascii) => (tag, c :: word) :: tokens) (LGS.scan_runtime N_of_ascii runtime suffix) | _ => None end.
+Proof.
+  exact (LGS.scan_all_using_unfold (fun q : BinNums.N => N.eqb q 0%N) (DFA.runtime_next N_of_ascii runtime) (DFA.runtime_tag runtime) (N.of_nat runtime.(DFA.runtime_start)) cs).
+Qed.
+
 Theorem stream_fold (cs : list ascii) (s : State)
   : stream cs s = option_map (fun lexemes => L.fold_left consume lexemes s) (LGS.scan_runtime N_of_ascii runtime cs).
 Proof.
   pose proof (SN.strict_suffix_hasSN cs) as NORMAL. revert s.
   induction NORMAL as [cs MORE IH]. intros s. unfold stream. apply SN.run_complete.
-  unfold LGS.scan_runtime. rewrite LGS.scan_all_using_unfold. fold (scan_one cs).
+  rewrite scan_runtime_unfold.
   destruct (L.null cs) eqn: EMPTY.
   - apply SN.evaluates_stop. unfold scan_step. simpl. now rewrite EMPTY.
   - destruct (scan_one cs) as [[[tag [ | c word]] suffix] | ] eqn: ONE.
@@ -62,7 +67,7 @@ Proof.
       * obtain LESS with ONE by LGS.scan_from_using_strict_suffix.
         pose proof (IH suffix LESS (consume s (tag, c :: word))) as REST.
         unfold stream in REST. rewrite SN.run_spec in REST.
-        unfold LGS.scan_runtime in REST. destruct (LGS.scan_all_using _ _ _ _ suffix); exact REST.
+        destruct (LGS.scan_runtime N_of_ascii runtime suffix); exact REST.
     + apply SN.evaluates_stop. unfold scan_step. simpl. now rewrite EMPTY, ONE.
 Qed.
 
@@ -75,12 +80,51 @@ Context {N : Type} {T : Type} {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T
 
 #[local] Abbreviation status := (PGS.ParseError N T + checkpoint N T)%type.
 
+(** The checkpoint is taken immediately after the last leaf. For the
+    empty prefix it is the initial checkpoint. In both cases the stack
+    has no reduced node at its top. *)
+Definition recentb (cp : checkpoint N T) : bool :=
+  match cp.(checkpoint_stack) with (_, PtNode _ _) :: _ => false | _ => true end.
+
+Definition recent (cp : checkpoint N T) : Prop :=
+  recentb cp = true.
+
+Definition stop_at_end (state : PGS.RunState N T) : PGS.RunState N T + checkpoint N T :=
+  if L.null state.(PGS.runner_input) then inr (save state) else either inl (fun _ => inr (save state)) (PGS.run_step P state).
+
+Lemma recent_steps (state : PGS.RunState N T) (state' : PGS.RunState N T)
+  (STEPS : rtc (SN.step_relation (PGS.run_step P)) state state')
+  (LAST : state'.(PGS.runner_input) = [] -> recent (save state'))
+  : rtc (SN.step_relation stop_at_end) state state'.
+Proof.
+  induction STEPS as [ | state' state'' STEPS IH STEP]; [econs | ].
+  unfold SN.step_relation in STEP.
+  assert (NONEMPTY : L.null state'.(PGS.runner_input) = false).
+  { rewrite PGS.parsing_step_spec in STEP. destruct STEP; [reflexivity | ].
+    destruct x; [ | reflexivity]. pose proof (LAST eq_refl) as TOP. discriminate.
+  }
+  eapply rtc_step.
+  - apply IH. intros EMPTY. rewrite EMPTY in NONEMPTY. discriminate.
+  - unfold SN.step_relation, stop_at_end. now rewrite NONEMPTY, STEP.
+Qed.
+
+Lemma recent_at_end (x : list T) (cp : checkpoint N T)
+  (REACHABLE : checkpoint_reachable P x cp)
+  (LAST : recent cp)
+  : SN.evaluates stop_at_end (PGS.run_initial P x) cp.
+Proof.
+  pose proof (REACHABLE []) as STEPS. rewrite L.app_nil_r in STEPS.
+  eapply SN.evaluates_before_steps with (x' := resume cp []).
+  - eapply recent_steps; [exact STEPS | ]. intros _. exact LAST.
+  - apply SN.evaluates_stop. reflexivity.
+Qed.
+
 (** The left branch stores a permanent error. Even if a caller goes on
     lexing, every extension still fails at exactly this error. *)
 Definition reached (x : list T) (s : status) : Prop :=
   match s with
   | inl error => forall y, SN.evaluates (PGS.run_step P) (PGS.run_initial P (x ++ y)) (inl error)
-  | inr cp => checkpoint_reachable P x cp
+  | inr cp => checkpoint_reachable P x cp /\ recent cp
   end.
 
 #[projections(primitive)]
@@ -92,11 +136,11 @@ Record cursor : Type :=
   } as cur.
 
 Definition initial : cursor :=
-  mk_cursor [] (inr (save (PGS.run_initial P []))) (checkpoint_initial P).
+  mk_cursor [] (inr (save (PGS.run_initial P []))) (conj (checkpoint_initial P) eq_refl).
 
 Definition token_step (state : PGS.RunState N T) : PGS.RunState N T + status :=
   match PGS.run_step P state with
-  | inl state' => if shifted state state' then inr (inr (save state')) else inl state'
+  | inl state' => if shift_action state' then inr (inr (save state')) else inl state'
   | inr (inl error) => inr (inl error)
   | inr (inr _) => inr (inl (PGS.InvalidAcceptance state.(PGS.runner_state)))
   end.
@@ -106,7 +150,7 @@ Proof.
   eapply SN.inverse_image_sn with (f := id); [ | exact NORMAL].
   intros state' state'' STEP. unfold SN.step_relation, token_step in STEP.
   destruct (PGS.run_step P state') as [state''' | [error | tau]] eqn: ACTION; try discriminate.
-  destruct (shifted state' state'''); [discriminate | ]. now injection STEP as <-.
+  destruct (shift_action state'''); [discriminate | ]. now injection STEP as <-.
 Defined.
 
 Lemma error_extends (state : PGS.RunState N T) (t : T) (y : list T) (error : PGS.ParseError N T)
@@ -129,8 +173,11 @@ Lemma token_step_reached (x : list T) (cp : checkpoint N T) (t : T) (state : PGS
 Proof.
   induction RUN as [state s STOP | state state' s STEP REST IH].
   - unfold token_step in STOP. destruct (PGS.run_step P state) as [state' | [error | tau]] eqn: ACTION.
-    + destruct (shifted state state') eqn: SHIFT; [ | discriminate]. injection STOP as <-.
-      eapply checkpoint_after_shift; [exact REACHABLE | exact PENDING | exact ACTION | exact SHIFT].
+    + rewrite shift_action_spec with (STEP := ACTION) in STOP. destruct (shifted state state') eqn: SHIFT; [ | discriminate]. injection STOP as <-.
+      split.
+      * eapply checkpoint_after_shift; [exact REACHABLE | exact PENDING | exact ACTION | exact SHIFT].
+      * rewrite PGS.parsing_step_spec in ACTION. destruct ACTION; [reflexivity | ].
+        unfold shifted in SHIFT. simpl in SHIFT. now rewrite Nat.ltb_irrefl in SHIFT.
     + injection STOP as <-. intros y. rewrite <- L.app_assoc. simpl.
       eapply SN.evaluates_before_steps; [apply REACHABLE | ].
       eapply SN.evaluates_before_steps with (x' := replace_input state (t :: y)).
@@ -141,7 +188,7 @@ Proof.
     + obtain INPUT with PENDING by reductions_input.
       rewrite PGS.parsing_accept_spec in ACTION. destruct ACTION. discriminate.
   - unfold token_step in STEP. destruct (PGS.run_step P state) as [state'' | [error | tau]] eqn: ACTION; try discriminate.
-    destruct (shifted state state'') eqn: SHIFT; [discriminate | ]. injection STEP as <-.
+    rewrite shift_action_spec with (STEP := ACTION) in STEP. destruct (shifted state state'') eqn: SHIFT; [discriminate | ]. injection STEP as <-.
     apply IH. eapply rtc_step; [exact PENDING | ]. econs; [exact ACTION | ].
     eapply not_shifted_same_input; [exact ACTION | exact SHIFT].
 Qed.
@@ -151,7 +198,7 @@ Context (NORMAL : PGS.initial_termination P).
 Definition next (x : list T) (s : status) (VALID : reached x s) (t : T) : status.
 Proof.
   destruct s as [error | cp]; [exact (inl error) | ].
-  exact (SN.run token_step (trial cp (of_T t)) (SN.sn_intro_deferred 50 (fun _ => token_normal _ (trial_normal P NORMAL x cp VALID (of_T t))))).
+  exact (SN.run token_step (trial cp (of_T t)) (SN.sn_intro_deferred 50 (fun _ => token_normal _ (trial_normal P NORMAL x cp (proj1 VALID) (of_T t))))).
 Defined.
 
 Lemma next_reached (x : list T) (s : status) (VALID : reached x s) (t : T)
@@ -159,7 +206,7 @@ Lemma next_reached (x : list T) (s : status) (VALID : reached x s) (t : T)
 Proof.
   destruct s as [error | cp].
   - intros y. rewrite <- L.app_assoc. apply VALID.
-  - eapply token_step_reached with (cp := cp) (state := trial cp (of_T t)); [exact VALID | econs | apply SN.run_sound].
+  - eapply token_step_reached with (cp := cp) (state := trial cp (of_T t)); [exact (proj1 VALID) | econs | apply SN.run_sound].
 Qed.
 
 Definition push (cur : cursor) (t : T) : cursor :=
@@ -168,7 +215,7 @@ Definition push (cur : cursor) (t : T) : cursor :=
 Definition finish_at (x : list T) (s : status) (VALID : reached x s) : PGS.ParseError N T + raw_parse_tree N T.
 Proof.
   destruct s as [error | cp]; [exact (inl error) | ].
-  exact (SN.run (PGS.run_step P) (resume cp []) (SN.sn_intro_deferred 50 (fun _ => trial_normal P NORMAL x cp VALID EOF))).
+  exact (SN.run (PGS.run_step P) (resume cp []) (SN.sn_intro_deferred 50 (fun _ => trial_normal P NORMAL x cp (proj1 VALID) EOF))).
 Defined.
 
 Definition finish (cur : cursor) : PGS.ParseError N T + raw_parse_tree N T :=
@@ -179,16 +226,15 @@ Lemma finish_evaluates (cur : cursor)
 Proof.
   destruct cur as [x [error | cp] VALID]; cbn [prefix].
   - rewrite <- L.app_nil_r with (l := x) at 1. apply VALID.
-  - rewrite <- L.app_nil_r with (l := x) at 1. eapply SN.evaluates_before_steps; [apply VALID | apply SN.run_sound].
+  - rewrite <- L.app_nil_r with (l := x) at 1. eapply SN.evaluates_before_steps; [exact (proj1 VALID []) | apply SN.run_sound].
 Qed.
 
 End TOKEN.
 
 End FrontendStream.
 
-Module StreamingFrontend (Input : FrontendInput) (Artifacts : FrontendArtifacts Input) (Kinds : FrontendTokenKinds Input).
+Module StreamingFrontend (Input : FrontendInput) (Artifacts : FrontendArtifacts Input) (Kinds : FrontendTokenKinds Input) (Tokens : TokensInterface PlainBackend Input Input Artifacts Kinds).
 
-Module Tokens := TokenFrontend Input Artifacts Kinds.
 Import Input.
 Import Tokens.Core.Generator.Equality.
 Import FrontendStream.
@@ -248,9 +294,9 @@ Definition consume (classify' : Classifier) (s : option State) (lexeme : Tokens.
 
 Definition result (s : option (option State)) : Tokens.Failure + Tokens.tree :=
   match s with
-  | None => inl Tokens.Core.Generator.LexicalFailure
-  | Some None => inl Tokens.Core.Generator.ClassificationFailure
-  | Some (Some s') => either (fun error => inl (Tokens.Core.Generator.SyntaxFailure error)) inr (complete s')
+  | None => inl LexicalFailure
+  | Some None => inl ClassificationFailure
+  | Some (Some s') => either (fun error => inl (SyntaxFailure error)) inr (complete s')
   end.
 
 Definition run_using (classify' : Classifier) (cs : list ascii) : Tokens.Failure + Tokens.tree :=
@@ -281,11 +327,19 @@ Proof.
     + apply consume_rejected.
 Qed.
 
+Corollary stream_lexer (cs : list ascii)
+  : LGS.scan_runtime N_of_ascii Artifacts.lexer_runtime_data cs = Tokens.Core.lexer cs.
+Proof.
+  transitivity (LGS.scan_all (DFA.table_to_dfa Artifacts.lexer_data) cs); [ | symmetry; exact (Tokens.Core.lexer_equiv cs)].
+  exact (LGS.scan_runtime_spec N_of_ascii Artifacts.lexer_data Artifacts.lexer_runtime_data cs LGS.ascii_encode_injective Artifacts.lexer_runtime_generated).
+Qed.
+
 Theorem run_stream_equiv (cs : list ascii)
   : run_stream cs = Tokens.run cs.
 Proof.
-  unfold run_stream, run_using, Tokens.run, Tokens.tokenize, Tokens.lexer, Tokens.Core.lexer.
-  rewrite stream_fold. destruct (LGS.scan_runtime N_of_ascii Artifacts.lexer_runtime_data cs) as [lexemes | ]; [ | reflexivity].
+  unfold run_stream, run_using, Tokens.run, Tokens.tokenize, Tokens.lexer.
+  rewrite stream_fold, stream_lexer.
+  destruct (Tokens.Core.lexer cs) as [lexemes | ]; [ | reflexivity].
   cbn [option_map]. rewrite consume_stateless. destruct (Tokens.convert lexemes) as [x | ]; [ | reflexivity].
   cbn [option_map result]. now rewrite complete_replay.
 Qed.
@@ -351,14 +405,17 @@ Definition default_row (row : list (T_aug T * option (PGS.action N T))) : option
   | _ => None
   end.
 
-Definition predict (q : nat) : option (T_aug T * N_aug N * list Sigma) :=
-  if no_ties then maybe None default_row (L.nth_error P.(PGS.action_rows) q) else None.
+(** The caller shares the grammar check across all predictions. *)
+Definition predict (safe : bool) (SAFE : safe = no_ties) (q : nat) : option (T_aug T * N_aug N * list Sigma) :=
+  if safe then maybe None default_row (L.nth_error P.(PGS.action_rows) q) else None.
+
+Context (safe : bool) (SAFE : safe = no_ties).
 
 Lemma predict_spec (q : nat) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
-  (DEFAULT : predict q = Some (t, A, omega))
+  (DEFAULT : predict safe SAFE q = Some (t, A, omega))
   : no_ties = true /\ (G_aug G).(CFG.production_priority) (A, omega) = None /\ forall t' : T_aug T, forall a : PGS.action N T, PGS.action_at P q t' = Some a -> a = PGS.Reduce A omega.
 Proof.
-  unfold predict in DEFAULT. destruct no_ties eqn: SAFE; [ | discriminate].
+  unfold predict in DEFAULT. rewrite SAFE in DEFAULT. destruct no_ties; [ | discriminate].
   split; [reflexivity | ]. unfold PGS.action_at, PGS.lookup_action.
   destruct (L.nth_error P.(PGS.action_rows) q) as [row | ]; [ | discriminate].
   cbn [maybe B.maybe] in DEFAULT |- *. unfold default_row in DEFAULT.
@@ -374,11 +431,11 @@ Qed.
 
 Theorem predict_candidate (q : nat) (t : T_aug T) (A : N_aug N) (omega : list Sigma) (t' : T_aug T) (a : PGS.action N T)
   (BUILD : PGS.build G = inr P)
-  (DEFAULT : predict q = Some (t, A, omega))
+  (DEFAULT : predict safe SAFE q = Some (t, A, omega))
   (CANDIDATE : PGS.candidate G M q t' a)
   : a = PGS.Reduce A omega.
 Proof.
-  obtain (SAFE & ABSENT & UNIFORM) with DEFAULT by predict_spec.
+  obtain (UNTIED & ABSENT & UNIFORM) with DEFAULT by predict_spec.
   rewrite <- PGS.candidates_spec in CANDIDATE.
   destruct (PGS.action_at P q t') as [a' | ] eqn: ACTION.
   - obtain EQ with ACTION by UNIFORM. subst a'.
@@ -388,7 +445,7 @@ Proof.
     unfold PGS.rank in RANK. rewrite ABSENT in RANK. discriminate.
   - rewrite PGS.build_no_action in ACTION by exact BUILD. destruct ACTION as [EMPTY | BLOCKED].
     + rewrite EMPTY in CANDIDATE. contradiction.
-    + contradiction (no_blocked q t' BUILD SAFE BLOCKED).
+    + contradiction (no_blocked q t' BUILD UNTIED BLOCKED).
 Qed.
 
 End ROWS.
@@ -398,13 +455,13 @@ Section DEFAULT.
 Import DoNotations.
 #[local] Open Scope monad_scope.
 
-Context {N : Type} {T : Type} {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T} (G : CFG.t N T) (P : PGS.Parser N T).
+Context {N : Type} {T : Type} {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T} (G : CFG.t N T) (P : PGS.Parser N T) (safe : bool) (SAFE : safe = no_ties G).
 #[local] Opaque predict PGS.action_at PGS.goto_at.
 
 (** This computation has no input argument. It completes the pop, goto
     and tree construction before a client supplies the next terminal. *)
 Definition speculate (cp : checkpoint N T) : option (checkpoint N T) := do
-  '(_, A, omega) <- predict G P cp.(checkpoint_state);
+  '(_, A, omega) <- predict G P safe SAFE cp.(checkpoint_state);
   '(q, taus, stack) <- PGS.pop_trees omega cp.(checkpoint_state) cp.(checkpoint_stack) [];
   let q' := PGS.goto_at P q A;
   if Nat.eqb q' 0 then None else ret (mk_checkpoint q' ((q, PtNode A taus) :: stack)).
@@ -415,7 +472,7 @@ Lemma speculate_correct (cp : checkpoint N T) (cp' : checkpoint N T) (x : list T
   : PGS.run_step P (resume cp x) = inl (resume cp' x).
 Proof.
   unfold speculate in SPECULATE.
-  destruct (predict G P cp.(checkpoint_state)) as [[[t A] omega] | ] eqn: DEFAULT; [ | discriminate].
+  destruct (predict G P safe SAFE cp.(checkpoint_state)) as [[[t A] omega] | ] eqn: DEFAULT; [ | discriminate].
   obtain (_ & _ & UNIFORM) with DEFAULT by predict_spec. obtain EQ with ACTION by UNIFORM. subst a.
   unfold PGS.run_step, PGS.run_step_using, resume. cbn [PGS.runner_state PGS.runner_stack PGS.runner_input].
   rewrite ACTION. cbn [option_map PGS.encode_action]. unfold id.
@@ -428,14 +485,14 @@ End DEFAULT.
 
 Section PREVIEW.
 
-Context {N : Type} {T : Type} {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T} (G : CFG.t N T) (P : PGS.Parser N T).
+Context {N : Type} {T : Type} {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T} (G : CFG.t N T) (P : PGS.Parser N T) (safe : bool) (SAFE : safe = no_ties G).
 #[local] Opaque PGS.action_at predict speculate.
 
 (** Preview follows a common witness column. Stopping when that column
     disappears keeps the whole chain within one fixed-lookahead SN
     certificate. The client still owns the original checkpoint. *)
 Definition preview_step (state : PGS.RunState N T) : PGS.RunState N T + checkpoint N T :=
-  match speculate G P (save state) with
+  match speculate G P safe SAFE (save state) with
   | None => inr (save state)
   | Some cp' =>
     match PGS.action_at P state.(PGS.runner_state) (PGS.input_lookahead state.(PGS.runner_input)) with
@@ -448,7 +505,7 @@ Lemma preview_step_reduces (state : PGS.RunState N T) (state' : PGS.RunState N T
   (NEXT : preview_step state = inl state')
   : reduction P state state'.
 Proof.
-  unfold preview_step in NEXT. destruct (speculate G P (save state)) as [cp' | ] eqn: SPECULATE; [ | discriminate].
+  unfold preview_step in NEXT. destruct (speculate G P safe SAFE (save state)) as [cp' | ] eqn: SPECULATE; [ | discriminate].
   destruct (PGS.action_at P _ _) as [a | ] eqn: ACTION; [ | discriminate].
   injection NEXT as <-. econs; [ | reflexivity].
   obtain STEP with SPECULATE ACTION by speculate_correct.
@@ -476,7 +533,7 @@ Definition seek (cp : checkpoint N T) (probe : T_aug T -> checkpoint N T) : list
     | None => go z'
     | Some _ =>
       let cp' := probe t in
-      match speculate G P cp' with
+      match speculate G P safe SAFE cp' with
       | None => cp'
       | Some _ => go z'
       end
@@ -484,23 +541,23 @@ Definition seek (cp : checkpoint N T) (probe : T_aug T -> checkpoint N T) : list
   end.
 
 Lemma seek_spec (cp : checkpoint N T) (probe : T_aug T -> checkpoint N T) (z : list (T_aug T))
-  : seek cp probe z = cp \/ exists t, seek cp probe z = probe t /\ speculate G P (probe t) = None.
+  : seek cp probe z = cp \/ exists t, seek cp probe z = probe t /\ speculate G P safe SAFE (probe t) = None.
 Proof.
   induction z as [ | t z IH]; [now left | ].
   cbn [seek]. destruct (PGS.action_at _ _ _); [ | exact IH].
-  destruct (speculate G P (probe t)) eqn: STOP; [exact IH | ]. right. exists t. now split.
+  destruct (speculate G P safe SAFE (probe t)) eqn: STOP; [exact IH | ]. right. exists t. now split.
 Qed.
 
 Definition preview (NORMAL : PGS.initial_termination P) (x : list T) (cp : checkpoint N T) (REACHABLE : checkpoint_reachable P x cp) : checkpoint N T :=
-  match speculate G P cp with
+  match speculate G P safe SAFE cp with
   | None => cp
   | Some _ => seek cp (preview_for NORMAL x cp REACHABLE) (terminal_symbols (G_aug G))
   end.
 
 Corollary preview_spec (NORMAL : PGS.initial_termination P) (x : list T) (cp : checkpoint N T) (REACHABLE : checkpoint_reachable P x cp)
-  : preview NORMAL x cp REACHABLE = cp \/ exists t, preview NORMAL x cp REACHABLE = preview_for NORMAL x cp REACHABLE t /\ speculate G P (preview_for NORMAL x cp REACHABLE t) = None.
+  : preview NORMAL x cp REACHABLE = cp \/ exists t, preview NORMAL x cp REACHABLE = preview_for NORMAL x cp REACHABLE t /\ speculate G P safe SAFE (preview_for NORMAL x cp REACHABLE t) = None.
 Proof.
-  unfold preview. destruct (speculate G P cp); [apply seek_spec | now left].
+  unfold preview. destruct (speculate G P safe SAFE cp); [apply seek_spec | now left].
 Qed.
 
 Lemma preview_path (state : PGS.RunState N T) (cp : checkpoint N T)
@@ -508,7 +565,7 @@ Lemma preview_path (state : PGS.RunState N T) (cp : checkpoint N T)
   : rtc (reduction P) state (resume cp state.(PGS.runner_input)).
 Proof.
   induction RUN as [state cp STOP | state state' cp STEP REST IH].
-  - unfold preview_step in STOP. destruct (speculate _ _ _) as [cp' | ].
+  - unfold preview_step in STOP. destruct (speculate G P safe SAFE _) as [cp' | ].
     + destruct (PGS.action_at _ _ _); [discriminate | ]. injection STOP as <-. rewrite resume_save. econs.
     + injection STOP as <-. rewrite resume_save. econs.
   - obtain REDUCE with STEP by preview_step_reduces. obtain INPUT with REDUCE by reduction_input.
@@ -550,10 +607,10 @@ Lemma preview_transports (state : PGS.RunState N T) (cp : checkpoint N T) (x : l
   : rtc (reduction P) (resume (save state) x) (resume cp x).
 Proof.
   induction PREVIEW as [state cp STOP | state state' cp STEP REST IH].
-  - unfold preview_step in STOP. destruct (speculate _ _ _) as [cp' | ].
+  - unfold preview_step in STOP. destruct (speculate G P safe SAFE _) as [cp' | ].
     + destruct (PGS.action_at _ _ _); [discriminate | ]. injection STOP as <-. econs.
     + injection STOP as <-. econs.
-  - unfold preview_step in STEP. destruct (speculate _ _ _) as [cp' | ] eqn: SPECULATE; [ | discriminate].
+  - unfold preview_step in STEP. destruct (speculate G P safe SAFE _) as [cp' | ] eqn: SPECULATE; [ | discriminate].
     destruct (PGS.action_at _ _ _); [ | discriminate]. injection STEP as <-.
     obtain (a' & ACTION) with RUN by success_action. obtain NEXT with SPECULATE ACTION by speculate_correct.
     eapply rtc_cons with (y := resume cp' x).
@@ -575,28 +632,28 @@ Qed.
 Lemma seek_complete (cp : checkpoint N T) (probe : T_aug T -> checkpoint N T) (z : list (T_aug T)) (t : T_aug T) (a : PGS.action N T)
   (IN : L.In t z)
   (ACTION : PGS.action_at P cp.(checkpoint_state) t = Some a)
-  (STOP : speculate G P (probe t) = None)
-  : speculate G P (seek cp probe z) = None.
+  (STOP : speculate G P safe SAFE (probe t) = None)
+  : speculate G P safe SAFE (seek cp probe z) = None.
 Proof.
   induction z as [ | t' z IH]; [contradiction | ].
   cbn [seek]. destruct IN as [-> | IN].
   - now rewrite ACTION, STOP.
   - destruct (PGS.action_at P cp.(checkpoint_state) t'); [ | now apply IH].
-    destruct (speculate G P (probe t')) eqn: FINISH; [now apply IH | exact FINISH].
+    destruct (speculate G P safe SAFE (probe t')) eqn: FINISH; [now apply IH | exact FINISH].
 Qed.
 
 Lemma preview_final (state : PGS.RunState N T) (cp : checkpoint N T) (y : list T) (tau : raw_parse_tree N T)
   (LOOK : PGS.input_lookahead state.(PGS.runner_input) = PGS.input_lookahead y)
   (PREVIEW : SN.evaluates preview_step state cp)
   (RUN : SN.evaluates (PGS.run_step P) (resume (save state) y) (inr tau))
-  : speculate G P cp = None.
+  : speculate G P safe SAFE cp = None.
 Proof.
   induction PREVIEW as [state cp STOP | state state' cp STEP REST IH].
   - obtain (a & ACTION) with RUN by success_action.
-    unfold preview_step in STOP. destruct (speculate G P (save state)) as [cp' | ] eqn: SPECULATE.
+    unfold preview_step in STOP. destruct (speculate G P safe SAFE (save state)) as [cp' | ] eqn: SPECULATE.
     + cbn [save checkpoint_state] in ACTION. rewrite LOOK, ACTION in STOP. discriminate.
     + now injection STOP as <-.
-  - unfold preview_step in STEP. destruct (speculate _ _ _) as [cp' | ] eqn: SPECULATE; [ | discriminate].
+  - unfold preview_step in STEP. destruct (speculate G P safe SAFE _) as [cp' | ] eqn: SPECULATE; [ | discriminate].
     destruct (PGS.action_at _ _ _); [ | discriminate]. injection STEP as <-.
     obtain (a' & ACTION) with RUN by success_action. obtain NEXT with SPECULATE ACTION by speculate_correct.
     apply IH; [exact LOOK | ]. eapply SN.evaluates_after_steps; [ | exact RUN]. eapply rtc_step; [econs | exact NEXT].
@@ -607,9 +664,9 @@ Qed.
 Theorem preview_complete (NORMAL : PGS.initial_termination P) (x : list T) (cp : checkpoint N T) (REACHABLE : checkpoint_reachable P x cp) (y : list T) (tau : raw_parse_tree N T)
   (BUILD : PGS.build G = inr P)
   (RUN : SN.evaluates (PGS.run_step P) (PGS.run_initial P (x ++ y)) (inr tau))
-  : speculate G P (preview NORMAL x cp REACHABLE) = None.
+  : speculate G P safe SAFE (preview NORMAL x cp REACHABLE) = None.
 Proof.
-  unfold preview. destruct (speculate G P cp) eqn: SPECULATE; [ | exact SPECULATE].
+  unfold preview. destruct (speculate G P safe SAFE cp) eqn: SPECULATE; [ | exact SPECULATE].
   pose proof (REACHABLE y) as STEPS. obtain REST with STEPS RUN by SN.evaluates_after_steps.
   obtain (a & ACTION) with REST by success_action.
   eapply seek_complete; [ | exact ACTION | ].
@@ -621,7 +678,369 @@ Proof.
     + exact REST.
 Qed.
 
+(** This inductive relation mentions neither the search over witness
+    columns nor a run of [preview]. Every intermediate row admits the
+    indicated default and the last row admits none. *)
+Inductive default_chain : checkpoint N T -> checkpoint N T -> Prop :=
+  | defaults_done (cp : checkpoint N T)
+    (EXHAUSTED : speculate G P safe SAFE cp = None)
+    : default_chain cp cp
+  | defaults_next (cp : checkpoint N T) (cp' : checkpoint N T) (cp'' : checkpoint N T)
+    (DEFAULT : speculate G P safe SAFE cp = Some cp')
+    (REST : default_chain cp' cp'')
+    : default_chain cp cp''.
+
+Corollary default_chain_exhausts (cp : checkpoint N T) (cp' : checkpoint N T)
+  (CHAIN : default_chain cp cp')
+  : speculate G P safe SAFE cp' = None.
+Proof.
+  induction CHAIN; assumption.
+Qed.
+
+Lemma default_chain_unique (cp : checkpoint N T) (cp' : checkpoint N T) (cp'' : checkpoint N T)
+  (CHAIN : default_chain cp cp')
+  (CHAIN' : default_chain cp cp'')
+  : cp' = cp''.
+Proof.
+  revert cp'' CHAIN'. induction CHAIN as [cp STOP | cp cp' cp'' STEP REST IH]; intros cp''' CHAIN'; inv CHAIN'; try congruence.
+  apply IH. congruence.
+Qed.
+
+Lemma preview_step_chain (state : PGS.RunState N T) (cp : checkpoint N T)
+  (RUN : SN.evaluates preview_step state cp)
+  (STOP : speculate G P safe SAFE cp = None)
+  : default_chain (save state) cp.
+Proof.
+  induction RUN as [state cp FINISH | state state' cp STEP REST IH].
+  - unfold preview_step in FINISH. destruct (speculate G P safe SAFE (save state)).
+    + destruct (PGS.action_at _ _ _); [discriminate | ]. injection FINISH as <-. now econs.
+    + injection FINISH as <-. now econs.
+  - unfold preview_step in STEP. destruct (speculate G P safe SAFE (save state)) as [cp' | ] eqn: DEFAULT; [ | discriminate].
+    destruct (PGS.action_at _ _ _); [ | discriminate]. injection STEP as <-.
+    eapply defaults_next; [exact DEFAULT | now apply IH].
+Qed.
+
+Theorem preview_chain (NORMAL : PGS.initial_termination P) (x : list T) (cp : checkpoint N T) (REACHABLE : checkpoint_reachable P x cp)
+  (STOP : speculate G P safe SAFE (preview NORMAL x cp REACHABLE) = None)
+  : default_chain cp (preview NORMAL x cp REACHABLE).
+Proof.
+  obtain [EQ | (t & EQ & DONE)] with NORMAL REACHABLE by preview_spec.
+  - rewrite EQ in *. now econs.
+  - rewrite EQ. eapply preview_step_chain with (state := trial cp t); [apply SN.run_sound | exact DONE].
+Qed.
+
 End PREVIEW.
+
+Section DEFAULT_BLOCK.
+
+Context {N : Type} {T : Type} {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T} (G : CFG.t N T) (P : PGS.Parser N T) (safe : bool) (SAFE : safe = no_ties G).
+
+#[local] Opaque PGS.action_at speculate.
+
+(** A block receives only a checkpoint. It performs the pops, gotos and
+    tree construction before fetching a token. The surviving columns
+    witness termination. For every other token we retain the checkpoint
+    at its first missing entry, including its original stack. *)
+#[projections(primitive)]
+Record block : Type :=
+  mk_block
+  { destination : checkpoint N T
+  ; columns : list (T_aug T)
+  ; rejected : T_aug T -> option (checkpoint N T)
+  } as d.
+
+Definition begin_block (cp : checkpoint N T) : block :=
+  mk_block cp (terminal_symbols (G_aug G)) (fun _ => None).
+
+Definition enabled (cp : checkpoint N T) (t : T_aug T) : bool :=
+  match PGS.action_at P cp.(checkpoint_state) t with Some _ => true | None => false end.
+
+Definition reject_at (d : block) (t : T_aug T) : option (checkpoint N T) :=
+  match d.(rejected) t with
+  | Some cp => Some cp
+  | None => if enabled d.(destination) t then None else Some d.(destination)
+  end.
+
+Definition continue_block (d : block) (cp : checkpoint N T) : block :=
+  mk_block cp (L.filter (enabled d.(destination)) d.(columns)) (reject_at d).
+
+Definition block_step (d : block) : block + block :=
+  if L.null d.(columns) then
+    inr d
+  else
+    match speculate G P safe SAFE d.(destination) with
+    | None => inr d
+    | Some cp => inl (continue_block d cp)
+    end.
+
+Definition trials (d : block) : Prop :=
+  forall t, L.In t d.(columns) -> SN.sn (SN.step_relation (PGS.run_step P)) (trial d.(destination) t).
+
+Lemma surviving_column (d : block) (d' : block) (t : T_aug T)
+  (STEP : block_step d = inl d')
+  (IN : L.In t d'.(columns))
+  : L.In t d.(columns) /\ PGS.run_step P (trial d.(destination) t) = inl (trial d'.(destination) t).
+Proof.
+  unfold block_step in STEP. destruct (L.null _); [discriminate | ].
+  destruct (speculate G P safe SAFE d.(destination)) as [cp | ] eqn: REDUCE; [ | discriminate].
+  injection STEP as <-. simpl in IN. rewrite L.filter_In in IN. destruct IN as (IN & YES).
+  split; [exact IN | ]. unfold enabled in YES.
+  destruct (PGS.action_at P _ t) as [a | ] eqn: ACTION; [ | discriminate].
+  apply speculate_correct with (G := G) (safe := safe) (SAFE := SAFE) (a := a); [exact REDUCE | ]. now destruct t.
+Qed.
+
+Lemma trials_next (d : block) (d' : block)
+  (STEP : block_step d = inl d')
+  (NORMAL : trials d)
+  : trials d'.
+Proof.
+  intros t IN. obtain (IN' & NEXT) with STEP IN by surviving_column.
+  exact (SN.sn_inv _ (NORMAL t IN') _ NEXT).
+Qed.
+
+(** Use the first surviving column as long as it is present. Its trial
+    strictly advances. If it disappears, the list induction applies. *)
+Lemma block_normal (z : list (T_aug T)) (d : block)
+  (SUB : L.incl d.(columns) z)
+  (NORMAL : trials d)
+  : SN.sn (SN.step_relation block_step) d.
+Proof.
+  revert d SUB NORMAL. induction z as [ | t z IH]; intros d SUB NORMAL.
+  - assert (EMPTY : d.(columns) = []).
+    { destruct d.(columns) as [ | t z]; [reflexivity | ]. exfalso. apply SUB with (a := t). now left. }
+    econs. intros d' STEP. unfold SN.step_relation, block_step in STEP. rewrite EMPTY in STEP. discriminate.
+  - assert (SMALL : forall d', L.incl d'.(columns) (t :: z) -> trials d' -> ~ L.In t d'.(columns) -> SN.sn (SN.step_relation block_step) d').
+    { intros d' SUB' NORMAL' OUT. apply IH; [ | exact NORMAL'].
+      intros t' IN. obtain [EQ | IN'] with IN by SUB'; [now subst t' | exact IN'].
+    }
+    destruct (L.in_dec (T_aug_hasEqDec (HsOrd_implies_EqDec HsOrd_T)) t d.(columns)) as [IN | OUT]; [ | now apply SMALL].
+    obtain SN_T with IN by NORMAL. remember (trial d.(destination) t) as state eqn: EQ.
+    revert d SUB NORMAL IN EQ. induction SN_T as [state _ MORE]. intros d SUB NORMAL IN EQ. subst state.
+    econs. intros d' STEP. unfold SN.step_relation in STEP.
+    assert (SUB' : L.incl d'.(columns) (t :: z)).
+    { intros t' IN'. obtain (BEFORE & _) with STEP IN' by surviving_column. now apply SUB. }
+    obtain NORMAL' with STEP NORMAL by trials_next.
+    destruct (L.in_dec (T_aug_hasEqDec (HsOrd_implies_EqDec HsOrd_T)) t d'.(columns)) as [IN' | OUT]; [ | now apply SMALL].
+    obtain (_ & NEXT) with STEP IN' by surviving_column.
+    eapply MORE; [exact NEXT | exact SUB' | exact NORMAL' | exact IN' | reflexivity].
+Qed.
+
+Definition before_fetch (cp : checkpoint N T) (NORMAL : trials (begin_block cp)) : block :=
+  SN.run block_step (begin_block cp) (SN.sn_intro_deferred 50 (fun _ => block_normal _ _ (L.incl_refl _) NORMAL)).
+
+Definition fetch (d : block) (t : T_aug T) : checkpoint N T :=
+  maybe d.(destination) id (d.(rejected) t).
+
+Definition covered (d : block) (t : T_aug T) : Prop :=
+  match d.(rejected) t with
+  | Some cp => enabled cp t = false
+  | None => L.In t d.(columns)
+  end.
+
+Lemma fetch_final (d : block) (d' : block) (t : T_aug T)
+  (LIVE : covered d t)
+  (RUN : SN.evaluates block_step d d')
+  : speculate G P safe SAFE (fetch d' t) = None \/ enabled (fetch d' t) t = false.
+Proof.
+  revert LIVE. induction RUN as [d d' STOP | d d' d'' STEP REST IH]; intros LIVE.
+  - unfold block_step in STOP. destruct (L.null d.(columns)) eqn: EMPTY.
+    + injection STOP as <-. unfold covered in LIVE. unfold fetch. rewrite L.null_spec in EMPTY.
+      destruct (d.(rejected) t); [now right | ]. rewrite EMPTY in LIVE. contradiction.
+    + destruct (speculate G P safe SAFE d.(destination)) as [cp | ] eqn: REDUCE; [discriminate | ].
+      injection STOP as <-. unfold covered in LIVE. unfold fetch.
+      destruct (d.(rejected) t); [now right | now left].
+  - apply IH. unfold block_step in STEP. destruct (L.null _); [discriminate | ].
+    destruct (speculate G P safe SAFE d.(destination)); [ | discriminate]. injection STEP as <-.
+    unfold covered in *. simpl. unfold reject_at. destruct (d.(rejected) t); [exact LIVE | ].
+    destruct (enabled d.(destination) t) eqn: YES; [now rewrite L.filter_In | exact YES].
+Qed.
+
+Corollary before_fetch_exhausts (cp : checkpoint N T) (NORMAL : trials (begin_block cp)) (t : T_aug T)
+  (IN : L.In t (terminal_symbols (G_aug G)))
+  : let cp' := fetch (before_fetch cp NORMAL) t in speculate G P safe SAFE cp' = None \/ enabled cp' t = false.
+Proof.
+  apply fetch_final with (d := begin_block cp); [exact IN | apply SN.run_sound].
+Qed.
+
+Definition at_fetch (state : located_state N T) (d : block) : located_state N T :=
+  let x := state.(current).(PGS.runner_input) in
+  mk_located_state (resume (fetch d (PGS.input_lookahead x)) x) state.(last_shift) state.(consumed).
+
+Lemma block_advances (state : located_state N T) (d : block) (d' : block)
+  (STEP : block_step d = inl d')
+  : rtc (SN.step_relation (located_step P)) (at_fetch state d) (at_fetch state d').
+Proof.
+  unfold block_step in STEP. destruct (L.null _); [discriminate | ].
+  destruct (speculate G P safe SAFE d.(destination)) as [cp | ] eqn: SPEC; [ | discriminate].
+  injection STEP as <-. unfold at_fetch, fetch. simpl. unfold reject_at.
+  set (x := state.(current).(PGS.runner_input)). destruct (d.(rejected) _) as [cp' | ]; [econs | ].
+  unfold enabled. destruct (PGS.action_at P _ _) as [a | ] eqn: ACTION; [ | econs].
+  obtain NEXT with SPEC ACTION by speculate_correct.
+  assert (SAME : (resume cp x).(PGS.runner_input) = (resume d.(destination) x).(PGS.runner_input)) by reflexivity.
+  eapply rtc_step; [econs | ]. unfold SN.step_relation, located_step. simpl.
+  rewrite NEXT, shift_action_spec with (STEP := NEXT), same_input_not_shifted with (SAME := SAME). reflexivity.
+Qed.
+
+Lemma block_refines (state : located_state N T) (d : block) (d' : block)
+  (RUN : SN.evaluates block_step d d')
+  : rtc (SN.step_relation (located_step P)) (at_fetch state d) (at_fetch state d').
+Proof.
+  induction RUN as [d d' STOP | d d' d'' STEP REST IH].
+  - unfold block_step in STOP. destruct (L.null _).
+    + injection STOP as <-. econs.
+    + destruct (speculate G P safe SAFE _); [discriminate | ]. injection STOP as <-. econs.
+  - eapply rtc_trans; [ | exact IH]. now apply block_advances.
+Qed.
+
+(** A node on top means that a reduction has already consulted the
+    current token. An empty stack or a leaf starts a fresh block. *)
+Definition waiting (state : PGS.RunState N T) : bool :=
+  FrontendStream.recentb (save state).
+
+Context (NORMAL : PGS.initial_termination P) (x : list T).
+
+Lemma waiting_trials (state : located_state N T)
+  (VALID : located_invariant P x state)
+  (WAIT : waiting state.(current) = true)
+  : trials (begin_block (save state.(current))).
+Proof.
+  destruct VALID as [y z DECOMPOSE INPUT COUNT REACHABLE PENDING].
+  assert (LAST : save state.(current) = state.(last_shift)).
+  { revert WAIT. destruct PENDING as [ | state' state'' STEPS [STEP SAME]]; [reflexivity | ].
+    obtain NO with SAME by same_input_not_shifted. rewrite <- shift_action_spec with (STEP := STEP) in NO.
+    rewrite PGS.parsing_step_spec in STEP. destruct STEP; discriminate.
+  }
+  rewrite LAST. intros t _. exact (trial_normal P NORMAL y state.(last_shift) REACHABLE t).
+Qed.
+
+Definition restart (state : located_state N T) (VALID : located_invariant P x state) : located_state N T :=
+  match Bool.bool_dec (waiting state.(current)) true with
+  | left WAIT => at_fetch state (before_fetch (save state.(current)) (waiting_trials state VALID WAIT))
+  | right _ => state
+  end.
+
+Lemma restart_refines (state : located_state N T) (VALID : located_invariant P x state)
+  : rtc (SN.step_relation (located_step P)) state (restart state VALID).
+Proof.
+  unfold restart. destruct (Bool.bool_dec _ _) as [WAIT | ]; [ | econs].
+  apply block_refines with (d := begin_block (save state.(current))). apply SN.run_sound.
+Qed.
+
+Lemma restart_valid (state : located_state N T) (VALID : located_invariant P x state)
+  : located_invariant P x (restart state VALID).
+Proof.
+  obtain STEPS with VALID by restart_refines.
+  induction STEPS as [ | state' state'' STEPS IH STEP]; [exact VALID | ].
+  exact (located_step_invariant P x state' state'' IH STEP).
+Qed.
+
+#[local] Abbreviation driver := { state : located_state N T | located_invariant P x state }.
+#[local] Abbreviation result := (failure_info N T + raw_parse_tree N T)%type.
+
+(** Keep the intermediate restart inside the opaque proof. Passing it as
+    an explicit argument would make the VM execute the block twice. *)
+Corollary package_valid (s : driver) (state : located_state N T)
+  (STEP : located_step P (restart (proj1_sig s) (proj2_sig s)) = inl state)
+  : located_invariant P x state.
+Proof.
+  exact (located_step_invariant P x _ state (restart_valid (proj1_sig s) (proj2_sig s)) STEP).
+Qed.
+
+Definition package (s : driver) (next : located_state N T + result) : located_step P (restart (proj1_sig s) (proj2_sig s)) = next -> driver + result :=
+  match next as next' return located_step P (restart (proj1_sig s) (proj2_sig s)) = next' -> driver + result with
+  | inl state => fun STEP => inl (@exist _ _ state (package_valid s state STEP))
+  | inr r => fun _ => inr r
+  end.
+
+Definition driver_step (s : driver) : driver + result :=
+  package s (located_step P (restart (proj1_sig s) (proj2_sig s))) eq_refl.
+
+Corollary package_spec (s : driver) (next : located_state N T + result) (STEP : located_step P (restart (proj1_sig s) (proj2_sig s)) = next)
+  : either (fun s' => inl (proj1_sig s')) inr (package s next STEP) = next.
+Proof.
+  destruct next; reflexivity.
+Qed.
+
+Corollary driver_step_spec (s : driver)
+  : either (fun s' => inl (proj1_sig s')) inr (driver_step s) = located_step P (restart (proj1_sig s) (proj2_sig s)).
+Proof.
+  apply package_spec.
+Qed.
+
+Definition driver_initial : driver :=
+  @exist _ _ (located_initial P x) (located_initial_invariant P x).
+
+Lemma driver_normal
+  : SN.sn (SN.step_relation driver_step) driver_initial.
+Proof.
+  eapply SN.inverse_image_sn with (R' := positive_steps (SN.step_relation (located_step P))) (f := @proj1_sig _ _).
+  - intros s s' NEXT. unfold SN.step_relation in NEXT.
+    pose proof (driver_step_spec s) as STEP. rewrite NEXT in STEP.
+    pose proof (restart_refines (proj1_sig s) (proj2_sig s)) as STEPS.
+    assert (LAST : SN.step_relation (located_step P) (restart (proj1_sig s) (proj2_sig s)) (proj1_sig s')) by exact (eq_sym STEP).
+    clear NEXT STEP. revert LAST. generalize (proj1_sig s'). clear s'.
+    induction STEPS as [ | state' state'' STEPS IH EDGE]; intros state LAST.
+    + now apply positive_steps_once.
+    + eapply positive_steps_trans; [exact (IH state'' EDGE) | now apply positive_steps_once].
+  - apply SN.positive_steps_sn, located_normal. exact (NORMAL x).
+Qed.
+
+Definition run_blocks : result :=
+  SN.run driver_step driver_initial (SN.sn_intro_deferred 50 (fun _ => driver_normal)).
+
+Lemma driver_evaluates (s : driver) (r : result)
+  (RUN : SN.evaluates driver_step s r)
+  : SN.evaluates (located_step P) (proj1_sig s) r.
+Proof.
+  induction RUN as [s r STOP | s s' r STEP REST IH].
+  - eapply SN.evaluates_before_steps; [exact (restart_refines (proj1_sig s) (proj2_sig s)) | ].
+    pose proof (driver_step_spec s) as EQ. rewrite STOP in EQ.
+    apply SN.evaluates_stop. exact (eq_sym EQ).
+  - eapply SN.evaluates_before_steps; [exact (restart_refines (proj1_sig s) (proj2_sig s)) | ].
+    pose proof (driver_step_spec s) as EQ. rewrite STEP in EQ.
+    eapply SN.evaluates_next; [exact (eq_sym EQ) | exact IH].
+Qed.
+
+Corollary run_blocks_correct
+  : run_blocks = run_located_table P NORMAL x.
+Proof.
+  symmetry. apply SN.run_complete. apply driver_evaluates with (s := driver_initial). apply SN.run_sound.
+Qed.
+
+End DEFAULT_BLOCK.
+
+#[global] Arguments block : clear implicits.
+
+Section DEFAULT_RUNNER.
+
+Context {N : Type} {T : Type} {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T} (G : CFG.t N T).
+
+Definition run_default (prepared : PGS.PreparedParser N T) : list T -> failure_info N T + raw_parse_tree N T :=
+  let safe := no_ties G in
+  run_blocks G prepared.(PGS.prepared_table) safe eq_refl prepared.(PGS.prepared_termination).
+
+Corollary run_default_correct (prepared : PGS.PreparedParser N T) (x : list T)
+  : run_default prepared x = run_located prepared x.
+Proof.
+  apply run_blocks_correct.
+Qed.
+
+Corollary run_default_token_index (prepared : PGS.PreparedParser N T) (x : list T) (info : failure_info N T) (info' : failure_info N T)
+  (DEFAULT : run_default prepared x = inl info)
+  (STANDARD : run_located prepared x = inl info')
+  : info.(token_index) = info'.(token_index).
+Proof.
+  rewrite run_default_correct, STANDARD in DEFAULT. now injection DEFAULT as <-.
+Qed.
+
+Corollary run_default_checkpoint_reachable (prepared : PGS.PreparedParser N T) (x : list T) (info : failure_info N T)
+  (FAILURE : run_default prepared x = inl info)
+  : checkpoint_reachable prepared.(PGS.prepared_table) (L.firstn info.(token_index) x) info.(failure_checkpoint).
+Proof.
+  rewrite run_default_correct in FAILURE. now apply run_located_checkpoint_reachable.
+Qed.
+
+End DEFAULT_RUNNER.
 
 Section EVENTS.
 
@@ -698,27 +1117,10 @@ Module FeedbackFrontend (Input : FrontendInput) (Artifacts : FrontendArtifacts I
 Import Input.
 Import Hooks.
 
-Module Kinds <: FrontendTokenKinds Input.
-
-Definition t : Type :=
-  T.
-
-Definition of_terminal : T -> t :=
-  id.
-
-Definition to_terminal : t -> T :=
-  id.
-
-Corollary to_of_terminal (t' : T)
-  : to_terminal (of_terminal t') = t'.
-Proof.
-  reflexivity.
-Qed.
-
-End Kinds.
-
-Module Stream := StreamingFrontend Input Artifacts Kinds.
-Import Stream.Tokens.Core.Generator.Equality.
+Module Kinds := IdentityKinds Input.
+Module Tokens := TokenFrontend Input Artifacts Kinds.
+Module Stream := StreamingFrontend Input Artifacts Kinds Tokens.
+Import Tokens.Core.Generator.Equality.
 Import FrontendStream.
 
 #[local] Abbreviation P := Artifacts.parser_data.
@@ -729,13 +1131,52 @@ Definition tree : Type :=
   TokenTree.t N (Token.t T).
 
 Definition Failure : Type :=
-  Stream.Tokens.Failure.
+  Tokens.Failure.
 
 Fixpoint visit (tau : tree) (ctx : Ctx) {struct tau} : Ctx :=
   match tau with
   | TokenTree.Leaf token => on_shift ctx token
   | TokenTree.Node A taus => on_reduce (L.fold_left (fun ctx' => fun tau' => visit tau' ctx') taus ctx) A taus
   end.
+
+(** The postorder event of a node carries its children for the
+    reduction hook. A leaf carries the original token spelling. *)
+Fixpoint events (tau : tree) : list tree :=
+  match tau with
+  | TokenTree.Leaf _ => [tau]
+  | TokenTree.Node _ taus => L.flat_map events taus ++ [tau]
+  end.
+
+Lemma events_erase (tau : tree)
+  : L.map (TokenTree.erase Token.kind) (events tau) = PGSDefault.events (TokenTree.erase Token.kind tau).
+Proof.
+  revert tau. fix IH 1. intros [token | A taus]; [reflexivity | ].
+  cbn [events TokenTree.erase PGSDefault.events]. rewrite L.map_app. f_equal.
+  induction taus as [ | tau taus MORE]; [reflexivity | ].
+  cbn [L.flat_map L.map L.concat]. rewrite L.map_app, IH, MORE. reflexivity.
+Qed.
+
+Definition event (ctx : Ctx) (tau : tree) : Ctx :=
+  match tau with
+  | TokenTree.Leaf token => on_shift ctx token
+  | TokenTree.Node A taus => on_reduce ctx A taus
+  end.
+
+Lemma visit_events (tau : tree)
+  : forall ctx, visit tau ctx = L.fold_left event (events tau) ctx.
+Proof.
+  revert tau. fix IH 1. intros [token | A taus] ctx; [reflexivity | ].
+  cbn [events visit]. rewrite L.fold_left_app. cbn [L.fold_left event]. f_equal.
+  revert ctx. induction taus as [ | tau taus MORE]; intros ctx; [reflexivity | ].
+  cbn [L.fold_left L.flat_map]. rewrite L.fold_left_app, IH, MORE. reflexivity.
+Qed.
+
+Lemma forest_events (taus : list tree) (ctx : Ctx)
+  : L.fold_left (fun ctx' => fun tau => visit tau ctx') taus ctx = L.fold_left event (L.flat_map events taus) ctx.
+Proof.
+  revert ctx. induction taus as [ | tau taus IH]; intros ctx; [reflexivity | ].
+  cbn [L.fold_left L.flat_map]. now rewrite L.fold_left_app, visit_events, IH.
+Qed.
 
 (** The stack is stored in reverse order. The synthetic root is only a
     delimiter for decoration and never generates a reduction event. *)
@@ -751,10 +1192,13 @@ Definition fold_stack (x : list (Token.t T)) (cp : checkpoint N T) : Ctx :=
   | _ => ctx0
   end.
 
+Definition safe : bool :=
+  PGSDefault.no_ties grammar.
+
 Definition context_at (x : list (Token.t T)) (cur : cursor P) : Ctx.
 Proof.
   destruct cur as [y [error | cp] VALID]; [exact ctx0 | ].
-  exact (fold_stack x (PGSDefault.preview grammar P NORMAL y cp VALID)).
+  exact (fold_stack x (PGSDefault.preview grammar P safe eq_refl NORMAL y cp (proj1 VALID))).
 Defined.
 
 Definition classify_token (ctx : Ctx) (lexeme : nat * list ascii) : option (list (Token.t T)) :=
@@ -771,7 +1215,7 @@ Definition run_string (source : string) : Failure + tree :=
 
 Section SPECIFICATION.
 
-#[local] Opaque Stream.Tokens.Core.parser Stream.Tokens.parser Stream.complete Stream.replay Stream.advance context_at.
+#[local] Opaque Tokens.Core.parser Tokens.parser Stream.complete Stream.replay Stream.advance context_at.
 
 (** Project the first k leaves, replay just these shifts and the required
     reductions, then fold the postorder events of the pending trees.
@@ -780,20 +1224,18 @@ Section SPECIFICATION.
 Definition fetch_context (tau : tree) (k : nat) : Ctx :=
   let x := L.firstn k (TokenTree.tokens tau) in context_at x (snd (Stream.replay x)).
 
-Inductive classified (tau : tree) : list (Token.t T) -> list (nat * list ascii) -> Prop :=
+Inductive classified_by (tau : tree) (fetch : nat -> Ctx -> Prop) : list (Token.t T) -> list (nat * list ascii) -> Prop :=
   | classified_nil (x : list (Token.t T))
     (ALL : TokenTree.tokens tau = x)
-    : classified tau x []
-  | classified_cons (x : list (Token.t T)) (y : list (Token.t T)) (lexeme : nat * list ascii) (lexemes : list (nat * list ascii))
-    (CLASSIFY : classify_token (fetch_context tau (length x)) lexeme = Some y)
-    (REST : classified tau (x ++ y) lexemes)
-    : classified tau x (lexeme :: lexemes).
+    : classified_by tau fetch x []
+  | classified_cons (x : list (Token.t T)) (y : list (Token.t T)) (lexeme : nat * list ascii) (lexemes : list (nat * list ascii)) (ctx : Ctx)
+    (FETCH : fetch (length x) ctx)
+    (CLASSIFY : classify_token ctx lexeme = Some y)
+    (REST : classified_by tau fetch (x ++ y) lexemes)
+    : classified_by tau fetch x (lexeme :: lexemes).
 
-Variant consistent (cs : list ascii) (tau : tree) : Prop :=
-  | consistent_intro (lexemes : list (nat * list ascii))
-    (LEXES : LGS.lexes rules cs lexemes)
-    (CONTEXT : classified tau [] lexemes)
-    (SELECTED : AdvancedPGS.selected_parse_tree grammar (L.map Token.kind (TokenTree.tokens tau)) (TokenTree.erase Token.kind tau)).
+Definition classified (tau : tree) : list (Token.t T) -> list (nat * list ascii) -> Prop :=
+  classified_by tau (fun k => eq (fetch_context tau k)).
 
 Corollary replay_payloads (x : list (Token.t T))
   : fst (Stream.replay x) = x.
@@ -805,7 +1247,7 @@ Lemma classified_prefix (tau : tree) (x : list (Token.t T)) (lexemes : list (nat
   (CLASSIFIED : classified tau x lexemes)
   : exists y, TokenTree.tokens tau = x ++ y.
 Proof.
-  induction CLASSIFIED as [x ALL | x y lexeme lexemes CLASSIFY REST IH].
+  induction CLASSIFIED as [x ALL | x y lexeme lexemes ctx <- CLASSIFY REST IH].
   - exists []. now rewrite L.app_nil_r.
   - destruct IH as (z & EQ). exists (y ++ z). now rewrite L.app_assoc.
 Qed.
@@ -844,9 +1286,9 @@ Proof.
       rewrite <- fetch_prefix with (tau := tau) (y := y) in OK by exact TOKENS.
       destruct (classify_token _ lexeme) as [z | ] eqn: CLASSIFY.
       * simpl fmap in OK. rewrite <- Stream.replay_app in OK.
-        eapply classified_cons; [exact CLASSIFY | now apply IH].
+        eapply classified_cons; [reflexivity | exact CLASSIFY | now apply IH].
       * simpl fmap in OK. rewrite Stream.consume_rejected in OK. discriminate.
-  - intros CLASSIFIED. induction CLASSIFIED as [x ALL | x y lexeme lexemes CLASSIFY REST IH].
+  - intros CLASSIFIED. induction CLASSIFIED as [x ALL | x y lexeme lexemes ctx <- CLASSIFY REST IH].
     + now rewrite ALL.
     + obtain (z & TOKENS) with REST by classified_prefix. rewrite <- L.app_assoc in TOKENS.
       rewrite fetch_prefix with (y := y ++ z) in CLASSIFY by exact TOKENS.
@@ -857,7 +1299,7 @@ Qed.
 Corollary replay_selected (x : list (Token.t T)) (tau : tree)
   : Stream.complete (Stream.replay x) = inr tau <-> AdvancedPGS.selected_parse_tree grammar (L.map Token.kind x) (TokenTree.erase Token.kind tau) /\ TokenTree.tokens tau = x.
 Proof.
-  rewrite Stream.complete_replay, Stream.Tokens.parser_correct, Stream.Tokens.Core.parser_selected_iff. reflexivity.
+  rewrite Stream.complete_replay, Tokens.parser_correct, Tokens.Core.parser_selected_iff. reflexivity.
 Qed.
 
 (** Classification and parsing of a given lexeme list from the initial
@@ -878,18 +1320,141 @@ Proof.
       now rewrite RUN.
 Qed.
 
+(** A successful preview always has a payload for every leaf. The
+    empty-context fallback of [fold_stack] cannot occur here. *)
+Lemma preview_payloads (x : list (Token.t T)) (cp : checkpoint N T) (REACHABLE : checkpoint_reachable P (L.map Token.kind x) cp)
+  : exists taus : list tree, payload_stack x (PGSDefault.preview grammar P safe eq_refl NORMAL (L.map Token.kind x) cp REACHABLE) = Some (TokenTree.Node start_symbol' taus).
+Proof.
+  pose proof (PGSDefault.preview_yield grammar P safe eq_refl NORMAL (L.map Token.kind x) cp REACHABLE Artifacts.parser_generated) as YIELD.
+  rewrite L.map_map in YIELD.
+  assert (DECORABLE : exists tau : tree, payload_stack x (PGSDefault.preview grammar P safe eq_refl NORMAL (L.map Token.kind x) cp REACHABLE) = Some tau).
+  { unfold payload_stack. apply TokenTree.decorate_complete. exact YIELD. }
+  destruct DECORABLE as ([token | A taus] & OK); unfold payload_stack in OK.
+  - obtain (EQ & _) with OK by TokenTree.decorate_sound. discriminate.
+  - obtain (EQ & _) with OK by TokenTree.decorate_sound. injection EQ as -> _. now exists taus.
+Qed.
+
+(** Witness the fetch by an actual prefix of the accepting run. CHECKPOINT
+    precedes the speculative chain. DEFAULTS performs no shifts. The roots
+    of the pending forest form an LR(0) path, and EVENTS is a prefix of the
+    postorder traversal of the selected tree. *)
+Variant fetch_witness (tau : tree) (x : list (Token.t T)) (y : list (Token.t T)) (ctx : Ctx) : Prop :=
+  | fetch_witness_intro (cp : checkpoint N T) (cp' : checkpoint N T) (taus : list tree) (taus' : raw_parse_forest N T)
+    (CHECKPOINT : checkpoint_reachable P (L.map Token.kind x) cp)
+    (RECENT : recent cp)
+    (CHAIN : PGSDefault.default_chain grammar P safe eq_refl cp cp')
+    (DEFAULTS : rtc (reduction P) (resume cp (L.map Token.kind y)) (resume cp' (L.map Token.kind y)))
+    (PATH : LR0.reaches (LR0.construct grammar) cp'.(checkpoint_state) (forest_roots (PGS.stack_forest cp'.(checkpoint_stack))) (LR0.construct grammar).(LR0.start_state))
+    (ERASE : L.map (TokenTree.erase Token.kind) taus = PGS.stack_forest cp'.(checkpoint_stack))
+    (PAYLOADS : TokenTree.tokens (TokenTree.Node start_symbol' taus) = x)
+    (EVENTS : PGSDefault.events (TokenTree.erase Token.kind tau) = PGSDefault.forest_events (L.map (TokenTree.erase Token.kind) taus) ++ taus')
+    (FOLD : ctx = L.fold_left event (L.flat_map events taus) ctx0).
+
+End SPECIFICATION.
+
+Lemma context_witness (tau : tree) (x : list (Token.t T)) (y : list (Token.t T)) (cur : cursor P)
+  (PREFIX : prefix P cur = L.map Token.kind x)
+  (RUN : SN.evaluates (PGS.run_step P) (PGS.run_initial P (L.map Token.kind x ++ L.map Token.kind y)) (inr (TokenTree.erase Token.kind tau)))
+  : fetch_witness tau x y (context_at x cur).
+Proof.
+  destruct cur as [z [error | cp] VALID]; cbn [prefix] in PREFIX; subst z.
+  - pose proof (VALID (L.map Token.kind y)) as FAILURE.
+    obtain EQ with RUN FAILURE by SN.evaluates_deterministic. discriminate.
+  - pose proof (proj2 VALID) as LAST.
+    set (cp' := PGSDefault.preview grammar P safe eq_refl NORMAL (L.map Token.kind x) cp (proj1 VALID)).
+    pose proof (PGSDefault.preview_success grammar P safe eq_refl NORMAL _ cp (proj1 VALID) _ _ RUN) as DEFAULTS.
+    assert (STEPS : rtc (SN.step_relation (PGS.run_step P)) (PGS.run_initial P (L.map Token.kind x ++ L.map Token.kind y)) (resume cp' (L.map Token.kind y))).
+    { eapply rtc_trans; [exact (proj1 VALID (L.map Token.kind y)) | now apply reductions_run]. }
+    obtain REST with STEPS RUN by SN.evaluates_after_steps.
+    obtain (taus' & EVENTS) with REST by PGSDefault.postorder_prefix.
+    pose proof Artifacts.parser_generated as BUILD. obtain (GOOD & _ & _) with BUILD by PGS.build_inr.
+    obtain [STACK _] with BUILD STEPS by PGS.grammar_run_steps.
+    pose proof (preview_payloads x cp (proj1 VALID)) as (taus & OK).
+    assert (DECORATE : TokenTree.decorate Token.kind (forest cp') x = Some (TokenTree.Node start_symbol' taus)) by exact OK.
+    obtain (ERASE & PAYLOADS) with DECORATE by TokenTree.decorate_sound. injection ERASE as ERASE.
+    eapply fetch_witness_intro with (cp := cp) (cp' := cp') (taus := taus) (taus' := taus') (CHECKPOINT := proj1 VALID); try assumption.
+    + apply PGSDefault.preview_chain. eapply PGSDefault.preview_complete; [exact BUILD | exact RUN].
+    + eapply PGS.grammar_stack_path; [exact GOOD | exact STACK].
+    + rewrite ERASE. exact EVENTS.
+    + cbn [context_at proj1]. unfold fold_stack. rewrite <- forest_events. now rewrite OK.
+Qed.
+
+Theorem fetch_context_postorder (tau : tree) (k : nat)
+  (SELECTED : AdvancedPGS.selected_parse_tree grammar (L.map Token.kind (TokenTree.tokens tau)) (TokenTree.erase Token.kind tau))
+  : fetch_witness tau (L.firstn k (TokenTree.tokens tau)) (L.skipn k (TokenTree.tokens tau)) (fetch_context tau k).
+Proof.
+  unfold fetch_context. apply context_witness.
+  - unfold Stream.replay. cbn [snd]. rewrite Stream.pushes_prefix. reflexivity.
+  - rewrite <- L.map_app, L.firstn_skipn.
+    rewrite <- Tokens.Core.parser_selected_iff in SELECTED.
+    rewrite Tokens.Core.parser_equiv, PGS.run_spec in SELECTED. exact SELECTED.
+Qed.
+
+Lemma witness_payloads (cp : checkpoint N T) (x : list (Token.t T)) (taus : list tree)
+  (ERASE : L.map (TokenTree.erase Token.kind) taus = PGS.stack_forest cp.(checkpoint_stack))
+  (PAYLOADS : TokenTree.tokens (TokenTree.Node start_symbol' taus) = x)
+  : payload_stack x cp = Some (TokenTree.Node start_symbol' taus).
+Proof.
+  unfold payload_stack. rewrite TokenTree.decorate_iff with (key := Token.kind) (tau := forest cp) (input := x) (tau' := TokenTree.Node start_symbol' taus). split; [ | exact PAYLOADS].
+  cbn [TokenTree.erase]. now rewrite ERASE.
+Qed.
+
+Lemma fetch_witness_unique (tau : tree) (x : list (Token.t T)) (y : list (Token.t T)) (ctx : Ctx) (ctx' : Ctx)
+  (WITNESS : fetch_witness tau x y ctx)
+  (WITNESS' : fetch_witness tau x y ctx')
+  : ctx = ctx'.
+Proof.
+  destruct WITNESS as [cp cp' taus _ REACHABLE LAST CHAIN _ _ ERASE PAYLOADS _ ->].
+  destruct WITNESS' as [cp'' cp''' taus' _ REACHABLE' LAST' CHAIN' _ _ ERASE' PAYLOADS' _ ->].
+  obtain RUN with REACHABLE LAST by recent_at_end. obtain RUN' with REACHABLE' LAST' by recent_at_end.
+  obtain <- with RUN RUN' by SN.evaluates_deterministic.
+  obtain <- with CHAIN CHAIN' by PGSDefault.default_chain_unique.
+  obtain DECORATE with ERASE PAYLOADS by witness_payloads. obtain DECORATE' with ERASE' PAYLOADS' by witness_payloads.
+  rewrite DECORATE in DECORATE'. now injection DECORATE' as <-.
+Qed.
+
+Definition postorder_context (tau : tree) (k : nat) : Ctx -> Prop :=
+  fetch_witness tau (L.firstn k (TokenTree.tokens tau)) (L.skipn k (TokenTree.tokens tau)).
+
+Theorem postorder_context_iff (tau : tree) (k : nat) (ctx : Ctx)
+  (SELECTED : AdvancedPGS.selected_parse_tree grammar (L.map Token.kind (TokenTree.tokens tau)) (TokenTree.erase Token.kind tau))
+  : postorder_context tau k ctx <-> fetch_context tau k = ctx.
+Proof.
+  pose proof (fetch_context_postorder tau k SELECTED) as WITNESS. split.
+  - intros WITNESS'. eapply fetch_witness_unique; [exact WITNESS | exact WITNESS'].
+  - intros <-. exact WITNESS.
+Qed.
+
+Theorem postorder_classified_iff (tau : tree) (x : list (Token.t T)) (lexemes : list (nat * list ascii))
+  (SELECTED : AdvancedPGS.selected_parse_tree grammar (L.map Token.kind (TokenTree.tokens tau)) (TokenTree.erase Token.kind tau))
+  : classified_by tau (postorder_context tau) x lexemes <-> classified tau x lexemes.
+Proof.
+  split; intros CONTEXT; induction CONTEXT as [x ALL | x y lexeme lexemes ctx FETCH CLASSIFY REST IH].
+  - now econs.
+  - eapply classified_cons; [ | exact CLASSIFY | exact IH]. now rewrite <- postorder_context_iff.
+  - now econs.
+  - eapply classified_cons; [ | exact CLASSIFY | exact IH]. now rewrite postorder_context_iff.
+Qed.
+
+Variant consistent (cs : list ascii) (tau : tree) : Prop :=
+  | consistent_intro (lexemes : list (nat * list ascii))
+    (LEXES : LGS.lexes rules cs lexemes)
+    (CONTEXT : classified_by tau (postorder_context tau) [] lexemes)
+    (SELECTED : AdvancedPGS.selected_parse_tree grammar (L.map Token.kind (TokenTree.tokens tau)) (TokenTree.erase Token.kind tau)).
+
 Theorem run_feedback_correct (cs : list ascii) (tau : tree)
   : run_feedback cs = inr tau <-> consistent cs tau.
 Proof.
-  unfold run_feedback, Stream.run_using. rewrite stream_fold.
-  fold (Stream.Tokens.Core.lexer cs).
+  unfold run_feedback, Stream.run_using. rewrite stream_fold, Stream.stream_lexer.
   split.
-  - destruct (Stream.Tokens.Core.lexer cs) as [lexemes | ] eqn: LEXER; [ | discriminate].
+  - destruct (Tokens.Core.lexer cs) as [lexemes | ] eqn: LEXER; [ | discriminate].
     cbn [option_map]. rewrite result_fold_iff. intros (CONTEXT & SELECTED).
+    rewrite <- postorder_classified_iff in CONTEXT by exact SELECTED.
     eapply consistent_intro with (lexemes := lexemes); [ | exact CONTEXT | exact SELECTED].
-    now rewrite <- Stream.Tokens.Core.lexer_correct.
+    now rewrite <- Tokens.Core.lexer_correct.
   - intros [lexemes LEXES CONTEXT SELECTED].
-    rewrite <- Stream.Tokens.Core.lexer_correct in LEXES.
+    rewrite postorder_classified_iff in CONTEXT by exact SELECTED.
+    rewrite <- Tokens.Core.lexer_correct in LEXES.
     rewrite LEXES. cbn [option_map]. rewrite result_fold_iff. now split.
 Qed.
 
@@ -911,75 +1476,6 @@ Proof.
   rewrite <- run_feedback_correct in VALID, VALID'. congruence.
 Qed.
 
-(** A successful preview always has a payload for every leaf. The
-    empty-context fallback of [fold_stack] cannot occur here. *)
-Lemma preview_payloads (x : list (Token.t T)) (cp : checkpoint N T) (REACHABLE : checkpoint_reachable P (L.map Token.kind x) cp)
-  : exists taus : list tree, payload_stack x (PGSDefault.preview grammar P NORMAL (L.map Token.kind x) cp REACHABLE) = Some (TokenTree.Node start_symbol' taus).
-Proof.
-  pose proof (PGSDefault.preview_yield grammar P NORMAL (L.map Token.kind x) cp REACHABLE Artifacts.parser_generated) as YIELD.
-  rewrite L.map_map in YIELD.
-  assert (DECORABLE : exists tau : tree, payload_stack x (PGSDefault.preview grammar P NORMAL (L.map Token.kind x) cp REACHABLE) = Some tau).
-  { unfold payload_stack. apply TokenTree.decorate_complete. exact YIELD. }
-  destruct DECORABLE as ([token | A taus] & OK); unfold payload_stack in OK.
-  - obtain (EQ & _) with OK by TokenTree.decorate_sound. discriminate.
-  - obtain (EQ & _) with OK by TokenTree.decorate_sound. injection EQ as -> _. now exists taus.
-Qed.
-
-(** Witness the fetch by an actual prefix of the accepting run. CHECKPOINT
-    precedes the speculative chain. DEFAULTS performs no shifts. The roots
-    of the pending forest form an LR(0) path, and EVENTS is a prefix of the
-    postorder traversal of the selected tree. *)
-Variant fetch_witness (tau : tree) (x : list (Token.t T)) (y : list (Token.t T)) (ctx : Ctx) : Prop :=
-  | fetch_witness_intro (cp : checkpoint N T) (cp' : checkpoint N T) (taus : list tree) (taus' : raw_parse_forest N T)
-    (CHECKPOINT : checkpoint_reachable P (L.map Token.kind x) cp)
-    (PREVIEW : cp' = PGSDefault.preview grammar P NORMAL (L.map Token.kind x) cp CHECKPOINT)
-    (DEFAULTS : rtc (reduction P) (resume cp (L.map Token.kind y)) (resume cp' (L.map Token.kind y)))
-    (EXHAUSTED : PGSDefault.speculate grammar P cp' = None)
-    (PATH : LR0.reaches (LR0.construct grammar) cp'.(checkpoint_state) (forest_roots (PGS.stack_forest cp'.(checkpoint_stack))) (LR0.construct grammar).(LR0.start_state))
-    (ERASE : L.map (TokenTree.erase Token.kind) taus = PGS.stack_forest cp'.(checkpoint_stack))
-    (PAYLOADS : TokenTree.tokens (TokenTree.Node start_symbol' taus) = x)
-    (EVENTS : PGSDefault.events (TokenTree.erase Token.kind tau) = PGSDefault.forest_events (L.map (TokenTree.erase Token.kind) taus) ++ taus')
-    (FOLD : ctx = L.fold_left (fun ctx' => fun tau' => visit tau' ctx') taus ctx0).
-
-End SPECIFICATION.
-
-Lemma context_witness (tau : tree) (x : list (Token.t T)) (y : list (Token.t T)) (cur : cursor P)
-  (PREFIX : prefix P cur = L.map Token.kind x)
-  (RUN : SN.evaluates (PGS.run_step P) (PGS.run_initial P (L.map Token.kind x ++ L.map Token.kind y)) (inr (TokenTree.erase Token.kind tau)))
-  : fetch_witness tau x y (context_at x cur).
-Proof.
-  destruct cur as [z [error | cp] VALID]; cbn [prefix] in PREFIX; subst z.
-  - pose proof (VALID (L.map Token.kind y)) as FAILURE.
-    obtain EQ with RUN FAILURE by SN.evaluates_deterministic. discriminate.
-  - set (cp' := PGSDefault.preview grammar P NORMAL (L.map Token.kind x) cp VALID).
-    pose proof (PGSDefault.preview_success grammar P NORMAL _ cp VALID _ _ RUN) as DEFAULTS.
-    assert (STEPS : rtc (SN.step_relation (PGS.run_step P)) (PGS.run_initial P (L.map Token.kind x ++ L.map Token.kind y)) (resume cp' (L.map Token.kind y))).
-    { eapply rtc_trans; [apply VALID | now apply reductions_run]. }
-    obtain REST with STEPS RUN by SN.evaluates_after_steps.
-    obtain (taus' & EVENTS) with REST by PGSDefault.postorder_prefix.
-    pose proof Artifacts.parser_generated as BUILD. obtain (GOOD & _ & _) with BUILD by PGS.build_inr.
-    obtain [STACK _] with BUILD STEPS by PGS.grammar_run_steps.
-    obtain (taus & OK) with VALID by preview_payloads.
-    assert (DECORATE : TokenTree.decorate Token.kind (forest cp') x = Some (TokenTree.Node start_symbol' taus)) by exact OK.
-    obtain (ERASE & PAYLOADS) with DECORATE by TokenTree.decorate_sound. injection ERASE as ERASE.
-    eapply fetch_witness_intro with (cp := cp) (cp' := cp') (taus := taus) (taus' := taus') (CHECKPOINT := VALID); try assumption; [reflexivity | | | | ].
-    + eapply PGSDefault.preview_complete; [exact BUILD | exact RUN].
-    + eapply PGS.grammar_stack_path; [exact GOOD | exact STACK].
-    + rewrite ERASE. exact EVENTS.
-    + cbn [context_at fold_stack]. unfold fold_stack. now rewrite OK.
-Qed.
-
-Theorem fetch_context_postorder (tau : tree) (k : nat)
-  (SELECTED : AdvancedPGS.selected_parse_tree grammar (L.map Token.kind (TokenTree.tokens tau)) (TokenTree.erase Token.kind tau))
-  : fetch_witness tau (L.firstn k (TokenTree.tokens tau)) (L.skipn k (TokenTree.tokens tau)) (fetch_context tau k).
-Proof.
-  unfold fetch_context. apply context_witness.
-  - unfold Stream.replay. cbn [snd]. rewrite Stream.pushes_prefix. reflexivity.
-  - rewrite <- L.map_app, L.firstn_skipn.
-    rewrite <- Stream.Tokens.Core.parser_selected_iff in SELECTED.
-    rewrite Stream.Tokens.Core.parser_equiv, PGS.run_spec in SELECTED. exact SELECTED.
-Qed.
-
 Section STATELESS.
 
 Context (STATELESS : forall ctx : Ctx, forall lexeme : nat * list ascii, classify_in ctx lexeme = Input.classify lexeme).
@@ -988,11 +1484,11 @@ Lemma consume_stateless (s : option State) (lexeme : nat * list ascii)
   : Stream.consume classify_at s lexeme = Stream.consume Stream.stateless s lexeme.
 Proof.
   destruct s as [s | ]; [ | reflexivity].
-  unfold Stream.consume, classify_at, classify_token, Stream.stateless, Stream.Tokens.classify_token.
+  unfold Stream.consume, classify_at, classify_token, Stream.stateless, Tokens.classify_token.
   cbn [bind B.option_isMonad maybe B.maybe]. rewrite STATELESS. destruct (Input.classify lexeme); reflexivity.
 Qed.
 
-Lemma fold_stateless (lexemes : list Stream.Tokens.Core.Lexeme) (s : option (list Stream.Tokens.token * cursor P))
+Lemma fold_stateless (lexemes : list Tokens.Core.Lexeme) (s : option (list Tokens.token * cursor P))
   : L.fold_left (Stream.consume classify_at) lexemes s = L.fold_left (Stream.consume Stream.stateless) lexemes s.
 Proof.
   revert s. induction lexemes as [ | lexeme lexemes IH]; intros s; [reflexivity | ].
@@ -1000,7 +1496,7 @@ Proof.
 Qed.
 
 Theorem run_feedback_stateless (cs : list ascii)
-  : run_feedback cs = Stream.Tokens.run cs.
+  : run_feedback cs = Tokens.run cs.
 Proof.
   rewrite <- Stream.run_stream_equiv. unfold run_feedback, Stream.run_stream, Stream.run_using.
   rewrite !stream_fold. destruct (LGS.scan_runtime _ _ _) as [lexemes | ]; [ | reflexivity].

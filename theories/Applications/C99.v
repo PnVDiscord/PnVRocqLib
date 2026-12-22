@@ -440,7 +440,7 @@ End C99Syntax.
 Module C99Lexical.
 
 Definition characters (codes : list nat) : regex ascii :=
-  L.fold_right Re.Union Re.Null (L.map (fun n : nat => Re.Char (ascii_of_nat n)) codes).
+  XRe.chars (L.map ascii_of_nat codes).
 
 Definition range (start : nat) (size : nat) : regex ascii :=
   characters (L.seq start size).
@@ -863,12 +863,21 @@ Qed.
 
 End C99Generated.
 
-(** Public functions only consume input; table generation and certification
-    are performed above, when [C99Generated] is compiled. *)
-Module C99 := CompiledFrontend C99Input C99Generated.
-
-(** Leaves retain both the named token kind and its exact source spelling. *)
+(** Both public runners share the same generator and tables. The
+    decorated leaves retain the token kind and source spelling. *)
 Module C99Tokens := TokenFrontend C99Input C99Generated C99TokenKinds.
+
+Module C99.
+
+Include C99Tokens.Core.
+
+Corollary run_string_erases (source : string)
+  : fmap C99Tokens.erase (C99Tokens.run_string source) = run_string source.
+Proof.
+  exact (C99Tokens.run_erases (list_ascii_of_string source)).
+Qed.
+
+End C99.
 
 (* The example must execute without unfolding generation or preparation. *)
 #[local] Opaque LGS.build_data LGS.build LGS.prepare LGS.prepare_ascii DFA.compile_runtime.

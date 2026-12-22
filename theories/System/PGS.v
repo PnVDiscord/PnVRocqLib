@@ -713,27 +713,12 @@ Qed.
 
 End ACTION_TABLE.
 
-Section CONSTRUCTION.
+Section CANDIDATE_BOUNDS.
 
-#[local] Opaque LR0.item_discovery.
-
-Context {N : Type} {T : Type} (G : CFG.t N T).
-Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
+Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
 
 #[local] Abbreviation M := (LALR1.construct G).
-
-(* The grammar is checked before the automaton is built, since the LALR(1) theorems assume [isCFG G] and [isAllProductive G]. *)
-Definition build : BuildError N T + Parser N T :=
-  if check_CFG G then
-    match find_unproductive G with
-    | Some A => inl (UnproductiveNonterminal A)
-    | None =>
-      let HACK go := go (LALR1.construct G) in
-      HACK $ fun automaton =>
-      fmap (fun rows => mk automaton.(LALR1.lr0).(LR0.start_state) rows (goto_table G automaton)) (action_table G automaton)
-    end
-  else
-    inl NotCFG.
+#[local] Opaque LR0.item_discovery.
 
 Lemma candidate_inside (q : nat) (t : T_aug T) (a : action N T)
   (CANDIDATE : candidate G M q t a)
@@ -749,6 +734,120 @@ Proof.
     + change (L.In (inr t) (LALR1.construct_lookahead G (LR0.construct G) q (inl A, rhs))) in LOOKAHEAD.
       obtain (t' & EQ & TERMINAL) with LOOKAHEAD by LALR1.construct_lookahead_valid.
       inv EQ. exact TERMINAL.
+Qed.
+
+End CANDIDATE_BOUNDS.
+
+Section GENERIC_CONSTRUCTION.
+
+Context {N : Type} {T : Type} (G : CFG.t N T).
+Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
+
+Definition check_grammar : option (BuildError N T) :=
+  if check_CFG G then fmap UnproductiveNonterminal (find_unproductive G) else Some NotCFG.
+
+Definition build_tables (M : LALR1.LALR1Automaton G nat) : BuildError N T + Parser N T :=
+  fmap (fun rows => mk M.(LALR1.lr0).(LR0.start_state) rows (goto_table G M)) (action_table G M).
+
+(** Delay generation until the grammar has passed both checks. *)
+Definition build_using (generate : unit -> LALR1.LALR1Automaton G nat) : BuildError N T + Parser N T :=
+  match check_grammar with
+  | Some error => inl error
+  | None => build_tables (generate tt)
+  end.
+
+Context (M : LALR1.LALR1Automaton G nat).
+
+Definition build_with : BuildError N T + Parser N T :=
+  build_using (fun _ => M).
+
+Lemma build_with_inr (P : Parser N T)
+  (BUILD : build_with = inr P)
+  : isCFG G /\ isAllProductive G /\ exists rows, P = mk M.(LALR1.lr0).(LR0.start_state) rows (goto_table G M) /\ action_table G M = inr rows.
+Proof.
+  unfold build_with, build_using, check_grammar, build_tables in BUILD. destruct (check_CFG G) eqn: CHECK; [ | discriminate].
+  rewrite check_CFG_spec in CHECK.
+  destruct (find_unproductive G) as [A | ] eqn: UNPRODUCTIVE; [discriminate | ].
+  rewrite find_unproductive_None in UNPRODUCTIVE by exact CHECK.
+  destruct (action_table G M) as [e | rows] eqn: TABLE; [discriminate | ].
+  inv BUILD. splits; [exact CHECK | exact UNPRODUCTIVE | ].
+  now exists rows.
+Qed.
+
+Theorem build_with_lookup (P : Parser N T) (q : nat) (t : T_aug T)
+  (BUILD : build_with = inr P)
+  (INSIDE : isCFG G -> isAllProductive G -> candidates G M q t ≠ [] -> q < table_bound G M /\ L.In t (terminal_symbols (G_aug G)))
+  : action_at P q t = resolve G t (candidates G M q t).
+Proof.
+  obtain (GOOD & PRODUCTIVE & rows & -> & TABLE) with BUILD by build_with_inr.
+  change (lookup_action rows q t = resolve G t (candidates G M q t)).
+  eapply action_table_lookup; [exact TABLE | now apply INSIDE].
+Qed.
+
+Theorem build_with_goto (P : Parser N T) (q : nat) (A : N_aug N)
+  (BUILD : build_with = inr P)
+  (INSIDE : isCFG G -> isAllProductive G -> M.(LALR1.lr0).(LR0.transition) q (inl A) ≠ 0 -> q < table_bound G M /\ L.In A (nonterminal_symbols (G_aug G)))
+  : goto_at P q A = M.(LALR1.lr0).(LR0.transition) q (inl A).
+Proof.
+  obtain (GOOD & PRODUCTIVE & rows & -> & TABLE) with BUILD by build_with_inr.
+  change (lookup_goto (goto_table G M) q A = M.(LALR1.lr0).(LR0.transition) q (inl A)).
+  eapply goto_table_lookup. now apply INSIDE.
+Qed.
+
+Theorem build_with_resolved
+  (GRAMMAR : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (SETTLED : forall q, forall t, candidates G M q t ≠ [] -> (exists a, wins G t (candidates G M q t) a) \/ blocked G t (candidates G M q t))
+  : exists P, build_with = inr P.
+Proof.
+  assert (CHECK : check_CFG G = true) by now rewrite check_CFG_spec.
+  assert (FIND : find_unproductive G = None) by now rewrite find_unproductive_None.
+  assert (COMPLETE : exists rows, action_table G M = inr rows).
+  { eapply action_table_complete. intros q t _ _ NONEMPTY.
+    now eapply SETTLED.
+  }
+  destruct COMPLETE as (rows & TABLE).
+  unfold build_with, build_using, check_grammar, build_tables. rewrite CHECK, FIND.
+  rewrite TABLE. now exists (mk M.(LALR1.lr0).(LR0.start_state) rows (goto_table G M)).
+Qed.
+
+Theorem build_with_conflict_free
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  (UNIQUE : conflict_free G M)
+  : exists P, build_with = inr P.
+Proof.
+  eapply build_with_resolved; [exact GOOD | exact PRODUCTIVE | ].
+  intros q t NONEMPTY. obtain (a & CANDIDATE) with NONEMPTY by candidates_nonempty.
+  left. exists a. econs.
+  - rewrite candidates_spec. exact CANDIDATE.
+  - intros a' MEMBER DIFFERENT. rewrite candidates_spec in MEMBER.
+    obtain EQ with MEMBER CANDIDATE by UNIQUE. contradiction.
+Qed.
+
+End GENERIC_CONSTRUCTION.
+
+Section CONSTRUCTION.
+
+#[local] Opaque LR0.item_discovery.
+
+Context {N : Type} {T : Type} (G : CFG.t N T).
+Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
+
+#[local] Abbreviation M := (LALR1.construct G).
+
+Definition build : BuildError N T + Parser N T :=
+  build_using G (fun _ => M).
+
+Theorem build_conflict_grammar (q : nat) (t : T_aug T) (actions : list (action N T))
+  (REPORT : build = inl (ShiftReduceConflict q t actions) \/ build = inl (ReduceReduceConflict q t actions))
+  : isCFG G /\ isAllProductive G.
+Proof.
+  unfold build, build_using, check_grammar in REPORT.
+  destruct (check_CFG G) eqn: CHECK; [ | now destruct REPORT].
+  rewrite check_CFG_spec in CHECK.
+  destruct (find_unproductive G) as [A | ] eqn: PRODUCTIVE; [now destruct REPORT | ].
+  now rewrite find_unproductive_None in PRODUCTIVE by exact CHECK.
 Qed.
 
 Corollary candidates_inside (q : nat) (t : T_aug T)
@@ -770,18 +869,11 @@ Proof.
     rewrite in_vocabulary_iff with (G := G_aug G) in SYMBOL. exact SYMBOL.
 Qed.
 
-Lemma build_inr (P : Parser N T)
+Corollary build_inr (P : Parser N T)
   (BUILD : build = inr P)
   : isCFG G /\ isAllProductive G /\ exists rows, P = mk M.(LALR1.lr0).(LR0.start_state) rows (goto_table G M) /\ action_table G M = inr rows.
 Proof.
-  unfold build in BUILD. destruct (check_CFG G) eqn: CHECK; [ | discriminate].
-  rewrite check_CFG_spec in CHECK.
-  destruct (find_unproductive G) as [A | ] eqn: UNPRODUCTIVE; [discriminate | ].
-  rewrite find_unproductive_None in UNPRODUCTIVE by exact CHECK.
-  cbv beta zeta delta [B.dollar] in BUILD.
-  destruct (action_table G M) as [e | rows] eqn: TABLE; [discriminate | ].
-  inv BUILD. splits; [exact CHECK | exact UNPRODUCTIVE | ].
-  now exists rows.
+  exact (build_with_inr G M P BUILD).
 Qed.
 
 Corollary build_start (P : Parser N T)
@@ -796,10 +888,8 @@ Theorem build_lookup (P : Parser N T) (q : nat) (t : T_aug T)
   (BUILD : build = inr P)
   : action_at P q t = resolve G t (candidates G M q t).
 Proof.
-  obtain (_ & _ & rows & -> & TABLE) with BUILD by build_inr.
-  change (lookup_action rows q t = resolve G t (candidates G M q t)).
-  eapply action_table_lookup; [exact TABLE | ].
-  intros NONEMPTY. now eapply candidates_inside.
+  eapply build_with_lookup with (M := M); [exact BUILD | ].
+  intros _ _. apply candidates_inside.
 Qed.
 
 Corollary build_action (P : Parser N T) (q : nat) (t : T_aug T) (a : action N T)
@@ -829,10 +919,8 @@ Theorem build_goto (P : Parser N T) (q : nat) (A : N_aug N)
   (BUILD : build = inr P)
   : goto_at P q A = M.(LALR1.lr0).(LR0.transition) q (inl A).
 Proof.
-  obtain (_ & _ & rows & -> & _) with BUILD by build_inr.
-  change (lookup_goto (goto_table G M) q A = M.(LALR1.lr0).(LR0.transition) q (inl A)).
-  eapply goto_table_lookup. intros TARGET.
-  eapply goto_inside. exact TARGET.
+  eapply build_with_goto; [exact BUILD | ].
+  intros _ _. apply goto_inside.
 Qed.
 
 Theorem build_shift (P : Parser N T) (q : nat) (t : T_aug T) (q' : nat)
@@ -876,10 +964,9 @@ Qed.
 Theorem build_NotCFG
   : build = inl NotCFG <-> ~ isCFG G.
 Proof.
-  unfold build. destruct (check_CFG G) eqn: CHECK; split.
+  unfold build, build_using, check_grammar, build_tables. destruct (check_CFG G) eqn: CHECK; split.
   - intros BUILD. exfalso.
     destruct (find_unproductive G) as [A | ]; [discriminate | ].
-    cbv beta zeta delta [B.dollar] in BUILD.
     destruct (action_table G M) as [e | rows] eqn: TABLE; [ | discriminate].
     inv BUILD. obtain (q & t & _ & _ & _ & EQ) with TABLE by action_table_inl.
     unfold conflict in EQ. destruct (Nat.eqb _ 0); discriminate.
@@ -894,12 +981,12 @@ Theorem build_UnproductiveNonterminal (A : N_aug N)
   (BUILD : build = inl (UnproductiveNonterminal A))
   : isCFG G /\ L.In A (nonterminal_symbols (G_aug G)) /\ ~ isProductive G [inl A].
 Proof.
-  unfold build in BUILD. destruct (check_CFG G) eqn: CHECK; [ | discriminate].
+  unfold build, build_using, check_grammar, build_tables in BUILD. destruct (check_CFG G) eqn: CHECK; [ | discriminate].
   rewrite check_CFG_spec in CHECK.
   destruct (find_unproductive G) as [B | ] eqn: UNPRODUCTIVE.
   - inv BUILD. split; [exact CHECK | ].
     now eapply find_unproductive_Some.
-  - exfalso. cbv beta zeta delta [B.dollar] in BUILD.
+  - exfalso.
     destruct (action_table G M) as [e | rows] eqn: TABLE; [ | discriminate].
     inv BUILD. obtain (q & t & _ & _ & _ & EQ) with TABLE by action_table_inl.
     unfold conflict in EQ. destruct (Nat.eqb _ 0); discriminate.
@@ -911,7 +998,7 @@ Theorem build_unproductive
   : exists A, build = inl (UnproductiveNonterminal A).
 Proof.
   assert (CHECK : check_CFG G = true) by now rewrite check_CFG_spec.
-  unfold build. rewrite CHECK.
+  unfold build, build_using, check_grammar. rewrite CHECK.
   destruct (find_unproductive G) as [A | ] eqn: FIND; [now exists A | ].
   rewrite find_unproductive_None in FIND by exact GRAMMAR.
   contradiction.
@@ -925,8 +1012,7 @@ Theorem build_conflict (e : BuildError N T)
 Proof.
   assert (CHECK : check_CFG G = true) by now rewrite check_CFG_spec.
   assert (FIND : find_unproductive G = None) by now rewrite find_unproductive_None.
-  unfold build in BUILD. rewrite CHECK, FIND in BUILD.
-  cbv beta zeta delta [B.dollar] in BUILD.
+  unfold build, build_using, check_grammar, build_tables in BUILD. rewrite CHECK, FIND in BUILD.
   destruct (action_table G M) as [e' | rows] eqn: TABLE; [ | discriminate].
   inv BUILD. obtain (q & t & _ & TERMINAL & UNRESOLVED & ->) with TABLE by action_table_inl.
   pose proof UNRESOLVED as [NONEMPTY _ _].
@@ -935,21 +1021,13 @@ Proof.
   now exists q, t.
 Qed.
 
-Theorem build_resolved
+Corollary build_resolved
   (GRAMMAR : isCFG G)
   (PRODUCTIVE : isAllProductive G)
   (SETTLED : forall q, forall t, candidates G M q t ≠ [] -> (exists a, wins G t (candidates G M q t) a) \/ blocked G t (candidates G M q t))
   : exists P, build = inr P.
 Proof.
-  assert (CHECK : check_CFG G = true) by now rewrite check_CFG_spec.
-  assert (FIND : find_unproductive G = None) by now rewrite find_unproductive_None.
-  assert (COMPLETE : exists rows, action_table G M = inr rows).
-  { eapply action_table_complete. intros q t _ _ NONEMPTY.
-    now eapply SETTLED.
-  }
-  destruct COMPLETE as (rows & TABLE).
-  unfold build. rewrite CHECK, FIND. cbv beta zeta delta [B.dollar].
-  rewrite TABLE. now exists (mk M.(LALR1.lr0).(LR0.start_state) rows (goto_table G M)).
+  exact (build_with_resolved G M GRAMMAR PRODUCTIVE SETTLED).
 Qed.
 
 Lemma build_candidate_unique (P : Parser N T) (q : nat) (t : T_aug T) (a : action N T)
@@ -6400,14 +6478,32 @@ Qed.
 
 End PREPARED_OPERATIONAL_SEMANTICS.
 
+Section PREPARE_BUILT.
+
+Context {N : Type} {T : Type} {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+
+Definition prepare_built (result : BuildError N T + Parser N T) : BuildError N T + PreparedParser N T := do
+  'P <- result;
+  maybe (inl UncertifiedTermination) inr (prepare P).
+
+Lemma prepare_built_table (result : BuildError N T + Parser N T) (prepared : PreparedParser N T)
+  (BUILT : prepare_built result = inr prepared)
+  : result = inr prepared.(prepared_table).
+Proof.
+  unfold prepare_built in BUILT. destruct result as [error | P]; simpl in BUILT; [discriminate | ].
+  destruct (prepare P) as [prepared' | ] eqn: PREPARED; [ | discriminate].
+  inv BUILT. now rewrite prepare_table with (P := P) by exact PREPARED.
+Qed.
+
+End PREPARE_BUILT.
+
 Section PREPARED_CONSTRUCTION.
 
 Context {N : Type} {T : Type} (G : CFG.t N T).
 Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
-Definition build_prepared : BuildError N T + PreparedParser N T := do
-  'P <- build G;
-  maybe (inl UncertifiedTermination) inr (prepare P).
+Definition build_prepared : BuildError N T + PreparedParser N T :=
+  prepare_built (build G).
 
 (** A grammar error, a looping table with its counterexample, or a prepared parser. *)
 Definition build_prepared_diagnostic : BuildError N T + (Negative.certificate N T + PreparedParser N T) := do
@@ -6429,7 +6525,7 @@ Qed.
 Theorem build_prepared_diagnostic_erases
   : either inl (either (fun _ => inl UncertifiedTermination) inr) build_prepared_diagnostic = build_prepared.
 Proof.
-  unfold build_prepared_diagnostic, build_prepared. destruct (build G) as [error | P]; [reflexivity | ].
+  unfold build_prepared_diagnostic, build_prepared, prepare_built. destruct (build G) as [error | P]; [reflexivity | ].
   simpl. unfold diagnose_termination, prepare, generate_initial_certificate.
   destruct (classify_termination P) as [NORMAL | [h FOUND]]; [reflexivity | ].
   destruct (Negative.of_head P h FOUND). reflexivity.
@@ -6454,20 +6550,17 @@ Qed.
 Theorem build_prepared_diagnostic_compressed_erases
   : either inl (either (fun _ => inl UncertifiedTermination) inr) build_prepared_diagnostic_compressed = build_prepared.
 Proof.
-  unfold build_prepared_diagnostic_compressed, build_prepared. destruct (build G) as [error | P]; [reflexivity | ].
+  unfold build_prepared_diagnostic_compressed, build_prepared, prepare_built. destruct (build G) as [error | P]; [reflexivity | ].
   simpl. unfold diagnose_termination_compressed, prepare, generate_initial_certificate.
   destruct (classify_termination P) as [NORMAL | [h FOUND]]; [reflexivity | ].
   destruct (Negative.Compressed.of_head P h FOUND). reflexivity.
 Qed.
 
-Lemma build_prepared_table (prepared : PreparedParser N T)
+Corollary build_prepared_table (prepared : PreparedParser N T)
   (BUILT : build_prepared = inr prepared)
   : build G = inr prepared.(prepared_table).
 Proof.
-  unfold build_prepared in BUILT. destruct (build G) as [error | P] eqn: BUILD; simpl in BUILT; [discriminate | ].
-  destruct (prepare P) as [prepared' | ] eqn: PREPARED; [ | discriminate].
-  inv BUILT. rewrite prepare_table with (P := P) by exact PREPARED.
-  reflexivity.
+  exact (prepare_built_table (build G) prepared BUILT).
 Qed.
 
 Corollary build_prepared_grammar (prepared : PreparedParser N T)
@@ -6822,18 +6915,13 @@ Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsO
 #[local] Abbreviation M := (LALR1.construct G).
 #[local] Opaque LR0.item_discovery.
 
-Theorem build_conflict_free
+Corollary build_conflict_free
   (GOOD : isCFG G)
   (PRODUCTIVE : isAllProductive G)
   (UNIQUE : conflict_free G (LALR1.construct G))
   : exists P, build G = inr P.
 Proof.
-  eapply build_resolved; [exact GOOD | exact PRODUCTIVE | ].
-  intros q t NONEMPTY. obtain (a & CANDIDATE) with NONEMPTY by candidates_nonempty.
-  left. exists a. econs.
-  - rewrite candidates_spec. exact CANDIDATE.
-  - intros a' MEMBER DIFFERENT. rewrite candidates_spec in MEMBER.
-    obtain EQ with MEMBER CANDIDATE by UNIQUE. contradiction.
+  exact (build_with_conflict_free G M GOOD PRODUCTIVE UNIQUE).
 Qed.
 
 Variant build_conditions : Prop :=
@@ -6874,7 +6962,7 @@ Proof.
     + eapply build_prepared_table. exact BUILT.
     + exact prepared.(prepared_termination).
   - intros (P & BUILD & NORMAL). obtain (prepared & PREPARED) with NORMAL by prepare_complete.
-    exists prepared. unfold build_prepared. rewrite BUILD. simpl. now rewrite PREPARED.
+    exists prepared. unfold build_prepared, prepare_built. rewrite BUILD. simpl. now rewrite PREPARED.
 Qed.
 
 End GENERATOR_CORRECTNESS.
@@ -7197,33 +7285,19 @@ Section CANONICAL_TABLES.
 Context {N : Type} {T : Type} (G : CFG.t N T) {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 
 #[local] Abbreviation M := (LR1.construct G).
-#[local] Opaque LR1.item_states.
+#[local] Opaque LR1.item_discovery.
 
 Definition build_LR1 : BuildError N T + Parser N T :=
-  if check_CFG G then
-    match find_unproductive G with
-    | Some A => inl (UnproductiveNonterminal A)
-    | None =>
-      let automaton := LR1.construct G in
-      fmap (fun rows => mk automaton.(LALR1.lr0).(LR0.start_state) rows (goto_table G automaton)) (action_table G automaton)
-    end
-  else
-    inl NotCFG.
+  build_using G (fun _ => M).
 
-Definition build_prepared_LR1 : BuildError N T + PreparedParser N T := do
-  'P <- build_LR1;
-  maybe (inl UncertifiedTermination) inr (prepare P).
+Definition build_prepared_LR1 : BuildError N T + PreparedParser N T :=
+  prepare_built build_LR1.
 
-Lemma build_LR1_inr (P : Parser N T)
+Corollary build_LR1_inr (P : Parser N T)
   (BUILD : build_LR1 = inr P)
   : isCFG G /\ isAllProductive G /\ exists rows, P = mk (LR1.state G []) rows (goto_table G M) /\ action_table G M = inr rows.
 Proof.
-  unfold build_LR1 in BUILD. destruct (check_CFG G) eqn: CHECK; [ | discriminate].
-  rewrite check_CFG_spec in CHECK.
-  destruct (find_unproductive G) as [A | ] eqn: UNPRODUCTIVE; [discriminate | ].
-  rewrite find_unproductive_None in UNPRODUCTIVE by exact CHECK.
-  destruct (action_table G M) as [e | rows] eqn: TABLE; [discriminate | ].
-  inv BUILD. splits; [exact CHECK | exact UNPRODUCTIVE | ]. now exists rows.
+  exact (build_with_inr G M P BUILD).
 Qed.
 
 Lemma candidate_LR1_inside (q : nat) (t : T_aug T) (a : action N T)
@@ -7243,10 +7317,9 @@ Theorem build_LR1_action (P : Parser N T) (q : nat) (t : T_aug T) (a : action N 
   (BUILD : build_LR1 = inr P)
   : action_at P q t = Some a <-> wins G t (candidates G M q t) a.
 Proof.
-  obtain (GOOD & PRODUCTIVE & rows & -> & TABLE) with BUILD by build_LR1_inr.
-  change (lookup_action rows q t = Some a <-> wins G t (candidates G M q t) a).
-  rewrite <- resolve_spec. erewrite action_table_lookup; [reflexivity | exact TABLE | ].
-  intros NONEMPTY. obtain (b & CANDIDATE) with NONEMPTY by candidates_nonempty.
+  rewrite <- resolve_spec.
+  erewrite build_with_lookup with (G := G) (M := M); [reflexivity | exact BUILD | ].
+  intros GOOD PRODUCTIVE NONEMPTY. obtain (b & CANDIDATE) with NONEMPTY by candidates_nonempty.
   obtain [STATE TOKEN] with GOOD PRODUCTIVE CANDIDATE by candidate_LR1_inside.
   split; [ | exact TOKEN]. eapply table_bound_spec. exact STATE.
 Qed.
@@ -7255,39 +7328,26 @@ Theorem build_LR1_goto (P : Parser N T) (q : nat) (A : N_aug N)
   (BUILD : build_LR1 = inr P)
   : goto_at P q A = LR1.move G q (inl A).
 Proof.
-  obtain (GOOD & PRODUCTIVE & rows & -> & TABLE) with BUILD by build_LR1_inr.
-  change (lookup_goto (goto_table G M) q A = M.(LALR1.lr0).(LR0.transition) q (inl A)).
-  eapply goto_table_lookup. intros TARGET.
+  eapply build_with_goto with (G := G) (M := M); [exact BUILD | ].
+  intros GOOD PRODUCTIVE TARGET.
   obtain [STATE SYMBOL] with GOOD PRODUCTIVE TARGET by LR1.move_inside.
   rewrite in_vocabulary_iff with (G := G_aug G) in SYMBOL. split; [ | exact SYMBOL]. eapply table_bound_spec. exact STATE.
 Qed.
 
-Theorem build_LR1_conflict_free
+Corollary build_LR1_conflict_free
   (GOOD : isCFG G)
   (PRODUCTIVE : isAllProductive G)
   (UNIQUE : conflict_free G M)
   : exists P, build_LR1 = inr P.
 Proof.
-  assert (CHECK : check_CFG G = true) by now rewrite check_CFG_spec.
-  assert (FIND : find_unproductive G = None) by now rewrite find_unproductive_None.
-  assert (COMPLETE : exists rows, action_table G M = inr rows).
-  { eapply action_table_complete. intros q t _ _ NONEMPTY.
-    obtain (a & CANDIDATE) with NONEMPTY by candidates_nonempty.
-    left. exists a. econs; [now rewrite candidates_spec | ].
-    intros a' MEMBER DIFFERENT. rewrite candidates_spec in MEMBER.
-    obtain EQ with MEMBER CANDIDATE by UNIQUE. contradiction.
-  }
-  destruct COMPLETE as (rows & TABLE). unfold build_LR1. rewrite CHECK, FIND, TABLE.
-  now exists (mk (LR1.state G []) rows (goto_table G M)).
+  exact (build_with_conflict_free G M GOOD PRODUCTIVE UNIQUE).
 Qed.
 
-Lemma build_prepared_LR1_table (prepared : PreparedParser N T)
+Corollary build_prepared_LR1_table (prepared : PreparedParser N T)
   (BUILT : build_prepared_LR1 = inr prepared)
   : build_LR1 = inr prepared.(prepared_table).
 Proof.
-  unfold build_prepared_LR1 in BUILT. destruct build_LR1 as [error | P] eqn: BUILD; simpl in BUILT; [discriminate | ].
-  destruct (prepare P) as [prepared' | ] eqn: PREPARED; [ | discriminate].
-  inv BUILT. now rewrite prepare_table with (P := P) by exact PREPARED.
+  exact (prepare_built_table build_LR1 prepared BUILT).
 Qed.
 
 End CANONICAL_TABLES.

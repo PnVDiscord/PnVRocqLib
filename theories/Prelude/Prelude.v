@@ -2366,6 +2366,34 @@ Qed.
 
 #[global] Hint Rewrite @mapMaybe_app @in_mapMaybe_iff : simplication_hints.
 
+Section MEMBERSHIP.
+
+Context {A : Type} {A_hasEqDec : hasEqDec A}.
+
+Definition memberb (x : A) : list A -> bool :=
+  L.existsb (Prelude.eqb x).
+
+Lemma memberb_spec (x : A) (xs : list A)
+  : memberb x xs = true <-> L.In x xs.
+Proof.
+  unfold memberb. induction xs as [ | x' xs IH]; simpl.
+  - split; [discriminate | contradiction].
+  - rewrite Bool.orb_true_iff, Prelude.eqb_eq, IH. intuition congruence.
+Qed.
+
+Definition all_membersb (xs : list A) (ys : list A) : bool :=
+  L.forallb (fun x => memberb x ys) xs.
+
+Lemma all_membersb_spec (xs : list A) (ys : list A)
+  : all_membersb xs ys = true <-> L.Forall (fun x => L.In x ys) xs.
+Proof.
+  unfold all_membersb. induction xs as [ | x xs IH]; simpl.
+  - split; intros; econs.
+  - rewrite Bool.andb_true_iff, memberb_spec, IH, L.Forall_cons_iff. tauto.
+Qed.
+
+End MEMBERSHIP.
+
 Definition nodupb {A : Type@{list.u0}} {A_hasEqDec : hasEqDec A} : list A -> bool :=
   fix go (xs : list A) {struct xs} : bool :=
   match xs with

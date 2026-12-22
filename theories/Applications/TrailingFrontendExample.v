@@ -1,4 +1,5 @@
 Require Import PnV.System.FrontendBackend.
+Require Import PnV.Applications.C99.
 
 Import FactsAboutCFG.
 Import ListNotations.
@@ -30,17 +31,14 @@ Instance HsOrd_T : HsOrd T :=
 Definition grammar : CFG.t N T :=
   CFG.mk N T [0] [0; 1; 2] [(0, [inr 0; inr 2; inr 0]); (0, [inr 1]); (0, [inr 0])] 0 (fun _ => None) (fun _ => None).
 
-Definition digit : regex ascii :=
-  L.fold_right Re.Union Re.Null (L.map (fun n => Re.Char (ascii_of_nat n)) (L.seq 48 10)).
-
 Definition integer : regex ascii :=
-  Re.Append digit (Re.Star digit).
+  Re.Append C99Lexical.decimal_digit (Re.Star C99Lexical.decimal_digit).
 
 Definition dot : regex ascii :=
   Re.Char "."%char.
 
 Definition real : regex ascii :=
-  Re.Append integer (Re.Append dot (Re.Star digit)).
+  Re.Append integer (Re.Append dot (Re.Star C99Lexical.decimal_digit)).
 
 Definition range : regex ascii :=
   Re.Append dot dot.
@@ -90,11 +88,44 @@ Proof.
   apply PGS.generate_initial_certificate_checked. vm_compute. reflexivity.
 Qed.
 
-Definition parser : PGS.PreparedParser N T :=
-  PGS.mk_prepared parser_data parser_terminates.
+Definition lexer_runtime_data : TrailingBackend.Compiled :=
+  lexer_data.
+
+Corollary lexer_runtime_generated
+  : TrailingBackend.compile lexer_data = lexer_runtime_data.
+Proof.
+  reflexivity.
+Qed.
+
+Definition parser_start : nat :=
+  parser_data.(PGS.start_state).
+
+Corollary parser_starts
+  : parser_data.(PGS.start_state) = parser_start.
+Proof.
+  reflexivity.
+Qed.
+
+Definition runtime_data : PGS.RuntimeTable N T :=
+  Eval vm_compute in PGS.compile_runtime parser_data.
+
+Corollary runtime_generated
+  : PGS.compile_runtime parser_data = runtime_data.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Definition terminal_encoder_data : SymbolDictionary.Encoder (T_aug T) :=
+  Eval vm_compute in SymbolDictionary.compile_encoder (fst (fst runtime_data)).
+
+Corollary terminal_encoder_generated
+  : SymbolDictionary.compile_encoder (fst (fst runtime_data)) = terminal_encoder_data.
+Proof.
+  vm_compute. reflexivity.
+Qed.
 
 Corollary parser_generated
-  : PGS.build grammar = inr parser.(PGS.prepared_table).
+  : PGS.build grammar = inr parser_data.
 Proof.
   vm_compute. reflexivity.
 Qed.

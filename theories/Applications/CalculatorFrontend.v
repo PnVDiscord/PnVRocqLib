@@ -1,6 +1,7 @@
 Require Import Stdlib.ZArith.ZArith.
 Require Import PnV.System.FrontendSemantics.
 Require Import PnV.System.FrontendFeedback.
+Require Import PnV.System.PGSCheckpointDiagnostics.
 
 Import FactsAboutCFG.
 Import ListNotations.
@@ -65,24 +66,7 @@ Definition classify (lexeme : nat * list ascii) : option (list T) :=
 
 End CalculatorInput.
 
-Module CalculatorKinds <: FrontendTokenKinds CalculatorInput.
-
-Definition t : Type :=
-  nat.
-
-Definition of_terminal : nat -> t :=
-  id.
-
-Definition to_terminal : t -> nat :=
-  id.
-
-Corollary to_of_terminal (t' : nat)
-  : to_terminal (of_terminal t') = t'.
-Proof.
-  reflexivity.
-Qed.
-
-End CalculatorKinds.
+Module CalculatorKinds := IdentityKinds CalculatorInput.
 
 Module CalculatorGenerated <: FrontendArtifacts CalculatorInput.
 
@@ -187,18 +171,28 @@ Qed.
 
 End CalculatorActions.
 
-Module Calculator := CompiledSemantics CalculatorInput CalculatorGenerated CalculatorKinds CalculatorActions.
+Module CalculatorTokens := TokenFrontend CalculatorInput CalculatorGenerated CalculatorKinds.
+Module Calculator := CompiledSemantics CalculatorInput CalculatorGenerated CalculatorKinds CalculatorTokens CalculatorActions.
 
 Example calculator_rejects_unknown_character
-  : Calculator.run_string "2?3" = inl (Calculator.FrontendFailure Calculator.Tokens.Core.Generator.LexicalFailure).
+  : Calculator.run_string "2?3" = inl (Calculator.FrontendFailure LexicalFailure).
 Proof.
   vm_compute. reflexivity.
 Qed.
 
 Example calculator_rejects_incomplete_expression
-  : exists q, Calculator.run_string "2+" = inl (Calculator.FrontendFailure (Calculator.Tokens.Core.Generator.SyntaxFailure (PGS.UnexpectedToken q EOF))).
+  : exists q, Calculator.run_string "2+" = inl (Calculator.FrontendFailure (SyntaxFailure (PGS.UnexpectedToken q EOF))).
 Proof.
   eexists. vm_compute. reflexivity.
+Qed.
+
+Example calculator_no_selected_tree
+  : ~ (exists tau, CalculatorTokens.Core.selected_source_parse_tree (list_ascii_of_string "2+") tau).
+Proof.
+  rewrite <- Calculator.run_ast_total_failure_iff.
+  destruct calculator_rejects_incomplete_expression as (q & FAIL).
+  exists (SyntaxFailure (PGS.UnexpectedToken q EOF)).
+  now rewrite Calculator.run_ast_total_failure, <- Calculator.run_ast_frontend_failure.
 Qed.
 
 Example calculator_priority
@@ -219,7 +213,7 @@ Proof.
   vm_compute. reflexivity.
 Qed.
 
-Module CalculatorStream := StreamingFrontend CalculatorInput CalculatorGenerated CalculatorKinds.
+Module CalculatorStream := StreamingFrontend CalculatorInput CalculatorGenerated CalculatorKinds CalculatorTokens.
 
 Example stream_spellings
   : fmap (fun tau => L.map Token.lexeme (TokenTree.tokens tau)) (CalculatorStream.run_stream (list_ascii_of_string " 12+003 ")) = inr ["12"%string; "+"%string; "003"%string].
@@ -230,7 +224,7 @@ Qed.
 (** A lexical error outranks the earlier parser error on the closing
     parenthesis, as in the original batch pipeline. *)
 Example stream_error_precedence
-  : CalculatorStream.run_stream (list_ascii_of_string "1+)?") = inl CalculatorStream.Tokens.Core.Generator.LexicalFailure.
+  : CalculatorStream.run_stream (list_ascii_of_string "1+)?") = inl LexicalFailure.
 Proof.
   vm_compute. reflexivity.
 Qed.
@@ -244,6 +238,14 @@ Definition grammar : CFG.t nat nat :=
 
 Example tie_disables_defaults
   : PGSDefault.no_ties grammar = false.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+(** The second comparison is a blocked cell. The preceding complete
+    comparison may end here, but another comparison cannot follow it. *)
+Example blocked_expected_eof
+  : match PGS.build_prepared grammar with inl _ => None | inr prepared => either (fun info => Some (info.(PGSCheckpointDiagnostics.details).(PGSCheckpoint.token_index), info.(PGSCheckpointDiagnostics.expected_tokens))) (fun _ => None) (PGSCheckpointDiagnostics.run_with_expected grammar prepared [0; 1; 0; 1; 0]) end = Some (3, [EOF]).
 Proof.
   vm_compute. reflexivity.
 Qed.

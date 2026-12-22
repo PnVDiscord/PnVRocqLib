@@ -39,9 +39,7 @@ Parameter action_total : forall A : N_aug N, forall omega : list Sigma, forall a
 
 End FrontendSemantics.
 
-Module CompiledSemantics (Input : FrontendInput) (Artifacts : FrontendArtifacts Input) (Kinds : FrontendTokenKinds Input) (Actions : FrontendSemantics Input Kinds).
-
-Module Tokens := TokenFrontend Input Artifacts Kinds.
+Module CompiledSemantics (Input : FrontendInput) (Artifacts : FrontendArtifacts Input) (Kinds : FrontendTokenKinds Input) (Tokens : TokensInterface PlainBackend Input Input Artifacts Kinds) (Actions : FrontendSemantics Input Kinds).
 
 Import Input.
 Import Actions.
@@ -250,6 +248,14 @@ Corollary run_ast_total_failure (cs : list ascii) (error : Tokens.Failure)
   : run_ast_total cs = inl error <-> Tokens.run cs = inl error.
 Proof.
   rewrite <- run_ast_frontend_failure, run_ast_total_spec. destruct (run_ast_total cs); simpl; split; congruence.
+Qed.
+
+Theorem run_ast_total_failure_iff (cs : list ascii)
+  : (exists error, run_ast_total cs = inl error) <-> ~ (exists tau, Core.selected_source_parse_tree cs tau).
+Proof.
+  rewrite <- Tokens.run_failure_iff. split; intros (error & FAIL); exists error.
+  - now rewrite <- run_ast_total_failure.
+  - now rewrite run_ast_total_failure.
 Qed.
 
 End CompiledSemantics.

@@ -31,6 +31,7 @@ Variant scope : Type :=
   | Then
   | DoBody
   | Prototype
+  | OldStyle
   | Parentheses
   | Aggregate
   | Enumeration
@@ -110,18 +111,37 @@ Fixpoint enum_constants (tau : tree) {struct tau} : list string :=
   | _ => []
   end.
 
-(** Follow the direct declarator inward. When a function returns a
-    pointer to a function, only its own parameter list enters the body. *)
-Fixpoint function_parameters (tau : tree) {struct tau} : list string :=
+(** Descend through parentheses and pointers. The first function
+    suffix encountered on the way back out belongs to the definition.
+    An empty parameter list also stops the search, even if the result
+    type contains another function prototype. *)
+Fixpoint parameter_clause (tau : tree) {struct tau} : option tree :=
   match tau with
-  | Node (of_N 39) taus => L.flat_map function_parameters taus
-  | Node (of_N 40) [Leaf _; tau'; _] => function_parameters tau'
-  | Node (of_N 40) [Node (of_N 40) [Leaf _]; _; params; _] => names_of params ++ enum_constants params
-  | Node (of_N 40) (tau' :: _) => function_parameters tau'
-  | _ => []
+  | Node (of_N 39) [tau'] | Node (of_N 39) [_; tau'] | Node (of_N 40) [Leaf _; tau'; _] => parameter_clause tau'
+  | Node (of_N 40) [tau'; Leaf token; params; _] =>
+    match parameter_clause tau' with
+    | Some params' => Some params'
+    | None => if is_kind LPAREN token then Some params else None
+    end
+  | Node (of_N 40) [tau'; Leaf token; _] =>
+    match parameter_clause tau' with
+    | Some params' => Some params'
+    | None => if is_kind LPAREN token then Some tau else None
+    end
+  | Node (of_N 40) (tau' :: _) => parameter_clause tau'
+  | _ => None
   end.
 
-(** The braces of an initializer list, of a nested one and of a compound
+Definition function_parameters (tau : tree) : list string :=
+  match parameter_clause tau with
+  | Some params => names_of params ++ enum_constants params
+  | None => []
+  end.
+
+(** If an old-style definition has a declaration list (67), turn its
+    temporary parameter frame into the block frame. A body immediately
+    after the declarator binds the parameters in a fresh block frame.
+    The braces of an initializer list, of a nested one and of a compound
     literal [( type_name ) {] do not open a scope. *)
 Definition brace (taus : list tree) (frames : stack) : stack :=
   match taus with
@@ -136,6 +156,7 @@ Definition brace (taus : list tree) (frames : stack) : stack :=
     end
   | Node (of_N 28) _ :: _ => (Aggregate, []) :: frames
   | (Node (of_N 39) _ as tau) :: _ => bind_names false (function_parameters tau) ((Block, []) :: frames)
+  | Node (of_N 67) _ :: _ => match frames with (OldStyle, names) :: frames' => (Block, names) :: frames' | _ => (Block, []) :: frames end
   | _ => (Block, []) :: frames
   end.
 
@@ -167,6 +188,19 @@ Definition follows_do (taus : list tree) : bool :=
   | _ => false
   end.
 
+(** Open the parameter frame on the first shift of a declaration list.
+    A file-scope declarator with an identifier list can also be followed
+    directly by a body or end a declaration without a body. *)
+Definition old_style (taus : list tree) (frames : stack) : stack :=
+  match taus, frames with
+  | (Node (of_N 39) _ as tau) :: Node (of_N 22) _ :: _, [(File, _)] =>
+    match parameter_clause tau with
+    | Some (Node (of_N 46) _) => bind_names false (function_parameters tau) ((OldStyle, []) :: frames)
+    | _ => frames
+    end
+  | _, _ => frames
+  end.
+
 Definition on_shift (ctx : Ctx) (token : Token.t nat) : Ctx :=
   let frames := ctx.(scopes) in
   let taus := ctx.(roots) in
@@ -180,7 +214,8 @@ Definition on_shift (ctx : Ctx) (token : Token.t nat) : Ctx :=
     | LPAREN => (paren taus, []) :: frames
     | RPAREN => close_paren taus frames
     | RBRACE => close frames
-    | _ => frames
+    | ASSIGN => frames
+    | _ => old_style taus frames
     end in
   mk frames' (Leaf token :: taus).
 
@@ -288,6 +323,8 @@ Definition classify_in (ctx : Ctx) (lexeme : nat * list ascii) : option (list na
 
 End C99Scope.
 
+Module C99Stream := StreamingFrontend C99Input C99Generated C99TokenKinds C99Tokens.
+
 Module C99Feedback := FeedbackFrontend C99Input C99Generated C99Scope.
 
 Module C99Visibility.
@@ -361,7 +398,7 @@ Lemma classified_visible (tau : tree) (x : list (Token.t C99Input.T)) (lexemes :
   (IDENTIFIER : Token.kind token = 0 \/ Token.kind token = 25)
   : Token.kind token = 25 <-> visible (Token.lexeme token) (identifier_scopes (fetch_context tau k)) /\ ordinary_position (fetch_context tau k) = false.
 Proof.
-  induction CLASSIFIED as [x ALL | x y lexeme lexemes CLASSIFY REST IH].
+  induction CLASSIFIED as [x ALL | x y lexeme lexemes ctx <- CLASSIFY REST IH].
   - rewrite ALL in INDEX. rewrite <- L.nth_error_None in LATER. congruence.
   - obtain [-> | (token' & -> & SPEC)] with CLASSIFY by classified_token.
     + apply IH. now rewrite L.app_nil_r.
@@ -379,8 +416,20 @@ Theorem c99_visible_typedefs (cs : list ascii) (tau : tree) (k : nat) (token : T
   (IDENTIFIER : Token.kind token = 0 \/ Token.kind token = 25)
   : Token.kind token = 25 <-> visible (Token.lexeme token) (identifier_scopes (fetch_context tau k)) /\ ordinary_position (fetch_context tau k) = false.
 Proof.
-  rewrite run_feedback_correct in RUN. destruct RUN as [lexemes _ CONTEXT _].
+  rewrite run_feedback_correct in RUN. destruct RUN as [lexemes _ CONTEXT SELECTED].
+  rewrite postorder_classified_iff in CONTEXT by exact SELECTED.
   eapply classified_visible; [exact CONTEXT | apply Nat.le_0_l | exact INDEX | exact IDENTIFIER].
+Qed.
+
+Corollary postorder_visible_typedefs (cs : list ascii) (tau : tree) (k : nat) (token : Token.t C99Input.T) (ctx : Ctx)
+  (RUN : run_feedback cs = inr tau)
+  (FETCH : postorder_context tau k ctx)
+  (INDEX : L.nth_error (TokenTree.tokens tau) k = Some token)
+  (IDENTIFIER : Token.kind token = 0 \/ Token.kind token = 25)
+  : Token.kind token = 25 <-> visible (Token.lexeme token) (identifier_scopes ctx) /\ ordinary_position ctx = false.
+Proof.
+  pose proof RUN as CONSISTENT. rewrite run_feedback_correct in CONSISTENT. destruct CONSISTENT as [_ _ _ SELECTED].
+  rewrite postorder_context_iff in FETCH by exact SELECTED. subst ctx. exact (c99_visible_typedefs cs tau k token RUN INDEX IDENTIFIER).
 Qed.
 
 End C99Visibility.
@@ -451,7 +500,7 @@ Module C99Labels.
 Module Frontend := FeedbackFrontend C99Input C99Generated C99LabelScope.
 
 Import Frontend.
-Import Frontend.Stream.Tokens.Core.Generator.Equality.
+Import Frontend.Tokens.Core.Generator.Equality.
 
 Fixpoint colon_follows (lexemes : list (nat * list ascii)) {struct lexemes} : bool :=
   match lexemes with
@@ -484,7 +533,7 @@ Proof.
 Qed.
 
 Definition run (cs : list ascii) : Failure + tree :=
-  Stream.result (fmap (fun lexemes => L.fold_left (Stream.consume classify_at) (mark lexemes) (Some (Stream.replay []))) (Stream.Tokens.Core.lexer cs)).
+  Stream.result (fmap (fun lexemes => L.fold_left (Stream.consume classify_at) (mark lexemes) (Some (Stream.replay []))) (Tokens.Core.lexer cs)).
 
 Definition run_string (source : string) : Failure + tree :=
   run (list_ascii_of_string source).
@@ -492,19 +541,21 @@ Definition run_string (source : string) : Failure + tree :=
 Variant consistent (cs : list ascii) (tau : tree) : Prop :=
   | consistent_intro (lexemes : list (nat * list ascii))
     (LEXES : LGS.lexes C99Input.rules cs lexemes)
-    (CONTEXT : classified tau [] (mark lexemes))
+    (CONTEXT : classified_by tau (postorder_context tau) [] (mark lexemes))
     (SELECTED : AdvancedPGS.selected_parse_tree C99Input.grammar (L.map Token.kind (TokenTree.tokens tau)) (TokenTree.erase Token.kind tau)).
 
-#[local] Opaque Stream.Tokens.Core.lexer Stream.complete Stream.replay Stream.advance context_at.
+#[local] Opaque Tokens.Core.lexer Stream.complete Stream.replay Stream.advance context_at.
 
 Theorem run_correct (cs : list ascii) (tau : tree)
   : run cs = inr tau <-> consistent cs tau.
 Proof.
   unfold run. split.
-  - destruct (Stream.Tokens.Core.lexer cs) as [lexemes | ] eqn: LEXER; [ | discriminate].
+  - destruct (Tokens.Core.lexer cs) as [lexemes | ] eqn: LEXER; [ | discriminate].
     simpl fmap. rewrite result_fold_iff. intros (CONTEXT & SELECTED).
-    eapply consistent_intro with (lexemes := lexemes); [now rewrite <- Stream.Tokens.Core.lexer_correct | exact CONTEXT | exact SELECTED].
-  - intros [lexemes LEXES CONTEXT SELECTED]. rewrite <- Stream.Tokens.Core.lexer_correct in LEXES.
+    rewrite <- postorder_classified_iff in CONTEXT by exact SELECTED.
+    eapply consistent_intro with (lexemes := lexemes); [now rewrite <- Tokens.Core.lexer_correct | exact CONTEXT | exact SELECTED].
+  - intros [lexemes LEXES CONTEXT SELECTED]. rewrite <- Tokens.Core.lexer_correct in LEXES.
+    rewrite postorder_classified_iff in CONTEXT by exact SELECTED.
     rewrite LEXES. simpl fmap. rewrite result_fold_iff. now split.
 Qed.
 
@@ -594,6 +645,44 @@ Example label_positions
     ; "typedef int T; int f(int c) { return c ? (int) T : 1; }"%string
     ; "typedef int T; int f(int c) { switch (c) { case (int) T: ; } return 0; }"%string
     ] = [true; true; true; true; false; false].
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example parenthesized_parameters
+  : accepted (C99Feedback.run_string "typedef int a; int (f)(int a) { return a; }"%string) = true.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example nested_parameters
+  : accepted (C99Feedback.run_string "typedef int a; int ((f))(int a) { return a; } a x;"%string) = true.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example old_style_scope
+  : accepted (C99Feedback.run_string "typedef int T; int f(x) enum { T } x; { return T; } T y;"%string) = true.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+(** With no declaration list after [f] or [F], the file-scope typedef
+    [T] must remain visible after the closing brace of [g]. *)
+Example old_style_direct_body
+  : accepted (C99Feedback.run_string "int f(x) { return x; } typedef int T; int g(y) int y; { return y; } T z;"%string) = true.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example old_style_declaration
+  : accepted (C99Feedback.run_string "int f(x); typedef int T; int g(y) int y; { return y; } T z;"%string) = true.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example old_style_typedef
+  : accepted (C99Feedback.run_string "typedef int F(x), T; int g(y) int y; { return y; } T z;"%string) = true.
 Proof.
   vm_compute. reflexivity.
 Qed.

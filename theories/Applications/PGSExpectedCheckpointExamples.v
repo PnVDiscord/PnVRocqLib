@@ -9,6 +9,7 @@ Require Import PnV.System.AdvancedPGS.
 Require Import PnV.System.PGSCheckpointExpected.
 Require Import PnV.System.PGSCheckpointViability.
 Require Import PnV.System.PGSCheckpointDiagnostics.
+Require Import PnV.System.FrontendFeedback.
 
 Module PGSExpectedCheckpointExamples.
 
@@ -499,3 +500,60 @@ Proof.
 Qed.
 
 End PGSExpectedCheckpointExamples.
+
+Module PGSDefaultExamples.
+
+Import FactsAboutCFG.
+Import PGSCheckpoint.
+Import PGSDefault.
+
+#[local] Existing Instance HsOrd_implies_EqDec | 0.
+
+(** S -> A a, A -> B, B -> epsilon. The initial two reductions build
+    the complete A subtree before the first token is requested. *)
+Definition G : CFG.t nat nat :=
+  CFG.mk nat nat [0; 1; 2] [0] [(0, [inl 1; inr 0]); (1, [inl 2]); (2, [])] 0 (fun _ => None) (fun _ => None).
+
+Definition pending (prepared : PGS.PreparedParser nat nat) : raw_parse_forest nat nat :=
+  let P := prepared.(PGS.prepared_table) in
+  let cp := save (PGS.run_initial P []) in
+  let d := before_fetch G P (no_ties G) eq_refl cp (fun t => fun _ => trial_normal P prepared.(PGS.prepared_termination) [] cp (checkpoint_initial P) t) in
+  PGS.stack_forest d.(destination).(checkpoint_stack).
+
+Definition prefix : raw_parse_tree nat nat :=
+  PtNode (of_N 1) [PtNode (of_N 2) []].
+
+Example two_defaults_before_fetch
+  : either (fun _ => []) pending (PGS.build_prepared G) = [prefix].
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Definition parse (x : list nat) : option (failure_info nat nat + raw_parse_tree nat nat) :=
+  either (fun _ => None) (fun prepared => Some (run_default G prepared x)) (PGS.build_prepared G).
+
+Example accept_after_defaults
+  : parse [0] = Some (inr (PtNode (of_N 0) [prefix; PtLeaf (of_T 0)])).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Definition failure_at (x : list nat) : option (nat * raw_parse_forest nat nat) :=
+  match parse x with
+  | Some (inl info) => Some (info.(token_index), PGS.stack_forest info.(failure_configuration).(PGS.runner_stack))
+  | _ => None
+  end.
+
+Example missing_first_token
+  : failure_at [] = Some (0, []).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example extra_token
+  : failure_at [0; 0] = Some (1, [prefix; PtLeaf (of_T 0)]).
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+End PGSDefaultExamples.

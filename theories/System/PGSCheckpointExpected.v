@@ -82,6 +82,24 @@ Section TABLE.
 Context {N : Type} {T : Type}.
 Context (P : PGS.Parser N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
 
+(** A shift pushes a leaf and a reduction pushes a node. Inspect the
+    result of the action without a second table lookup or a traversal
+    of either remaining input. [shifted] is used only in proofs. *)
+Definition shift_action (state' : PGS.RunState N T) : bool :=
+  match state'.(PGS.runner_stack) with
+  | (_, PtLeaf _) :: _ => true
+  | _ => false
+  end.
+
+Lemma shift_action_spec (state : PGS.RunState N T) (state' : PGS.RunState N T)
+  (STEP : PGS.run_step P state = inl state')
+  : shift_action state' = shifted state state'.
+Proof.
+  rewrite PGS.parsing_step_spec in STEP. destruct STEP; unfold shifted; simpl.
+  - symmetry. rewrite Nat.ltb_lt. lia.
+  - now rewrite Nat.ltb_irrefl.
+Qed.
+
 Lemma step_input_shape (state : PGS.RunState N T) (state' : PGS.RunState N T)
   (STEP : PGS.run_step P state = inl state')
   : state'.(PGS.runner_input) = state.(PGS.runner_input) \/ exists t : T, state.(PGS.runner_input) = t :: state'.(PGS.runner_input).
@@ -110,7 +128,7 @@ Qed.
 
 Definition probe_step (state : PGS.RunState N T) : PGS.RunState N T + bool :=
   match PGS.run_step P state with
-  | inl state' => if shifted state state' then inr true else inl state'
+  | inl state' => if shift_action state' then inr true else inl state'
   | inr (inl _) => inr false
   | inr (inr _) => inr true
   end.
@@ -121,7 +139,7 @@ Lemma probe_step_refines (state : PGS.RunState N T) (state' : PGS.RunState N T)
 Proof.
   unfold probe_step in STEP.
   destruct (PGS.run_step P state) as [state'' | [error | tau]] eqn: NEXT; try discriminate.
-  destruct (shifted state state''); [discriminate | ].
+  destruct (shift_action state''); [discriminate | ].
   now injection STEP as <-.
 Qed.
 
@@ -158,10 +176,10 @@ Lemma expected_from_evaluates (state : PGS.RunState N T)
   : SN.evaluates probe_step state true.
 Proof.
   induction EXPECTED as [state state' STEP SHIFTED | state tau ACCEPT | state state' STEP SAME REST IH].
-  - apply SN.evaluates_stop. unfold probe_step. now rewrite STEP, SHIFTED.
+  - apply SN.evaluates_stop. unfold probe_step. now rewrite STEP, shift_action_spec with (STEP := STEP), SHIFTED.
   - apply SN.evaluates_stop. unfold probe_step. now rewrite ACCEPT.
   - eapply SN.evaluates_next; [ | exact IH]. unfold probe_step.
-    now rewrite STEP, same_input_not_shifted with (SAME := SAME).
+    now rewrite STEP, shift_action_spec with (STEP := STEP), same_input_not_shifted with (SAME := SAME).
 Qed.
 
 Lemma evaluates_expected_from (state : PGS.RunState N T)
@@ -172,12 +190,12 @@ Proof.
   induction EVALUATES as [state result STOP | state state' result STEP REST IH]; subst result.
   - unfold probe_step in STOP.
     destruct (PGS.run_step P state) as [state' | [error | tau]] eqn: NEXT; try discriminate.
-    + destruct (shifted state state') eqn: SHIFTED; [ | discriminate].
+    + rewrite shift_action_spec with (STEP := NEXT) in STOP. destruct (shifted state state') eqn: SHIFTED; [ | discriminate].
       eapply expected_shift; [exact NEXT | exact SHIFTED].
     + eapply expected_accept. exact NEXT.
   - unfold probe_step in STEP.
     destruct (PGS.run_step P state) as [state'' | [error | tau]] eqn: NEXT; try discriminate.
-    destruct (shifted state state'') eqn: SHIFTED; [discriminate | ].
+    rewrite shift_action_spec with (STEP := NEXT) in STEP. destruct (shifted state state'') eqn: SHIFTED; [discriminate | ].
     injection STEP as <-. eapply expected_reduce; [exact NEXT | | ].
     + eapply not_shifted_same_input; [exact NEXT | exact SHIFTED].
     + now apply IH.
@@ -333,7 +351,7 @@ Qed.
 Definition located_step (state : located_state N T) : located_state N T + (failure_info N T + raw_parse_tree N T) :=
   match PGS.run_step P state.(current) with
   | inl state' =>
-    if shifted state.(current) state' then
+    if shift_action state' then
       inl (mk_located_state state' (save state') (S state.(consumed)))
     else
       inl (mk_located_state state' state.(last_shift) state.(consumed))
@@ -347,7 +365,7 @@ Lemma located_step_refines (state : located_state N T) (state' : located_state N
 Proof.
   unfold located_step in STEP.
   destruct (PGS.run_step P state.(current)) as [state'' | [error | tau]] eqn: NEXT; try discriminate.
-  destruct (shifted state.(current) state''); injection STEP as <-; reflexivity.
+  destruct (shift_action state''); injection STEP as <-; reflexivity.
 Qed.
 
 Definition located_normal (state : located_state N T)
@@ -371,7 +389,7 @@ Proof.
   induction RUN as [state result STOP | state state' result STEP REST IH].
   - unfold located_step in STOP.
     destruct (PGS.run_step P state.(current)) as [state' | [error | tau]] eqn: NEXT.
-    + destruct (shifted state.(current) state'); discriminate.
+    + destruct (shift_action state'); discriminate.
     + injection STOP as <-. apply SN.evaluates_stop. exact NEXT.
     + injection STOP as <-. apply SN.evaluates_stop. exact NEXT.
   - eapply SN.evaluates_next; [ | exact IH]. now eapply located_step_refines.
@@ -400,6 +418,7 @@ Proof.
   destruct INVARIANT as [prefix suffix DECOMPOSE INPUT COUNT REACHABLE PENDING].
   unfold located_step in STEP.
   destruct (PGS.run_step P state.(current)) as [state'' | [error | tau]] eqn: NEXT; try discriminate.
+  rewrite shift_action_spec with (STEP := NEXT) in STEP.
   destruct (shifted state.(current) state'') eqn: SHIFTED; injection STEP as <-; simpl.
   - obtain [SAME | (t & INPUT')] with NEXT by step_input_shape.
     + rewrite same_input_not_shifted with (SAME := SAME) in SHIFTED. discriminate.
@@ -439,7 +458,7 @@ Proof.
   induction RUN as [state result STOP | state state' result STEP REST IH]; intros info INVARIANT RESULT; subst result.
   - unfold located_step in STOP.
     destruct (PGS.run_step P state.(current)) as [state' | [error | tau]] eqn: NEXT.
-    + destruct (shifted state.(current) state'); discriminate.
+    + destruct (shift_action state'); discriminate.
     + injection STOP as <-. destruct INVARIANT as [prefix suffix DECOMPOSE INPUT COUNT REACHABLE PENDING].
       eapply failure_invariant_intro; eassumption.
     + discriminate.

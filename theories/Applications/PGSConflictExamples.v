@@ -7,6 +7,7 @@ Require Import PnV.Control.CFGrammar.
 Require Import PnV.System.PGS.
 Require Import PnV.System.AdvancedPGS.
 Require Import PnV.System.ConflictCertificate.
+Require Import PnV.Applications.PGSPriorityExamples.
 
 Import FactsAboutCFG.
 Import AdvancedPGS.
@@ -277,22 +278,10 @@ End UnambiguousNotLR1.
 
 Module LR1NotLALR.
 
-#[local] Abbreviation Sigma := (N_aug nat + T_aug nat)%type.
-
-Definition tm (t : nat) : Sigma :=
-  inr (of_T t).
-
-Definition rules : list (nat * list (nat + nat)) :=
-  [ (0, [inr 0; inl 1; inr 3])
-  ; (0, [inr 1; inl 1; inr 4])
-  ; (0, [inr 0; inl 2; inr 4])
-  ; (0, [inr 1; inl 2; inr 3])
-  ; (1, [inr 2])
-  ; (2, [inr 2])
-  ].
+Import PGSLALRPriorityCounterexample.
 
 Definition G : CFG.t nat nat :=
-  CFG.mk nat nat [0; 1; 2] [0; 1; 2; 3; 4] rules 0 (fun _ => None) (fun _ => None).
+  grammar (fun _ => None).
 
 Corollary grammar_well_formed
   : isCFG G.
@@ -307,129 +296,10 @@ Proof.
   rewrite <- PRODUCTIVE. vm_compute. reflexivity.
 Qed.
 
-Definition _contexts : list (list Sigma * N_aug nat * list (T_aug nat)) :=
-  [ ([], start_symbol', [])
-  ; ([], of_N 0, [EOF])
-  ; ([tm 0], of_N 1, [of_T 3; EOF])
-  ; ([tm 1], of_N 1, [of_T 4; EOF])
-  ; ([tm 0], of_N 2, [of_T 4; EOF])
-  ; ([tm 1], of_N 2, [of_T 3; EOF])
-  ].
-
-Lemma _rightmost_context (alpha : list Sigma) (A : N_aug nat) (z : list (T_aug nat))
-  (CONTEXT : rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z))
-  : L.In (alpha, A, z) _contexts.
-Proof.
-  remember (alpha ++ inl A :: map inr z) as gamma eqn: EQ.
-  revert alpha A z EQ. induction CONTEXT as [ | gamma gamma' CONTEXT IH STEP]; intros alpha A z EQ.
-  - destruct alpha as [ | X alpha]; [ | now destruct alpha].
-    simpl in EQ. injection EQ as <- EQ. destruct z; [now left | discriminate].
-  - destruct STEP as [beta y B omega BETA DECLARED RULE].
-    rewrite word_terminal_string with (G := G) in EQ, IH.
-    assert (IN : L.In (beta, B, y) _contexts) by now eapply IH.
-    enumerate_membership IN; enumerate_membership RULE.
-    all: repeat (destruct alpha as [ | X alpha]; simpl in EQ; first [discriminate EQ | injection EQ as <- EQ]).
-    all: repeat (destruct z as [ | t z]; simpl in EQ; first [discriminate EQ | injection EQ as <- EQ | solve [simpl; tauto]]).
-Qed.
-
-Definition _reductions : list (list Sigma * T_aug nat * N_aug nat * list Sigma) :=
-  [ ([tm 0; inl (of_N 1); tm 3], EOF, of_N 0, [tm 0; inl (of_N 1); tm 3])
-  ; ([tm 1; inl (of_N 1); tm 4], EOF, of_N 0, [tm 1; inl (of_N 1); tm 4])
-  ; ([tm 0; inl (of_N 2); tm 4], EOF, of_N 0, [tm 0; inl (of_N 2); tm 4])
-  ; ([tm 1; inl (of_N 2); tm 3], EOF, of_N 0, [tm 1; inl (of_N 2); tm 3])
-  ; ([tm 0; tm 2], of_T 3, of_N 1, [tm 2])
-  ; ([tm 1; tm 2], of_T 4, of_N 1, [tm 2])
-  ; ([tm 0; tm 2], of_T 4, of_N 2, [tm 2])
-  ; ([tm 1; tm 2], of_T 3, of_N 2, [tm 2])
-  ].
-
-Lemma _reduction_cases (gamma : list Sigma) (t : T_aug nat) (A : N_aug nat) (omega : list Sigma)
-  (REDUCE : lr1_reduction G gamma t A omega)
-  : L.In (gamma, t, A, omega) _reductions.
-Proof.
-  destruct REDUCE as [alpha z RULE SOURCE ALPHA TERMINALS PREFIX CONTEXT].
-  assert (IN : L.In (alpha, A, t :: z) _contexts) by now eapply _rightmost_context.
-  enumerate_membership IN; enumerate_membership RULE; try subst gamma; simpl; tauto.
-Qed.
-
-Theorem actions_unique
-  : lr1_actions_unique G.
-Proof.
-  econs.
-  - intros gamma t A omega A' omega' SYMBOLS REDUCE REDUCE'.
-    obtain IN with REDUCE by _reduction_cases.
-    obtain IN' with REDUCE' by _reduction_cases.
-    enumerate_membership IN; enumerate_membership IN'; now split.
-  - intros gamma t A omega I SYMBOLS REDUCE PREFIX NEXT.
-    obtain IN with REDUCE by _reduction_cases.
-    pose proof (LR0Item.goto_word_valid_prefix_iff G gamma I grammar_well_formed grammar_productive) as PREFIX'.
-    rewrite <- PREFIX' in PREFIX.
-    enumerate_membership IN; vm_compute in PREFIX; repeat destruct PREFIX as [PREFIX | PREFIX]; try contradiction; inv PREFIX; discriminate.
-Qed.
-
 Corollary grammar_lr1
   : isLR1 G.
 Proof.
-  eapply lr1_actions_unique_isLR1 with (N_hasEqDec := HsOrd_implies_EqDec HsOrd_nat) (T_hasEqDec := HsOrd_implies_EqDec HsOrd_nat); [exact grammar_well_formed | exact grammar_productive | exact actions_unique].
-Qed.
-
-Definition ac : list Sigma :=
-  [tm 0; tm 2].
-
-Definition bc : list Sigma :=
-  [tm 1; tm 2].
-
-Lemma core_items (I : LR0Item.t)
-  : (LR0Item.valid_prefix G ac I <-> I = (5, 1) \/ I = (6, 1)) /\ (LR0Item.valid_prefix G bc I <-> I = (5, 1) \/ I = (6, 1)).
-Proof.
-  pose proof (LR0Item.goto_word_valid_prefix_iff G ac I grammar_well_formed grammar_productive) as AC.
-  pose proof (LR0Item.goto_word_valid_prefix_iff G bc I grammar_well_formed grammar_productive) as BC.
-  rewrite <- AC, <- BC. vm_compute. intuition congruence.
-Qed.
-
-Corollary ac_bc_same_core
-  : same_core G ac bc.
-Proof.
-  intros I. pose proof (core_items I) as [AC BC]. now rewrite AC, BC.
-Qed.
-
-Lemma _inner_reduction (t : nat) (t' : nat) (A : nat)
-  (RULE : L.In (of_N 0, [tm t; inl (of_N A); tm t']) (production_rules (G_aug G)))
-  (RULE' : L.In (of_N A, [tm 2]) (production_rules (G_aug G)))
-  : lr1_reduction G [tm t; tm 2] (of_T t') (of_N A) [tm 2].
-Proof.
-  pose proof (G_aug_isCFG G grammar_well_formed) as [_ RULES].
-  obtain [_ SYMBOLS] with RULE by RULES. rewrite !L.Forall_cons_iff in SYMBOLS.
-  destruct SYMBOLS as (PREFIX & _ & LOOKAHEAD & _). rewrite in_vocabulary_iff in LOOKAHEAD.
-  eapply lr1_reduction_intro with (alpha := [tm t]) (z := [EOF]); [exact RULE' | discriminate | | | reflexivity | ].
-  - econs; [exact PREFIX | econs].
-  - econs; [exact LOOKAHEAD | ]. econs; [now left | econs].
-  - exact (rm_derives_start_production G [tm t; inl (of_N A); tm t'] RULE).
-Qed.
-
-Corollary ac_d_reduce_A
-  : lr1_reduction G ac (of_T 3) (of_N 1) [tm 2].
-Proof.
-  eapply _inner_reduction; simpl; tauto.
-Qed.
-
-Corollary bc_d_reduce_B
-  : lr1_reduction G bc (of_T 3) (of_N 2) [tm 2].
-Proof.
-  eapply _inner_reduction; simpl; tauto.
-Qed.
-
-Theorem grammar_not_lalr1
-  : ~ isLALR1 G.
-Proof.
-  intros LALR.
-  assert (CANDIDATE : grammar_candidate G ac (of_T 3) (GrammarReduce (of_N 1) [tm 2])).
-  { eapply lr1_reduction_candidate. exact ac_d_reduce_A. }
-  assert (CANDIDATE' : grammar_candidate G ac (of_T 3) (GrammarReduce (of_N 2) [tm 2])).
-  { eapply lr1_reduction_same_core_candidate; [exact ac_bc_same_core | exact bc_d_reduce_B]. }
-  assert (SYMBOLS : L.Forall (fun X => L.In X (vocabulary (G_aug G))) ac).
-  { unfold ac. rewrite !L.Forall_cons_iff. splits; [ | | econs]; simpl; tauto. }
-  obtain EQ with SYMBOLS CANDIDATE CANDIDATE' by LALR. discriminate.
+  exact (grammar_isLR1_with (fun _ => None)).
 Qed.
 
 Example build_reports_reduce_reduce
@@ -474,6 +344,13 @@ Definition spurious_notlr1_certificate : NotLR1.t nat nat :=
 Example spurious_notlr1_certificate_rejected
   : NotLR1.check G spurious_notlr1_certificate = false.
 Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Theorem grammar_not_lalr1
+  : ~ isLALR1 G.
+Proof.
+  eapply NotLALR1.check_sound with (cert := spurious_notlr1_certificate); [exact grammar_well_formed | exact grammar_productive | ].
   vm_compute. reflexivity.
 Qed.
 
@@ -782,25 +659,25 @@ End NotLR1Mutations.
 Module LALRCertificateRegression.
 
 Example equal_cores_accepted
-  : NotLALR1.same_coreb LR1NotLALR.G LR1NotLALR.ac LR1NotLALR.bc = true.
+  : NotLALR1.same_coreb LR1NotLALR.G PGSLALRPriorityCounterexample.ac PGSLALRPriorityCounterexample.bc = true.
 Proof.
   vm_compute. reflexivity.
 Qed.
 
 Example unequal_cores_rejected
-  : NotLALR1.same_coreb LR1NotLALR.G LR1NotLALR.ac [] = false.
+  : NotLALR1.same_coreb LR1NotLALR.G PGSLALRPriorityCounterexample.ac [] = false.
 Proof.
   vm_compute. reflexivity.
 Qed.
 
 Example merged_candidate_accepted
-  : NotLALR1.check_witness LR1NotLALR.G LR1NotLALR.ac (of_T 3) LR1NotLALR.witness_B_bc_d = true.
+  : NotLALR1.check_witness LR1NotLALR.G PGSLALRPriorityCounterexample.ac (of_T 3) LR1NotLALR.witness_B_bc_d = true.
 Proof.
   vm_compute. reflexivity.
 Qed.
 
 Example merged_candidate_not_exact
-  : NotLR1.check_witness LR1NotLALR.G LR1NotLALR.ac (of_T 3) LR1NotLALR.witness_B_bc_d = false.
+  : NotLR1.check_witness LR1NotLALR.G PGSLALRPriorityCounterexample.ac (of_T 3) LR1NotLALR.witness_B_bc_d = false.
 Proof.
   vm_compute. reflexivity.
 Qed.
@@ -821,7 +698,7 @@ Theorem certified_not_LALR1_but_LR1
   : ~ isLALR1 LR1NotLALR.G /\ isLR1 LR1NotLALR.G.
 Proof.
   split.
-  - exact (NotLALR1.check_sound LR1NotLALR.G LR1NotLALR.spurious_notlr1_certificate LR1NotLALR.grammar_well_formed LR1NotLALR.grammar_productive lalr_only_certificate_accepted).
+  - exact LR1NotLALR.grammar_not_lalr1.
   - exact LR1NotLALR.grammar_lr1.
 Qed.
 
@@ -844,6 +721,52 @@ Proof.
 Qed.
 
 End LALRCertificateRegression.
+
+Module UnproductiveCore.
+
+(** S -> A U, A -> a, and U has no productions. Closure predicts A,
+    but no rightmost derivation can expose it before U disappears. *)
+Definition G : CFG.t nat nat :=
+  CFG.mk nat nat [0; 1; 2] [0] [(0, [inl 1; inl 2]); (1, [inr 0])] 0 (fun _ => None) (fun _ => None).
+
+Definition t : N_aug nat + T_aug nat :=
+  inr (of_T 0).
+
+Lemma reachable_forms (gamma : list (N_aug nat + T_aug nat))
+  (PATH : rtc (rm_derive G) [inl start_symbol'] gamma)
+  : gamma = [inl start_symbol'] \/ gamma = [inl (of_N 0); inr EOF] \/ gamma = [inl (of_N 1); inl (of_N 2); inr EOF].
+Proof.
+  induction PATH as [ | gamma gamma' PATH IH STEP]; [now left | ].
+  obtain (rho & NEXT) with STEP by ConflictReplay.rm_step_complete.
+  destruct IH as [-> | [-> | ->]], rho as [ | [ | [ | [ | rho]]]]; vm_compute in NEXT; try discriminate.
+  all: injection NEXT as <-; auto.
+Qed.
+
+Lemma no_valid_item (I : LR0Item.t)
+  (PREFIX : LR0Item.valid_prefix G [t] I)
+  : False.
+Proof.
+  obtain IN with PREFIX by LR0Item.valid_prefix_complete.
+  vm_compute in IN. destruct IN as [<- | IN]; [ | contradiction].
+  destruct PREFIX as [A beta omega alpha z RULE DOT EQ ALPHA Z PATH].
+  injection RULE as <- _. obtain FORMS with PATH by reachable_forms.
+  pose proof (ConflictReplay.rightmost_context alpha (of_N 1) z) as LAST.
+  destruct FORMS as [FORMS | [FORMS | FORMS]]; rewrite FORMS in LAST; discriminate.
+Qed.
+
+Example productivity_required
+  : isCFG G /\ ~ isAllProductive G /\ same_core G [t] [t; t] /\ NotLALR1.same_coreb G [t] [t; t] = false.
+Proof.
+  assert (GOOD : isCFG G).
+  { pose proof (PGS.check_CFG_spec G) as CHECK. rewrite <- CHECK. reflexivity. }
+  splits; [exact GOOD | | | reflexivity].
+  - pose proof (PGS.find_unproductive_None G GOOD) as PRODUCTIVE. rewrite <- PRODUCTIVE. vm_compute. discriminate.
+  - intros I. split; intros PREFIX.
+    + contradiction (no_valid_item I PREFIX).
+    + obtain IN with PREFIX by LR0Item.valid_prefix_complete. vm_compute in IN. contradiction.
+Qed.
+
+End UnproductiveCore.
 
 Module ClassificationRegression.
 
@@ -893,7 +816,7 @@ Proof.
 Qed.
 
 Example merged_prefix_is_shortest
-  : match PGS.build LR1NotLALR.G, diagnostic LR1NotLALR.G 2 with inl (PGS.ReduceReduceConflict q _ _), Some (Explanation.NotLALR cert) => Explanation.shortest_prefix LR1NotLALR.G q = Some LR1NotLALR.bc /\ cert.(NotLR1.prefix) = LR1NotLALR.bc | _, _ => False end.
+  : match PGS.build LR1NotLALR.G, diagnostic LR1NotLALR.G 2 with inl (PGS.ReduceReduceConflict q _ _), Some (Explanation.NotLALR cert) => Explanation.shortest_prefix LR1NotLALR.G q = Some PGSLALRPriorityCounterexample.bc /\ cert.(NotLR1.prefix) = PGSLALRPriorityCounterexample.bc | _, _ => False end.
 Proof.
   vm_compute. now split.
 Qed.
@@ -948,6 +871,32 @@ Definition cell_first : CFG.t nat nat :=
 
 Example reported_cell_first
   : match PGS.build cell_first, diagnostic cell_first 2 with inl (PGS.ReduceReduceConflict _ t _), Some (Explanation.NotLR cert) => cert.(NotLR1.lookahead) = t /\ NotLR1.check cell_first cert = true /\ L.existsb (Explanation.check cell_first) (Explanation.ambiguities cell_first 2) = true | _, _ => False end.
+Proof.
+  vm_compute. now splits.
+Qed.
+
+(** S -> A C | B C, A -> epsilon, B -> epsilon, C -> a.
+    Both reductions have empty handles. To expose their lookahead,
+    replay must expand C before reducing A or B. *)
+Definition right_sibling : CFG.t nat nat :=
+  CFG.mk nat nat [0; 1; 2; 3] [0] [(0, [inl 1; inl 3]); (0, [inl 2; inl 3]); (1, []); (2, []); (3, [inr 0])] 0 (fun _ => None) (fun _ => None).
+
+Definition replay_right_sibling (e : NotLR1.witness nat nat) : bool :=
+  match e with
+  | NotLR1.ReduceWitness A _ _ _ steps => Prelude.eqb (ConflictReplay.rm_replay right_sibling steps) (Some [inl A; inr (of_T 0); inr EOF])
+  | _ => false
+  end.
+
+Example right_sibling_replayed
+  : match diagnostic right_sibling 3 with Some (Explanation.NotLR cert) => NotLR1.check right_sibling cert = true /\ replay_right_sibling cert.(NotLR1.first) = true /\ replay_right_sibling cert.(NotLR1.second) = true | _ => False end.
+Proof.
+  vm_compute. now splits.
+Qed.
+
+(** Two levels suffice for a pair of trees, but the replay needs
+    three steps, including the augmented start production. *)
+Example right_sibling_depth
+  : match PGS.build right_sibling, diagnostic right_sibling 2 with inl (PGS.ReduceReduceConflict q t _), Some (Explanation.Ambiguous cert) => Explanation.conflicts right_sibling 2 q t = [] /\ Ambiguity.check right_sibling cert = true /\ diagnostic right_sibling 1 = None | _, _ => False end.
 Proof.
   vm_compute. now splits.
 Qed.

@@ -949,6 +949,22 @@ Proof.
     rewrite !L.Forall_app. now splits.
 Qed.
 
+(** Closure under one rightmost step certifies an enumeration of contexts. *)
+Lemma rm_contexts_closed (contexts : list (list Sigma * N_aug N * list (T_aug T))) (alpha : list Sigma) (A : N_aug N) (z : list (T_aug T))
+  (INIT : L.In ([], start_symbol', []) contexts)
+  (CLOSED : forall beta, forall B, forall y, forall omega, forall alpha', forall A', forall z', L.In (beta, B, y) contexts -> L.In (B, omega) (production_rules (G_aug G)) -> beta ++ omega ++ map inr y = alpha' ++ inl A' :: map inr z' -> L.In (alpha', A', z') contexts)
+  (CONTEXT : rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z))
+  : L.In (alpha, A, z) contexts.
+Proof.
+  remember (alpha ++ inl A :: map inr z) as gamma eqn: EQ.
+  revert alpha A z EQ. induction CONTEXT as [ | gamma gamma' CONTEXT IH STEP]; intros alpha A z EQ.
+  - destruct alpha as [ | X alpha]; [ | now destruct alpha].
+    simpl in EQ. injection EQ as <- EQ. destruct z; [exact INIT | discriminate].
+  - destruct STEP as [beta y B omega BETA DECLARED RULE].
+    rewrite word_terminal_string with (G := G) in EQ, IH.
+    eapply CLOSED; [now eapply IH | exact RULE | exact EQ].
+Qed.
+
 End AUGMENTED_DERIVATION.
 
 Section PARSE_TREES.
@@ -1840,6 +1856,85 @@ Instance T_aug_hasEqDec {T : Type}
 Proof.
   red in T_hasEqDec |- *. decide equality.
 Defined.
+
+Module TreeCheck.
+
+Section CHECK.
+
+Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+
+Fixpoint tree_validb (tau : raw_parse_tree N T) : bool :=
+  match tau with
+  | PtLeaf t => L.memberb t (terminal_symbols (G_aug G))
+  | PtNode A taus => L.memberb (A, forest_roots taus) (production_rules (G_aug G)) && L.forallb tree_validb taus
+  end.
+
+Lemma tree_validb_sound (tau : raw_parse_tree N T)
+  (CHECK : tree_validb tau = true)
+  : tree_valid G tau.
+Proof.
+  revert tau CHECK. fix IH 1. intros [t | A taus] CHECK; simpl in CHECK.
+  - econs. now rewrite <- L.memberb_spec.
+  - rewrite Bool.andb_true_iff in CHECK. destruct CHECK as [RULE CHILDREN].
+    econs; [now rewrite <- L.memberb_spec | ].
+    clear RULE. induction taus as [ | tau taus IH']; simpl in CHILDREN.
+    + econs.
+    + rewrite Bool.andb_true_iff in CHILDREN. destruct CHILDREN as [TREE FOREST].
+      econs; [now apply IH | now apply IH'].
+Qed.
+
+Lemma tree_forest_validb_complete
+  : (forall tau : raw_parse_tree N T, tree_valid G tau -> tree_validb tau = true) /\ (forall taus : raw_parse_forest N T, forest_valid G taus -> L.forallb tree_validb taus = true).
+Proof.
+  apply tree_forest_valid_ind.
+  - intros t TERMINAL. change (L.memberb t (terminal_symbols (G_aug G)) = true).
+    now rewrite L.memberb_spec.
+  - intros A taus RULE CHILDREN IH. change (L.memberb (A, forest_roots taus) (production_rules (G_aug G)) && L.forallb tree_validb taus = true).
+    rewrite Bool.andb_true_iff, L.memberb_spec. now split.
+  - reflexivity.
+  - intros tau taus TREE IH FOREST IH'. change (tree_validb tau && L.forallb tree_validb taus = true).
+    now rewrite Bool.andb_true_iff.
+Qed.
+
+Corollary tree_validb_spec (tau : raw_parse_tree N T)
+  : tree_validb tau = true <-> tree_valid G tau.
+Proof.
+  split; [apply tree_validb_sound | apply tree_forest_validb_complete].
+Qed.
+
+Definition parse_treeb (x : list T) (tau : raw_parse_tree N T) : bool :=
+  tree_validb tau && Prelude.eqb (tree_root tau) (inl (of_N G.(CFG.start_symbol))) && Prelude.eqb (yield tau) (map of_T x).
+
+Theorem parse_treeb_spec (x : list T) (tau : raw_parse_tree N T)
+  : parse_treeb x tau = true <-> parse_tree G x tau.
+Proof.
+  unfold parse_treeb. rewrite !Bool.andb_true_iff, tree_validb_spec, !Prelude.eqb_eq.
+  split.
+  - intros [[VALID ROOT] YIELD]. econs; assumption.
+  - intros [VALID ROOT YIELD]. tauto.
+Qed.
+
+End CHECK.
+
+Section EQUALITY.
+
+Context {N : Type} {T : Type} {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
+
+Fixpoint tree_eq_dec (tau : raw_parse_tree N T) (tau' : raw_parse_tree N T) : {tau = tau'} + {tau ≠ tau'}.
+Proof.
+  decide equality.
+  - apply T_aug_hasEqDec. exact T_hasEqDec.
+  - apply list_hasEqDec. exact tree_eq_dec.
+  - apply N_aug_hasEqDec. exact N_hasEqDec.
+Defined.
+
+End EQUALITY.
+
+#[global]
+Instance raw_parse_tree_hasEqDec {N : Type} {T : Type} {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T} : hasEqDec (raw_parse_tree N T) :=
+  tree_eq_dec.
+
+End TreeCheck.
 
 Module Nullable.
 

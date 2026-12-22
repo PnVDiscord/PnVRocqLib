@@ -8,7 +8,6 @@ Require Import PnV.Control.CFGrammar.
 Require Import PnV.System.PGS.
 Require Import PnV.System.AdvancedPGS.
 Require Import PnV.System.PGSCheckpointExpected.
-Require Import PnV.System.ConflictCertificate.
 
 Module ActionFidelity.
 
@@ -417,6 +416,37 @@ Proof.
   - injection CHECK as <- <-. exact DIFFERENT.
 Qed.
 
+(** Inspect the initial cell and at most [fuel] transitions. A missing
+    witness says nothing about the two languages. *)
+Fixpoint first_mismatch (fuel : nat) (state : RunState N T) (trace : list (action N T)) {struct fuel} : option (list (action N T) * (nat * T_aug T)) :=
+  let cell := (state.(runner_state), input_lookahead state.(runner_input)) in
+  if same_action cell then
+    match fuel with
+    | O => None
+    | S fuel' =>
+      match current_action P state, run_step P state with
+      | Some a, inl state' => first_mismatch fuel' state' (a :: trace)
+      | _, _ => None
+      end
+    end
+  else
+    Some (L.rev trace, cell).
+
+Definition find_execution (fuel : nat) (x : list T) : option (list (action N T) * (nat * T_aug T)) := do
+  '(trace, cell) <- first_mismatch fuel (run_initial P x) [];
+  if check_executed x trace cell then ret (trace, cell) else None.
+
+Theorem find_execution_sound (fuel : nat) (x : list T) (trace : list (action N T)) (cell : nat * T_aug T)
+  (FOUND : find_execution fuel x = Some (trace, cell))
+  : executed x trace cell.
+Proof.
+  unfold find_execution in FOUND.
+  destruct (first_mismatch fuel (run_initial P x) []) as [[trace' cell'] | ]; [ | discriminate].
+  cbn [bind B.option_isMonad B.maybe] in FOUND.
+  destruct (check_executed x trace' cell') eqn: CHECK; [ | discriminate].
+  inv FOUND. now apply check_executed_sound.
+Qed.
+
 Lemma same_input_reductions (parser : Parser N T) (state : RunState N T) (state' : RunState N T)
   (STEPS : rtc (SN.step_relation (run_step parser)) state state')
   : length state'.(runner_input) <= length state.(runner_input) /\ (state'.(runner_input) = state.(runner_input) -> rtc (PGSCheckpoint.reduction parser) state state').
@@ -534,7 +564,7 @@ Definition observe : result -> option (raw_parse_tree N T) :=
 Definition check_difference (x : list T) (trace : list (action N T)) (trace' : list (action N T)) : bool :=
   match outcome P x trace, outcome P' x trace' with
   | Some (inl _), Some (inr _) | Some (inr _), Some (inl _) => true
-  | Some (inr tau), Some (inr tau') => negb (TreeCheck.tree_eqb tau tau')
+  | Some (inr tau), Some (inr tau') => negb (Prelude.eqb tau tau')
   | _, _ => false
   end.
 
@@ -549,7 +579,7 @@ Proof.
   - eapply outcome_sound. exact LEFT.
   - eapply outcome_sound. exact RIGHT.
   - destruct out as [error | tau], out' as [error' | tau']; try discriminate.
-    rewrite Bool.negb_true_iff, TreeCheck.tree_eqb_neq in CHECK. intros EQ. now injection EQ.
+    rewrite Bool.negb_true_iff, Prelude.eqb_neq in CHECK. intros EQ. now injection EQ.
 Qed.
 
 End TABLES.
@@ -593,7 +623,7 @@ Section GENERATED.
 Context {N : Type} {T : Type} (G : CFG.t N T) {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsOrd_T : HsOrd T}.
 #[local] Abbreviation Sigma := (N_aug N + T_aug T)%type.
 #[local] Abbreviation CellReport := (@ActionFidelity.CellReport N T (list (LR0Item.t * T_aug T))).
-#[local] Opaque LR0.item_discovery LR1.item_states.
+#[local] Opaque LR0.item_discovery LR1.item_discovery.
 
 Variant Comparison : Type :=
   | CanonicalFailure (error : PGS.BuildError N T)
@@ -601,60 +631,180 @@ Variant Comparison : Type :=
   | ProjectionFailure
   | Ready (P : PGS.Parser N T) (P' : PGS.Parser N T).
 
-(** Table comparison needs neither a termination plan nor an input.
-    Build errors and an invalid alignment are distinct from mismatches. *)
-Definition compare_tables : Comparison :=
-  match PGS.build_LR1 G with
+(** The caller has checked the grammar for both constructions. *)
+Definition compare_checked (M : LALR1.LALR1Automaton G nat) (kappa : nat -> nat) : Comparison :=
+  match PGS.build_tables G M with
   | inl error => CanonicalFailure error
   | inr P =>
-    match PGS.build G with
+    match PGS.build_tables G (LALR1.construct G) with
     | inl error => MergedFailure error
-    | inr P' => if ActionFidelity.check_structure P P' (LR1.core_map G) then Ready P P' else ProjectionFailure
+    | inr P' => if ActionFidelity.check_structure P P' kappa then Ready P P' else ProjectionFailure
     end
   end.
+
+Definition compare_with (M : LALR1.LALR1Automaton G nat) (kappa : nat -> nat) : Comparison :=
+  match PGS.check_grammar G with
+  | Some error => CanonicalFailure error
+  | None => compare_checked M kappa
+  end.
+
+(** Check once, then share the discovery log across the comparison
+    and any further inspection of the resulting tables. *)
+Definition with_comparison {R : Type} (failure : Comparison -> R) (success : PGS.Parser N T -> PGS.Parser N T -> LR0.LR0Automaton G nat -> (nat -> nat) -> (nat -> list (LR0Item.t * T_aug T)) -> R) : R :=
+  match PGS.check_grammar G with
+  | Some error => failure (CanonicalFailure error)
+  | None =>
+    let data := LR1.canonical G in
+    let M := fst (fst data) in
+    let kappa := snd (fst data) in
+    match compare_checked M kappa with
+    | Ready P P' => success P P' M.(LALR1.lr0) kappa (snd data)
+    | result => failure result
+    end
+  end.
+
+Definition compare_tables : Comparison :=
+  with_comparison id (fun P => fun P' => fun _ => fun _ => fun _ => Ready P P').
+
+Lemma compare_tables_eq
+  : compare_tables = compare_with (LR1.construct G) (LR1.core_map G).
+Proof.
+  unfold compare_tables, with_comparison, compare_with. destruct (PGS.check_grammar G); [reflexivity | ].
+  rewrite LR1.canonical_eq. cbn [fst snd]. now destruct (compare_checked _ _).
+Qed.
+
+Lemma with_comparison_eq {R : Type} (failure : Comparison -> R) (success : PGS.Parser N T -> PGS.Parser N T -> LR0.LR0Automaton G nat -> (nat -> nat) -> (nat -> list (LR0Item.t * T_aug T)) -> R)
+  : with_comparison failure success = match compare_tables with Ready P P' => success P P' (LR1.machine G) (LR1.core_map G) (LR1.state_items G) | result => failure result end.
+Proof.
+  rewrite compare_tables_eq. unfold with_comparison, compare_with. destruct (PGS.check_grammar G); [reflexivity | ].
+  rewrite LR1.canonical_eq. cbn [fst snd]. now destruct (compare_checked _ _).
+Qed.
 
 Theorem compare_tables_spec (P : PGS.Parser N T) (P' : PGS.Parser N T)
   : compare_tables = Ready P P' <-> PGS.build_LR1 G = inr P /\ PGS.build G = inr P' /\ ActionFidelity.structural P P' (LR1.core_map G).
 Proof.
-  unfold compare_tables. rewrite <- ActionFidelity.check_structure_spec. split.
-  - destruct (PGS.build_LR1 G) as [error | Q]; [discriminate | ].
-    destruct (PGS.build G) as [error | Q']; [discriminate | ].
+  rewrite compare_tables_eq, <- ActionFidelity.check_structure_spec.
+  unfold compare_with, compare_checked, PGS.build_LR1, PGS.build, PGS.build_using.
+  destruct (PGS.check_grammar G); [intuition discriminate | ]. split.
+  - destruct (PGS.build_tables G (LR1.construct G)) as [error | Q]; [discriminate | ].
+    destruct (PGS.build_tables G (LALR1.construct G)) as [error | Q']; [discriminate | ].
     destruct (ActionFidelity.check_structure Q Q' (LR1.core_map G)) eqn: ALIGNED; [ | discriminate].
     intros EQ. injection EQ as -> ->. now splits.
   - intros (BUILD & BUILD' & ALIGNED). now rewrite BUILD, BUILD', ALIGNED.
 Qed.
 
+(** State 0 is materialized as the first table row. Other canonical
+    states are numbered consecutively from 1. The destinations in the
+    rows must also be bounded, since parser_states includes them. *)
+Lemma canonical_state (P : PGS.Parser N T) (q : nat)
+  (BUILD : PGS.build_LR1 G = inr P)
+  (IN : L.In q (PGS.parser_states P))
+  : q = 0 \/ L.In q (LR1.machine G).(LR0.states).
+Proof.
+  obtain (GOOD & PRODUCTIVE & rows & -> & TABLE) with BUILD by PGS.build_LR1_inr.
+  assert (BOUND : forall I, LR1.encode G I = 0 \/ L.In (LR1.encode G I) (LR1.machine G).(LR0.states)).
+  { intros I. rewrite LR1.states_spec, LR1.encode_spec. apply StateNumbering.encode_bound. }
+  assert (MOVE : forall q, forall X, LR1.move G q X = 0 \/ L.In (LR1.move G q X) (LR1.machine G).(LR0.states)).
+  { intros q' X. rewrite LR1.move_items. destruct (L.existsb _ _); [apply BOUND | now left]. }
+  assert (ROW : L.In q (L.seq 0 (PGS.table_bound G (LR1.construct G))) -> q = 0 \/ L.In q (LR1.machine G).(LR0.states)).
+  { rewrite L.in_seq. unfold PGS.table_bound.
+    change (0 <= q < 0 + S (L.list_max (L.seq 1 (length (LR1.item_sets G)))) -> q = 0 \/ L.In q (L.seq 1 (length (LR1.item_sets G)))).
+    assert (LE : L.list_max (L.seq 1 (length (LR1.item_sets G))) <= length (LR1.item_sets G)).
+    { rewrite L.list_max_le, L.Forall_forall. intros i H_i. rewrite L.in_seq in H_i. lia. }
+    rewrite L.in_seq. lia.
+  }
+  unfold PGS.parser_states, B.dollar in IN. cbn [PGS.start_state PGS.action_rows PGS.goto_rows] in IN.
+  rewrite PGS.action_table_rows with (TABLE := TABLE) in IN.
+  unfold PGS.goto_table, B.dollar in IN.
+  rewrite !L.length_map, !L.length_seq, in_dedup_iff in IN.
+  destruct IN as [<- | IN]; [apply BOUND | ].
+  rewrite !L.in_app_iff in IN. destruct IN as [IN | [IN | [IN | IN]]]; try now apply ROW.
+  - rewrite L.in_concat in IN. destruct IN as (row & ROWS & IN).
+    rewrite L.in_map_iff in ROWS. destruct ROWS as (entries & <- & ENTRIES).
+    rewrite L.in_map_iff in ENTRIES. destruct ENTRIES as (i & <- & INDEX).
+    rewrite L.in_mapMaybe_iff in IN. destruct IN as (entry & ENTRY & SHIFT).
+    rewrite L.in_map_iff in ENTRY. destruct ENTRY as (t & <- & TOKEN). cbn [snd] in SHIFT.
+    destruct (PGS.resolve G t (PGS.candidates G (LR1.construct G) i t)) as [[q' | A omega] | ] eqn: ACTION; try discriminate.
+    injection SHIFT as ->. rewrite PGS.resolve_spec in ACTION. destruct ACTION as [MEMBER _].
+    rewrite PGS.candidates_spec in MEMBER. rewrite AdvancedPGS.shift_target with (CANDIDATE := MEMBER). apply MOVE.
+  - rewrite L.in_concat in IN. destruct IN as (row & ROWS & IN).
+    rewrite L.in_map_iff in ROWS. destruct ROWS as (entries & <- & ENTRIES).
+    rewrite L.in_map_iff in ENTRIES. destruct ENTRIES as (i & <- & INDEX).
+    rewrite L.in_map_iff in IN. destruct IN as (entry & <- & IN).
+    rewrite L.in_map_iff in IN. destruct IN as (A & <- & IN). apply MOVE.
+Qed.
+
+Lemma merged_state (P' : PGS.Parser N T) (q : nat)
+  (BUILD : PGS.build G = inr P')
+  (STATE : q = 0 \/ L.In q (LR0.construct G).(LR0.states))
+  : L.In q (PGS.parser_states P').
+Proof.
+  obtain (_ & _ & rows & -> & TABLE) with BUILD by PGS.build_inr.
+  unfold PGS.parser_states, B.dollar. rewrite in_dedup_iff. right.
+  rewrite L.in_app_iff. left. cbn [PGS.action_rows].
+  rewrite PGS.action_table_rows with (TABLE := TABLE), L.length_map, L.length_seq, L.in_seq.
+  split; [lia | ]. destruct STATE as [-> | STATE].
+  - unfold PGS.table_bound. lia.
+  - eapply PGS.table_bound_spec. exact STATE.
+Qed.
+
+Theorem build_structural (P : PGS.Parser N T) (P' : PGS.Parser N T)
+  (BUILD : PGS.build_LR1 G = inr P)
+  (BUILD' : PGS.build G = inr P')
+  : ActionFidelity.structural P P' (LR1.core_map G).
+Proof.
+  obtain (GOOD & PRODUCTIVE & rows & EQ & TABLE) with BUILD by PGS.build_LR1_inr.
+  econs.
+  - apply LR1.core_map_zero.
+  - rewrite PGS.build_start with (BUILD := BUILD'), EQ. exact (LR1.core_map_start G GOOD PRODUCTIVE).
+  - intros q IN. obtain [-> | STATE] with BUILD IN by canonical_state.
+    + now rewrite LR1.core_map_zero.
+    + obtain NONZERO with STATE by LR1.nonzero.
+      obtain PROJECTED with GOOD PRODUCTIVE STATE by LR1.core_map_inside.
+      change (L.In (LR1.core_map G q) (L.seq 1 (length (LR0.item_sets G)))) in PROJECTED.
+      rewrite L.in_seq in PROJECTED. apply Bool.eq_true_iff_eq. rewrite !Nat.eqb_eq. lia.
+  - intros q IN. eapply merged_state; [exact BUILD' | ].
+    obtain [-> | STATE] with BUILD IN by canonical_state.
+    + left. apply LR1.core_map_zero.
+    + right. now eapply LR1.core_map_inside.
+  - intros q _ A. rewrite PGS.build_LR1_goto with (BUILD := BUILD), PGS.build_goto with (BUILD := BUILD').
+    exact (LR1.core_map_transition G GOOD PRODUCTIVE q (inl A)).
+Qed.
+
+Theorem compare_tables_ready (P : PGS.Parser N T) (P' : PGS.Parser N T)
+  (BUILD : PGS.build_LR1 G = inr P)
+  (BUILD' : PGS.build G = inr P')
+  : compare_tables = Ready P P'.
+Proof.
+  rewrite compare_tables_spec. splits; [exact BUILD | exact BUILD' | ].
+  exact (build_structural P P' BUILD BUILD').
+Qed.
+
 Definition lalr_faithful : bool :=
-  match compare_tables with
-  | Ready P P' => ActionFidelity.check_action_fidelity P P' (LR1.core_map G)
-  | _ => false
-  end.
+  with_comparison (fun _ => false) (fun P => fun P' => fun _ => fun kappa => fun _ => ActionFidelity.check_action_fidelity P P' kappa).
 
 Definition diagnose : Comparison * list CellReport :=
-  let result := compare_tables in
-  match result with
-  | Ready P P' => (result, ActionFidelity.report P P' (LR1.core_map G) (LR1.state_items G))
-  | _ => (result, [])
-  end.
+  with_comparison (fun result => (result, [])) (fun P => fun P' => fun _ => fun kappa => fun items => (Ready P P', ActionFidelity.report P P' kappa items)).
 
 Corollary diagnose_erasure
   : fst diagnose = compare_tables.
 Proof.
-  unfold diagnose. now destruct compare_tables.
+  unfold diagnose. rewrite with_comparison_eq. now destruct compare_tables.
 Qed.
 
 Corollary diagnose_mismatches (P : PGS.Parser N T) (P' : PGS.Parser N T) (cell : nat * T_aug T)
   (READY : compare_tables = Ready P P')
   : L.In cell (map ActionFidelity.cell_id (snd diagnose)) <-> ActionFidelity.check_mismatch P P' (LR1.core_map G) cell = true.
 Proof.
-  unfold diagnose. rewrite READY. cbn [snd]. now rewrite ActionFidelity.report_erasure, ActionFidelity.mismatches_spec.
+  unfold diagnose. rewrite with_comparison_eq, READY. cbn [snd].
+  now rewrite ActionFidelity.report_erasure, ActionFidelity.mismatches_spec.
 Qed.
 
 Theorem diagnose_faithful_iff (P : PGS.Parser N T) (P' : PGS.Parser N T)
   (READY : compare_tables = Ready P P')
   : lalr_faithful = true <-> snd diagnose = [].
 Proof.
-  unfold lalr_faithful. rewrite READY. rewrite <- Bool.not_false_iff_true, ActionFidelity.action_check_failure_witness.
+  unfold lalr_faithful. rewrite with_comparison_eq, READY, <- Bool.not_false_iff_true, ActionFidelity.action_check_failure_witness.
   split.
   - intros NONE. destruct (snd diagnose) as [ | entry entries] eqn: REPORT; [reflexivity | ].
     contradiction NONE. exists entry.(ActionFidelity.cell_id).
@@ -663,10 +813,16 @@ Proof.
 Qed.
 
 Definition check_path (gamma : list Sigma) (cell : nat * T_aug T) : bool :=
-  match compare_tables with
-  | Ready P P' => ActionFidelity.check_mismatch P P' (LR1.core_map G) cell && Nat.eqb (LR1.state G gamma) (fst cell) && negb (Nat.eqb (fst cell) 0)
-  | _ => false
-  end.
+  with_comparison (fun _ => false) (fun P => fun P' => fun M => fun kappa => fun _ => ActionFidelity.check_mismatch P P' kappa cell && Nat.eqb (L.fold_left M.(LR0.transition) gamma M.(LR0.start_state)) (fst cell) && negb (Nat.eqb (fst cell) 0)).
+
+Lemma canonical_path (gamma : list Sigma)
+  (GOOD : isCFG G)
+  (PRODUCTIVE : isAllProductive G)
+  : L.fold_left (LR1.machine G).(LR0.transition) gamma (LR1.machine G).(LR0.start_state) = LR1.state G gamma.
+Proof.
+  induction gamma as [ | X gamma IH] using L.rev_ind; [reflexivity | ].
+  rewrite L.fold_left_app, IH, <- LR1.state_snoc by assumption. reflexivity.
+Qed.
 
 Theorem check_path_spec (P : PGS.Parser N T) (P' : PGS.Parser N T) (gamma : list Sigma) (cell : nat * T_aug T)
   (READY : compare_tables = Ready P P')
@@ -675,7 +831,7 @@ Proof.
   assert (BUILD : PGS.build_LR1 G = inr P).
   { rewrite compare_tables_spec in READY. tauto. }
   obtain (GOOD & PRODUCTIVE & _) with BUILD by PGS.build_LR1_inr.
-  unfold check_path. rewrite READY, !Bool.andb_true_iff, Nat.eqb_eq, Bool.negb_true_iff, Nat.eqb_neq.
+  unfold check_path. rewrite with_comparison_eq, READY, !Bool.andb_true_iff, Nat.eqb_eq, Bool.negb_true_iff, Nat.eqb_neq, canonical_path by assumption.
   rewrite diagnose_mismatches with (READY := READY), LR1.reaches_state by assumption. tauto.
 Qed.
 
@@ -683,7 +839,7 @@ Theorem lalr_faithful_sound (x : list T) (tau : raw_parse_tree N T)
   (FAITHFUL : lalr_faithful = true)
   : selected_parse_tree G x tau <-> lr1_selected_parse_tree G x tau.
 Proof.
-  unfold lalr_faithful in FAITHFUL.
+  unfold lalr_faithful in FAITHFUL. rewrite with_comparison_eq in FAITHFUL.
   destruct compare_tables as [error | error | | P P'] eqn: READY; try discriminate.
   rewrite compare_tables_spec in READY. destruct READY as (BUILD & BUILD' & ALIGNED).
   rewrite <- build_LR1_selected_iff with (BUILD := BUILD).

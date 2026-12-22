@@ -12,34 +12,6 @@ Import FactsAboutCFG.
 
 Module ConflictReplay.
 
-Section MEMBERSHIP.
-
-Context {A : Type} {A_hasEqDec : hasEqDec A}.
-
-Definition memberb (x : A) : list A -> bool :=
-  L.existsb (Prelude.eqb x).
-
-Lemma memberb_spec (x : A) (xs : list A)
-  : memberb x xs = true <-> L.In x xs.
-Proof.
-  unfold memberb. induction xs as [ | x' xs IH]; simpl.
-  - split; [discriminate | contradiction].
-  - rewrite Bool.orb_true_iff, Prelude.eqb_eq, IH. intuition congruence.
-Qed.
-
-Definition all_membersb (xs : list A) (ys : list A) : bool :=
-  L.forallb (fun x => memberb x ys) xs.
-
-Lemma all_membersb_spec (xs : list A) (ys : list A)
-  : all_membersb xs ys = true <-> L.Forall (fun x => L.In x ys) xs.
-Proof.
-  unfold all_membersb. induction xs as [ | x xs IH]; simpl.
-  - split; intros; econs.
-  - rewrite Bool.andb_true_iff, memberb_spec, IH, L.Forall_cons_iff. tauto.
-Qed.
-
-End MEMBERSHIP.
-
 Section REPLAY.
 
 Context {N : Type} {T : Type}.
@@ -55,14 +27,14 @@ Fixpoint rightmost (gamma : list Sigma) : rightmost_view :=
   match gamma with
   | [] => terminal_view []
   | X :: gamma' =>
-      match rightmost gamma' with
-      | context_view alpha A z => context_view (X :: alpha) A z
-      | terminal_view z =>
-          match X with
-          | inl A => context_view [] A z
-          | inr t => terminal_view (t :: z)
-          end
+    match rightmost gamma' with
+    | context_view alpha A z => context_view (X :: alpha) A z
+    | terminal_view z =>
+      match X with
+      | inl A => context_view [] A z
+      | inr t => terminal_view (t :: z)
       end
+    end
   end.
 
 Lemma rightmost_spec (gamma : list Sigma)
@@ -81,7 +53,7 @@ Definition rm_step (rho : nat) (gamma : list Sigma) : option (list Sigma) :=
   | terminal_view _ => None
   | context_view alpha A z => do
     '(A', omega) <- L.nth_error (production_rules (G_aug G)) rho;
-    if Prelude.eqb A A' && all_membersb alpha (vocabulary (G_aug G)) && all_membersb z (terminal_symbols (G_aug G)) then ret (alpha ++ omega ++ map inr z) else None
+    if Prelude.eqb A A' && L.all_membersb alpha (vocabulary (G_aug G)) && L.all_membersb z (terminal_symbols (G_aug G)) then ret (alpha ++ omega ++ map inr z) else None
   end.
 
 Lemma rm_step_sound (rho : nat) (gamma : list Sigma) (gamma' : list Sigma)
@@ -91,8 +63,8 @@ Proof.
   pose proof (rightmost_spec gamma) as SHAPE.
   unfold rm_step in STEP. destruct (rightmost gamma) as [z | alpha A z]; [discriminate | ].
   destruct (L.nth_error (production_rules (G_aug G)) rho) as [[A' omega] | ] eqn: RULE; cbn [bind pure B.option_isMonad B.maybe] in STEP; [ | discriminate].
-  destruct (Prelude.eqb A A' && all_membersb alpha (vocabulary (G_aug G)) && all_membersb z (terminal_symbols (G_aug G))) eqn: CHECK; [ | discriminate].
-  inv STEP. rewrite !Bool.andb_true_iff, Prelude.eqb_eq, !all_membersb_spec in CHECK.
+  destruct (Prelude.eqb A A' && L.all_membersb alpha (vocabulary (G_aug G)) && L.all_membersb z (terminal_symbols (G_aug G))) eqn: CHECK; [ | discriminate].
+  inv STEP. rewrite !Bool.andb_true_iff, Prelude.eqb_eq, !L.all_membersb_spec in CHECK.
   destruct CHECK as [[SAME ALPHA] TERMINALS]. subst A'.
   obtain MEMBER with RULE by L.nth_error_In.
   obtain DERIVE with ALPHA TERMINALS MEMBER by rm_derive_intro.
@@ -146,7 +118,7 @@ Proof.
   exists rho. unfold rm_step. rewrite word_terminal_string. change (word A ++ map inr z) with (inl A :: map inr z). rewrite rightmost_context. cbn beta iota. rewrite* (L.nth_error (production_rules (G_aug G)) rho) by FOUND.
   cbn [bind pure B.option_isMonad B.maybe]. match goal with |- (if ?b then _ else _) = _ => destruct b eqn: CHECK end; [reflexivity | ].
   exfalso. rewrite <- Bool.not_true_iff_false in CHECK. apply CHECK.
-  now rewrite !Bool.andb_true_iff, Prelude.eqb_eq, !all_membersb_spec.
+  now rewrite !Bool.andb_true_iff, Prelude.eqb_eq, !L.all_membersb_spec.
 Qed.
 
 Theorem rm_replay_complete (gamma : list Sigma)
@@ -191,9 +163,9 @@ Context (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
 
 Definition check_witness (gamma : list Sigma) (t : T_aug T) (e : witness) : bool :=
   match e with
-  | ShiftWitness I' => ConflictReplay.memberb I' (L.fold_left (LR0Item.goto G) gamma (LR0Item.initial G)) && Prelude.eqb (LR0Item.next G I') (Some (inr t))
+  | ShiftWitness I' => L.memberb I' (L.fold_left (LR0Item.goto G) gamma (LR0Item.initial G)) && Prelude.eqb (LR0Item.next G I') (Some (inr t))
   | ReduceWitness A omega alpha z steps =>
-      ConflictReplay.memberb (A, omega) (production_rules (G_aug G)) && negb (Prelude.eqb A start_symbol') && ConflictReplay.all_membersb alpha (vocabulary (G_aug G)) && ConflictReplay.all_membersb (t :: z) (terminal_symbols (G_aug G)) && Prelude.eqb gamma (alpha ++ omega) && Prelude.eqb (ConflictReplay.rm_replay G steps) (Some (alpha ++ inl A :: inr t :: map inr z))
+    L.memberb (A, omega) (production_rules (G_aug G)) && negb (Prelude.eqb A start_symbol') && L.all_membersb alpha (vocabulary (G_aug G)) && L.all_membersb (t :: z) (terminal_symbols (G_aug G)) && Prelude.eqb gamma (alpha ++ omega) && Prelude.eqb (ConflictReplay.rm_replay G steps) (Some (alpha ++ inl A :: inr t :: map inr z))
   end.
 
 Definition different (e : witness) (e' : witness) : bool :=
@@ -204,13 +176,13 @@ Definition different (e : witness) (e' : witness) : bool :=
   end.
 
 Definition check (cert : t) : bool :=
-  ConflictReplay.all_membersb cert.(prefix) (vocabulary (G_aug G)) && check_witness cert.(prefix) cert.(lookahead) cert.(first) && check_witness cert.(prefix) cert.(lookahead) cert.(second) && different cert.(first) cert.(second).
+  L.all_membersb cert.(prefix) (vocabulary (G_aug G)) && check_witness cert.(prefix) cert.(lookahead) cert.(first) && check_witness cert.(prefix) cert.(lookahead) cert.(second) && different cert.(first) cert.(second).
 
 Lemma check_reduce_sound (gamma : list Sigma) (t : T_aug T) (A : N_aug N) (omega : list Sigma) (alpha : list Sigma) (z : list (T_aug T)) (steps : list nat)
   (CHECK : check_witness gamma t (ReduceWitness A omega alpha z steps) = true)
   : lr1_reduction G gamma t A omega.
 Proof.
-  cbv beta iota delta [check_witness] in CHECK. rewrite !Bool.andb_true_iff, ConflictReplay.memberb_spec, Bool.negb_true_iff, Prelude.eqb_neq, !ConflictReplay.all_membersb_spec, !Prelude.eqb_eq in CHECK.
+  cbv beta iota delta [check_witness] in CHECK. rewrite !Bool.andb_true_iff, L.memberb_spec, Bool.negb_true_iff, Prelude.eqb_neq, !L.all_membersb_spec, !Prelude.eqb_eq in CHECK.
   destruct CHECK as [[[[[RULE SOURCE] ALPHA] TERMINALS] PREFIX] REPLAY].
   eapply lr1_reduction_intro; eauto using ConflictReplay.rm_replay_sound.
 Qed.
@@ -221,7 +193,7 @@ Lemma check_shift_sound (gamma : list Sigma) (t : T_aug T) (I : LR0Item.t)
   (CHECK : check_witness gamma t (ShiftWitness I) = true)
   : LR0Item.valid_prefix G gamma I /\ LR0Item.next G I = Some (inr t).
 Proof.
-  cbv beta iota delta [check_witness] in CHECK. rewrite Bool.andb_true_iff, ConflictReplay.memberb_spec, Prelude.eqb_eq in CHECK.
+  cbv beta iota delta [check_witness] in CHECK. rewrite Bool.andb_true_iff, L.memberb_spec, Prelude.eqb_eq in CHECK.
   destruct CHECK as [IN NEXT]. split; [ | exact NEXT].
   eapply LR0Item.goto_word_valid_prefix; eassumption.
 Qed.
@@ -233,7 +205,7 @@ Theorem check_not_actions_unique (cert : t)
   : ~ lr1_actions_unique G.
 Proof.
   destruct cert as [gamma t e e']. unfold check in CHECK.
-  rewrite !Bool.andb_true_iff, ConflictReplay.all_membersb_spec in CHECK.
+  rewrite !Bool.andb_true_iff, L.all_membersb_spec in CHECK.
   destruct CHECK as [[[SYMBOLS FIRST] SECOND] DIFFERENT].
   intros [REDUCE_REDUCE SHIFT_REDUCE].
   destruct e as [I | A omega alpha z steps], e' as [I' | A' omega' alpha' z' steps']; simpl in DIFFERENT; try discriminate.
@@ -285,90 +257,6 @@ Proof.
   eapply NotLR1.check_sound; eassumption.
 Qed.
 
-Module TreeCheck.
-
-Section CHECK.
-
-Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
-
-Fixpoint tree_validb (tau : raw_parse_tree N T) : bool :=
-  match tau with
-  | PtLeaf t => ConflictReplay.memberb t (terminal_symbols (G_aug G))
-  | PtNode A taus => ConflictReplay.memberb (A, forest_roots taus) (production_rules (G_aug G)) && L.forallb tree_validb taus
-  end.
-
-Lemma tree_validb_sound (tau : raw_parse_tree N T)
-  (CHECK : tree_validb tau = true)
-  : tree_valid G tau.
-Proof.
-  revert tau CHECK. fix IH 1. intros [t | A taus] CHECK; simpl in CHECK.
-  - econs. now apply ConflictReplay.memberb_spec.
-  - rewrite Bool.andb_true_iff in CHECK. destruct CHECK as [RULE CHILDREN].
-    econs; [now apply ConflictReplay.memberb_spec | ].
-    clear RULE. induction taus as [ | tau taus IH']; simpl in CHILDREN.
-    + econs.
-    + rewrite Bool.andb_true_iff in CHILDREN. destruct CHILDREN as [TREE FOREST].
-      econs; [now apply IH | now apply IH'].
-Qed.
-
-Lemma tree_forest_validb_complete
-  : (forall tau : raw_parse_tree N T, tree_valid G tau -> tree_validb tau = true) /\ (forall taus : raw_parse_forest N T, forest_valid G taus -> L.forallb tree_validb taus = true).
-Proof.
-  apply tree_forest_valid_ind.
-  - intros t TERMINAL. change (ConflictReplay.memberb t (terminal_symbols (G_aug G)) = true).
-    now rewrite ConflictReplay.memberb_spec.
-  - intros A taus RULE CHILDREN IH. change (ConflictReplay.memberb (A, forest_roots taus) (production_rules (G_aug G)) && L.forallb tree_validb taus = true).
-    rewrite Bool.andb_true_iff, ConflictReplay.memberb_spec. now split.
-  - reflexivity.
-  - intros tau taus TREE IH FOREST IH'. change (tree_validb tau && L.forallb tree_validb taus = true).
-    now rewrite Bool.andb_true_iff.
-Qed.
-
-Corollary tree_validb_spec (tau : raw_parse_tree N T)
-  : tree_validb tau = true <-> tree_valid G tau.
-Proof.
-  split; [apply tree_validb_sound | apply tree_forest_validb_complete].
-Qed.
-
-Definition parse_treeb (x : list T) (tau : raw_parse_tree N T) : bool :=
-  tree_validb tau && Prelude.eqb (tree_root tau) (inl (of_N G.(CFG.start_symbol))) && Prelude.eqb (yield tau) (map of_T x).
-
-Theorem parse_treeb_spec (x : list T) (tau : raw_parse_tree N T)
-  : parse_treeb x tau = true <-> parse_tree G x tau.
-Proof.
-  unfold parse_treeb. rewrite !Bool.andb_true_iff, tree_validb_spec, !Prelude.eqb_eq.
-  split.
-  - intros [[VALID ROOT] YIELD]. econs; assumption.
-  - intros [VALID ROOT YIELD]. tauto.
-Qed.
-
-End CHECK.
-
-Section EQUALITY.
-
-Context {N : Type} {T : Type} {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
-
-Fixpoint tree_eq_dec (tau : raw_parse_tree N T) (tau' : raw_parse_tree N T) : {tau = tau'} + {tau ≠ tau'}.
-Proof.
-  decide equality.
-  - apply T_aug_hasEqDec. exact T_hasEqDec.
-  - apply list_hasEqDec. exact tree_eq_dec.
-  - apply N_aug_hasEqDec. exact N_hasEqDec.
-Defined.
-
-Definition tree_eqb (tau : raw_parse_tree N T) (tau' : raw_parse_tree N T) : bool :=
-  if tree_eq_dec tau tau' then true else false.
-
-Corollary tree_eqb_neq (tau : raw_parse_tree N T) (tau' : raw_parse_tree N T)
-  : tree_eqb tau tau' = false <-> tau ≠ tau'.
-Proof.
-  unfold tree_eqb. destruct (tree_eq_dec tau tau'); split; congruence.
-Qed.
-
-End EQUALITY.
-
-End TreeCheck.
-
 Module Ambiguity.
 
 Section CERTIFICATE.
@@ -386,13 +274,13 @@ Record t : Type :=
 Context (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T}.
 
 Definition check (cert : t) : bool :=
-  TreeCheck.parse_treeb G cert.(input) cert.(first) && TreeCheck.parse_treeb G cert.(input) cert.(second) && negb (TreeCheck.tree_eqb cert.(first) cert.(second)).
+  TreeCheck.parse_treeb G cert.(input) cert.(first) && TreeCheck.parse_treeb G cert.(input) cert.(second) && negb (Prelude.eqb cert.(first) cert.(second)).
 
 Theorem check_sound (cert : t)
   (CHECK : check cert = true)
   : exists x : list T, exists tau : raw_parse_tree N T, exists tau' : raw_parse_tree N T, parse_tree G x tau /\ parse_tree G x tau' /\ tau ≠ tau'.
 Proof.
-  unfold check in CHECK. rewrite !Bool.andb_true_iff, !TreeCheck.parse_treeb_spec, Bool.negb_true_iff, TreeCheck.tree_eqb_neq in CHECK.
+  unfold check in CHECK. rewrite !Bool.andb_true_iff, !TreeCheck.parse_treeb_spec, Bool.negb_true_iff, Prelude.eqb_neq in CHECK.
   exists cert.(input), cert.(first), cert.(second). tauto.
 Qed.
 
@@ -415,23 +303,29 @@ Context {N : Type} {T : Type} (G : CFG.t N T) {N_hasEqDec : hasEqDec N} {T_hasEq
 Definition same_coreb (gamma : list Sigma) (gamma' : list Sigma) : bool :=
   let I := L.fold_left (LR0Item.goto G) gamma (LR0Item.initial G) in
   let I' := L.fold_left (LR0Item.goto G) gamma' (LR0Item.initial G) in
-  ConflictReplay.all_membersb I I' && ConflictReplay.all_membersb I' I.
+  L.all_membersb I I' && L.all_membersb I' I.
+
+(** The checker compares the computed item sets for every grammar.
+    Identifying these sets with valid prefixes requires productivity. *)
+Lemma same_coreb_items (gamma : list Sigma) (gamma' : list Sigma)
+  : same_coreb gamma gamma' = true <-> forall I, L.In I (L.fold_left (LR0Item.goto G) gamma (LR0Item.initial G)) <-> L.In I (L.fold_left (LR0Item.goto G) gamma' (LR0Item.initial G)).
+Proof.
+  unfold same_coreb. rewrite Bool.andb_true_iff, !L.all_membersb_spec, !L.Forall_forall.
+  split.
+  - intros [FORWARD BACKWARD] I. split; auto.
+  - intros SAME. split; intros I IN.
+    + now rewrite <- SAME.
+    + now rewrite SAME.
+Qed.
 
 Theorem same_coreb_spec (gamma : list Sigma) (gamma' : list Sigma)
   (GOOD : isCFG G)
   (PRODUCTIVE : isAllProductive G)
   : same_coreb gamma gamma' = true <-> same_core G gamma gamma'.
 Proof.
-  unfold same_coreb. rewrite Bool.andb_true_iff, !ConflictReplay.all_membersb_spec, !L.Forall_forall.
-  split.
-  - intros [FORWARD BACKWARD] I.
-    rewrite <- !LR0Item.goto_word_valid_prefix_iff with (GOOD := GOOD) (PRODUCTIVE := PRODUCTIVE).
-    split; eauto.
-  - intros CORE. unfold same_core in CORE. split; intros I IN.
-    + rewrite LR0Item.goto_word_valid_prefix_iff with (GOOD := GOOD) (PRODUCTIVE := PRODUCTIVE), <- CORE.
-      rewrite <- LR0Item.goto_word_valid_prefix_iff with (GOOD := GOOD) (PRODUCTIVE := PRODUCTIVE). exact IN.
-    + rewrite LR0Item.goto_word_valid_prefix_iff with (GOOD := GOOD) (PRODUCTIVE := PRODUCTIVE), CORE.
-      rewrite <- LR0Item.goto_word_valid_prefix_iff with (GOOD := GOOD) (PRODUCTIVE := PRODUCTIVE). exact IN.
+  rewrite same_coreb_items. split; intros CORE I.
+  - rewrite <- !LR0Item.goto_word_valid_prefix_iff with (GOOD := GOOD) (PRODUCTIVE := PRODUCTIVE). exact (CORE I).
+  - rewrite !LR0Item.goto_word_valid_prefix_iff with (GOOD := GOOD) (PRODUCTIVE := PRODUCTIVE). exact (CORE I).
 Qed.
 
 Definition action_of (e : NotLR1.witness N T) : grammar_action N T :=
@@ -447,7 +341,7 @@ Definition check_witness (gamma : list Sigma) (t : T_aug T) (e : NotLR1.witness 
   end.
 
 Definition check (cert : NotLR1.t N T) : bool :=
-  ConflictReplay.all_membersb cert.(NotLR1.prefix) (vocabulary (G_aug G)) && check_witness cert.(NotLR1.prefix) cert.(NotLR1.lookahead) cert.(NotLR1.first) && check_witness cert.(NotLR1.prefix) cert.(NotLR1.lookahead) cert.(NotLR1.second) && NotLR1.different cert.(NotLR1.first) cert.(NotLR1.second).
+  L.all_membersb cert.(NotLR1.prefix) (vocabulary (G_aug G)) && check_witness cert.(NotLR1.prefix) cert.(NotLR1.lookahead) cert.(NotLR1.first) && check_witness cert.(NotLR1.prefix) cert.(NotLR1.lookahead) cert.(NotLR1.second) && NotLR1.different cert.(NotLR1.first) cert.(NotLR1.second).
 
 Lemma check_witness_sound (gamma : list Sigma) (t : T_aug T) (e : NotLR1.witness N T)
   (GOOD : isCFG G)
@@ -479,7 +373,7 @@ Theorem check_sound (cert : NotLR1.t N T)
   (CHECK : check cert = true)
   : ~ isLALR1 G.
 Proof.
-  unfold check in CHECK. rewrite !Bool.andb_true_iff, ConflictReplay.all_membersb_spec in CHECK.
+  unfold check in CHECK. rewrite !Bool.andb_true_iff, L.all_membersb_spec in CHECK.
   destruct CHECK as [[[SYMBOLS FIRST] SECOND] DIFFERENT].
   obtain CANDIDATE with GOOD PRODUCTIVE FIRST by check_witness_sound.
   obtain CANDIDATE' with GOOD PRODUCTIVE SECOND by check_witness_sound.
@@ -496,11 +390,11 @@ Proof.
   destruct CANDIDATE as [I PREFIX NEXT | A omega alpha z RULE SOURCE ALPHA TERMINALS CORE CONTEXT].
   - exists (NotLR1.ShiftWitness I). split; [ | reflexivity].
     unfold check_witness, NotLR1.check_witness.
-    now rewrite Bool.andb_true_iff, ConflictReplay.memberb_spec, LR0Item.goto_word_valid_prefix_iff with (GOOD := GOOD) (PRODUCTIVE := PRODUCTIVE), Prelude.eqb_eq.
+    now rewrite Bool.andb_true_iff, L.memberb_spec, LR0Item.goto_word_valid_prefix_iff with (GOOD := GOOD) (PRODUCTIVE := PRODUCTIVE), Prelude.eqb_eq.
   - obtain (steps & REPLAY) with CONTEXT by ConflictReplay.rm_replay_complete.
     exists (NotLR1.ReduceWitness A omega alpha z steps). split; [ | reflexivity].
     unfold check_witness, NotLR1.check_witness.
-    rewrite !Bool.andb_true_iff, ConflictReplay.memberb_spec, Bool.negb_true_iff, Prelude.eqb_neq, !ConflictReplay.all_membersb_spec, !Prelude.eqb_eq.
+    rewrite !Bool.andb_true_iff, L.memberb_spec, Bool.negb_true_iff, Prelude.eqb_neq, !L.all_membersb_spec, !Prelude.eqb_eq.
     rewrite same_coreb_spec by assumption. splits; assumption || reflexivity.
 Qed.
 
@@ -547,7 +441,7 @@ Proof.
     obtain (e & CHECK & EQ) with GOOD PRODUCTIVE CANDIDATE by check_witness_complete.
     obtain (e' & CHECK' & EQ') with GOOD PRODUCTIVE CANDIDATE' by check_witness_complete.
     exists (NotLR1.mk gamma t e e').
-    cbv beta iota delta [check]. rewrite !Bool.andb_true_iff, ConflictReplay.all_membersb_spec.
+    cbv beta iota delta [check]. rewrite !Bool.andb_true_iff, L.all_membersb_spec.
     splits; try assumption. apply different_complete. change (action_of e ≠ action_of e'). rewrite EQ, EQ'.
     obtain ACTION with IN by candidate_concrete. obtain ACTION' with IN' by candidate_concrete.
     intros SAME. apply NE. rewrite ACTION, ACTION'. now rewrite SAME.
@@ -566,16 +460,8 @@ Proof.
   { apply _finite_cases. intros q STATE. apply _finite_cases. intros t _. now apply _cell_cases. }
   destruct CASES as [ALL | DONE]; [ | exact DONE]. exfalso. apply NOT.
   rewrite grammar_LALR1_iff_conflict_free with (N_hasEqDec := N_hasEqDec) (T_hasEqDec := T_hasEqDec) by assumption.
-  intros q t a a' IN IN'. apply ALL with (q := q) (t := t); try assumption.
-  - destruct IN as [TARGET | A omega REDUCE LOOKAHEAD].
-    + eapply LR0.construct_transition_source. exact TARGET.
-    + eapply LR0.construct_reduce_source. exact REDUCE.
-  - destruct IN as [TARGET | A omega REDUCE LOOKAHEAD].
-    + obtain SYMBOL with TARGET by LR0.construct_transition_symbol.
-      rewrite in_vocabulary_iff with (G := G_aug G) in SYMBOL. exact SYMBOL.
-    + change (L.In (inr t) (LALR1.construct_lookahead G (LR0.construct G) q (inl A, omega))) in LOOKAHEAD.
-      obtain (t' & EQ & TERMINAL) with LOOKAHEAD by LALR1.construct_lookahead_valid.
-      inv EQ. exact TERMINAL.
+  intros q t a a' IN IN'. obtain [STATE TERMINAL] with IN by PGS.candidate_inside.
+  now apply ALL with (q := q) (t := t).
 Qed.
 
 End CERTIFICATE.
@@ -654,28 +540,71 @@ Definition check (result : t N T) : bool :=
   | NotLALR cert => NotLALR1.check G cert
   end.
 
-(** Only the untrusted search is bounded. A frontier contains rightmost
-    sentential forms and their logs in reverse chronological order. *)
-Definition expand (entry : list Sigma * list nat) : list (list Sigma * list nat) :=
-  let (gamma, steps) := entry in
-  L.mapMaybe (fun rho => fmap (fun gamma' => (gamma', rho :: steps)) (ConflictReplay.rm_step G rho gamma)) (L.seq 0 (length (production_rules (G_aug G)))).
+(** Work backwards from a completed item of the reported cell.
+    A parent occurrence B -> beta A gamma contributes beta to the
+    path into the core. Only its right sibling forest gamma needs
+    expansion, in rightmost order, before the reduction of A. *)
+Definition predecessors (M : LR0.LR0Automaton G nat) (targets : list nat) (omega : list Sigma) : list nat :=
+  L.filter (fun q => L.memberb (L.fold_left M.(LR0.transition) omega q) targets) M.(LR0.states).
 
-Fixpoint contexts (depth : nat) (frontier : list (list Sigma * list nat)) {struct depth} : list (list Sigma * list nat) :=
-  match depth with
-  | O => frontier
-  | S depth' => frontier ++ contexts depth' (L.flat_map expand frontier)
-  end.
+Definition parents (A : N_aug N) : list (nat * N_aug N * list Sigma * list Sigma) :=
+  let HACK go := L.flat_map go (L.mapi_from pair 0 (production_rules (G_aug G))) in
+  HACK $ fun '(rho, (B, omega)) =>
+    L.mapMaybe (fun '(i, X) => if Prelude.eqb X (inl A) then Some (rho, B, L.firstn i omega, L.skipn (S i) omega) else None) (L.mapi_from pair 0 omega).
 
-Definition reductions (t' : T_aug T) (entry : list Sigma * list nat) : list (list Sigma * NotLR1.witness N T) :=
-  let (gamma, steps) := entry in
+Fixpoint suffixes (depth : nat) (gamma : list Sigma) {struct depth} : list (list (T_aug T) * list nat) :=
   match ConflictReplay.rightmost gamma with
-  | ConflictReplay.context_view alpha A (t'' :: z) =>
-      if Prelude.eqb t' t'' then
-        L.mapMaybe (fun '(B, omega) => if Prelude.eqb A B then Some (alpha ++ omega, NotLR1.ReduceWitness A omega alpha z (L.rev steps)) else None) (production_rules (G_aug G))
-      else
-        []
-  | _ => []
+  | ConflictReplay.terminal_view z => [(z, [])]
+  | _ =>
+    match depth with
+    | O => []
+    | S depth' =>
+      let HACK go := L.flat_map go (L.seq 0 (length (production_rules (G_aug G)))) in
+      HACK $ fun rho =>
+        match ConflictReplay.rm_step G rho gamma with
+        | None => []
+        | Some gamma' => L.map (fun '(z, steps) => (z, rho :: steps)) (suffixes depth' gamma')
+        end
+    end
   end.
+
+(** Each parent consumes one step. The remaining replay budget also
+    pays for every production used to expand a right sibling. *)
+Definition ascend (M : LR0.LR0Automaton G nat) (t' : T_aug T) : nat -> nat -> N_aug N -> list nat -> list Sigma -> list (T_aug T) -> list nat -> list (list Sigma * list (T_aug T) * list nat) :=
+  fix go (depth : nat) (budget : nat) (A : N_aug N) (targets : list nat) (alpha : list Sigma) (z : list (T_aug T)) (steps : list nat) {struct depth} : list (list Sigma * list (T_aug T) * list nat) :=
+  match A with
+  | start_symbol' =>
+    match z with
+    | t'' :: y => if Prelude.eqb t' t'' && L.memberb M.(LR0.start_state) targets then [(alpha, y, steps)] else []
+    | [] => []
+    end
+  | of_N _ =>
+    match depth, budget with
+    | S depth', S budget' =>
+      let HACK visit := L.flat_map visit (parents A) in
+      HACK $ fun '(rho, B, beta, gamma) =>
+        let sources := predecessors M targets beta in
+        if L.null sources then
+          []
+        else
+          let HACK continue := L.flat_map continue (suffixes budget' gamma) in
+          HACK $ fun '(y, log) =>
+            let z' := z ++ y in
+            if Prelude.eqb (L.hd t' z') t' then go depth' (budget' - length log) B sources (beta ++ alpha) z' (rho :: log ++ steps) else []
+    | _, _ => []
+    end
+  end.
+
+Definition reductions (M : LR0.LR0Automaton G nat) (depth : nat) (q : nat) (t' : T_aug T) : list (list Sigma * NotLR1.witness N T) :=
+  let HACK go := L.flat_map go (M.(LR0.reduce) q) in
+  HACK $ fun '(X, omega) =>
+    match X with
+    | inl A =>
+      let sources := predecessors M [q] omega in
+      let contexts := ascend M t' depth depth A sources [] [] [] in
+      L.map (fun '(alpha, z, steps) => (alpha ++ omega, NotLR1.ReduceWitness A omega alpha z steps)) contexts
+    | inr _ => []
+    end.
 
 (** Search the numbered LR(0) graph in layers. A state is enqueued
     once, with its shortest path stored backwards. Exact conflicts still
@@ -698,31 +627,34 @@ Definition breadth_first (step : nat -> Sigma -> nat) (target : nat) : nat -> li
     end
   end.
 
-Definition shortest_prefix (q : nat) : option (list Sigma) :=
-  let M := LR0.construct G in
+Definition shortest_prefix_with (M : LR0.LR0Automaton G nat) (q : nat) : option (list Sigma) :=
   let initial := M.(LR0.start_state) in
   breadth_first M.(LR0.transition) q (length M.(LR0.states)) [initial] [(initial, [])].
+
+Definition shortest_prefix : nat -> option (list Sigma) :=
+  shortest_prefix_with (LR0.construct G).
 
 Definition at_core (gamma : option (list Sigma)) (cert : NotLR1.t N T) : t N T :=
   NotLALR (NotLR1.mk (maybe cert.(NotLR1.prefix) id gamma) cert.(NotLR1.lookahead) cert.(NotLR1.first) cert.(NotLR1.second)).
 
-Definition conflicts (depth : nat) (q : nat) (t' : T_aug T) : list (NotLR1.t N T) :=
-  let M := LR0.construct G in
-  let at_state := fun entry => Nat.eqb (L.fold_left M.(LR0.transition) (fst entry) M.(LR0.start_state)) q in
-  let pairs := L.filter at_state (L.flat_map (reductions t') (contexts depth [([inl start_symbol'], [])])) in
+Definition conflicts_with (M : LR0.LR0Automaton G nat) (depth : nat) (q : nat) (t' : T_aug T) : list (NotLR1.t N T) :=
+  let pairs := reductions M depth q t' in
   let HACK go := L.flat_map go pairs in
   HACK $ fun '(gamma, e) =>
     let shifts := L.map NotLR1.ShiftWitness (L.fold_left (LR0Item.goto G) gamma (LR0Item.initial G)) in
     L.map (NotLR1.mk gamma t' e) (shifts ++ L.map snd pairs).
+
+Definition conflicts : nat -> nat -> T_aug T -> list (NotLR1.t N T) :=
+  conflicts_with (LR0.construct G).
 
 Definition forests (children : N -> list (raw_parse_tree N T)) : list (N + T) -> list (raw_parse_forest N T) :=
   fix go (omega : list (N + T)) {struct omega} : list (raw_parse_forest N T) :=
   match omega with
   | [] => [[]]
   | X :: omega' =>
-      let rest := go omega' in
-      let choices := match X with inl A => children A | inr t' => [PtLeaf (of_T t')] end in
-      L.flat_map (fun tau => L.map (cons tau) rest) choices
+    let rest := go omega' in
+    let choices := match X with inl A => children A | inr t' => [PtLeaf (of_T t')] end in
+    L.flat_map (fun tau => L.map (cons tau) rest) choices
   end.
 
 Fixpoint trees (depth : nat) (A : N) {struct depth} : list (raw_parse_tree N T) :=
@@ -741,20 +673,27 @@ Definition ambiguities (depth : nat) : list (t N T) :=
 (** The certificates of the reported cell come first. An ambiguity of
     the grammar is searched only when none of them passes its check. *)
 Definition generate (depth : nat) (q : nat) (t' : T_aug T) : option (t N T) :=
-  let pairs := conflicts depth q t' in
-  match L.find check (L.map NotLR pairs ++ L.map (at_core (shortest_prefix q)) pairs) with
+  let M := LR0.construct G in
+  let pairs := conflicts_with M depth q t' in
+  match L.find check (L.map NotLR pairs) with
   | Some result => Some result
-  | None => L.find check (ambiguities depth)
+  | None =>
+    match L.find check (L.map (at_core (shortest_prefix_with M q)) pairs) with
+    | Some result => Some result
+    | None => L.find check (ambiguities depth)
+    end
   end.
 
 Theorem generate_sound (depth : nat) (q : nat) (t' : T_aug T) (result : t N T)
   (FOUND : generate depth q t' = Some result)
   : check result = true.
 Proof.
-  unfold generate in FOUND. cbv zeta in FOUND.
-  destruct (L.find check (L.map NotLR (conflicts depth q t') ++ L.map (at_core (shortest_prefix q)) (conflicts depth q t'))) as [result' | ] eqn: CELL.
-  - inv FOUND. now apply L.find_some in CELL.
-  - now apply L.find_some in FOUND.
+  unfold generate in FOUND. cbv zeta in FOUND. fold shortest_prefix conflicts in FOUND.
+  destruct (L.find check (L.map NotLR (conflicts depth q t'))) as [result' | ] eqn: EXACT.
+  - inv FOUND. now apply L.find_some in EXACT.
+  - destruct (L.find check (L.map (at_core (shortest_prefix q)) (conflicts depth q t'))) as [result' | ] eqn: CORE.
+    + inv FOUND. now apply L.find_some in CORE.
+    + now apply L.find_some in FOUND.
 Qed.
 
 End SEARCH.
@@ -788,6 +727,24 @@ Theorem build_explained_certified (depth : nat) (error : PGS.BuildError N T) (ce
 Proof.
   unfold build_explained in REPORT. destruct (PGS.build G) as [error' | P]; [ | discriminate].
   injection REPORT as EQ FOUND. subst error'. destruct error; try discriminate; eapply Explanation.generate_sound; eassumption.
+Qed.
+
+Theorem build_explained_sound (depth : nat) (error : PGS.BuildError N T) (cert : Explanation.t N T)
+  (REPORT : build_explained depth = inl (error, Some cert))
+  : match cert with Explanation.NotLALR _ => ~ isLALR1 G | _ => ~ isLR1 G end.
+Proof.
+  obtain CHECK with REPORT by build_explained_certified.
+  unfold build_explained in REPORT. destruct (PGS.build G) as [error' | P] eqn: BUILD; [ | discriminate].
+  injection REPORT as EQ FOUND. subst error'.
+  assert (GRAMMAR : isCFG G /\ isAllProductive G).
+  { destruct error; try discriminate.
+    - eapply PGS.build_conflict_grammar. left. exact BUILD.
+    - eapply PGS.build_conflict_grammar. right. exact BUILD.
+  }
+  destruct GRAMMAR as [GOOD PRODUCTIVE]. destruct cert as [cert | cert | cert].
+  - exact (ambiguity_not_LR1 G cert GOOD PRODUCTIVE CHECK).
+  - exact (NotLR1.check_sound G cert GOOD PRODUCTIVE CHECK).
+  - exact (NotLALR1.check_sound G cert GOOD PRODUCTIVE CHECK).
 Qed.
 
 End BUILD.

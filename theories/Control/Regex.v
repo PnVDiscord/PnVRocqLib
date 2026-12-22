@@ -613,6 +613,24 @@ Proof.
   - subst cs. econs.
 Qed.
 
+Lemma in_regex_char {Sigma : Type} (c : Sigma) (cs : list Sigma)
+  : Re.in_regex eq cs (Re.Char c) <-> cs = [c].
+Proof.
+  split; intros IN.
+  - inv IN. simpl in *. congruence.
+  - subst cs. now econs.
+Qed.
+
+Lemma in_regex_star {Sigma : Type} (e : regex Sigma) (cs : list Sigma)
+  : Re.in_regex eq cs (Re.Star e) <-> exists xss, cs = L.concat xss /\ L.Forall (fun xs => Re.in_regex eq xs e) xss.
+Proof.
+  split.
+  - intros IN. remember (Re.Star e) as e' eqn: EQ. induction IN; inv EQ.
+    + exists []. split; [reflexivity | econs].
+    + pose proof (IHIN0 eq_refl) as (xss & -> & ALL). exists (s1 :: xss). split; [reflexivity | now econs].
+  - intros (xss & -> & ALL). induction ALL; simpl; now econs.
+Qed.
+
 Lemma in_regex_union {Sigma : Type} (e : regex Sigma) (e' : regex Sigma) (cs : list Sigma)
   : Re.in_regex eq cs (Re.Union e e') <-> Re.in_regex eq cs e \/ Re.in_regex eq cs e'.
 Proof.
@@ -977,6 +995,58 @@ Theorem regex_sound {Sigma : Type} (e : Re.t Sigma) (e' : Re.t Sigma)
 Proof.
   pose proof (sound Char e e' PROOF) as EQ.
   now rewrite !interpret_char in EQ.
+Qed.
+
+Section RENAMING.
+
+Context {Sigma : Type} {Sigma' : Type} (f : Sigma -> Sigma').
+
+Definition rename : regex Sigma -> regex Sigma' :=
+  interpret (fun c => Char (f c)).
+
+Corollary rename_derivable (e : regex Sigma) (e' : regex Sigma)
+  (EQ : derivable e e')
+  : derivable (rename e) (rename e').
+Proof.
+  induction EQ; simpl; eauto using derivable.
+Qed.
+
+Lemma in_regex_map (e : regex Sigma) (cs : list Sigma)
+  (IN : in_regex eq cs e)
+  : in_regex eq (L.map f cs) (rename e).
+Proof.
+  induction IN; simpl; try rewrite L.map_app; try now econs.
+  red in c_corres. subst. now econs.
+Qed.
+
+Lemma in_regex_rename (e : regex Sigma) (cs : list Sigma')
+  : in_regex eq cs (rename e) <-> exists cs', in_regex eq cs' e /\ L.map f cs' = cs.
+Proof.
+  split; [ | now intros (cs' & IN & <-); apply in_regex_map].
+  intros IN. remember (rename e) as r eqn: EQ. revert e EQ.
+  induction IN; intros e EQ; destruct e as [ | | c'' | e e' | e e' | e]; simpl in EQ; try discriminate.
+  - exists []. split; [econs | reflexivity].
+  - injection EQ as ->. red in c_corres. subst. exists [c'']. split; [now econs | reflexivity].
+  - injection EQ as -> ->. pose proof (IHIN e eq_refl) as (cs & IN' & <-).
+    exists cs. split; [now apply in_Union_l | reflexivity].
+  - injection EQ as -> ->. pose proof (IHIN e' eq_refl) as (cs & IN' & <-).
+    exists cs. split; [now apply in_Union_r | reflexivity].
+  - injection EQ as -> ->. pose proof (IHIN e eq_refl) as (cs & IN & <-).
+    pose proof (IHIN0 e' eq_refl) as (cs' & IN' & <-).
+    exists (cs ++ cs'). split; [now econs | now rewrite L.map_app].
+  - exists []. split; [econs | reflexivity].
+  - injection EQ as ->. pose proof (IHIN e eq_refl) as (cs & IN & <-).
+    pose proof (IHIN0 (Star e) eq_refl) as (cs' & IN' & <-).
+    exists (cs ++ cs'). split; [now econs | now rewrite L.map_app].
+Qed.
+
+End RENAMING.
+
+Corollary rename_compose {Sigma : Type} {Sigma' : Type} {Sigma'' : Type} (f : Sigma -> Sigma') (g : Sigma' -> Sigma'') (h : Sigma -> Sigma'') (e : regex Sigma)
+  (COMP : forall c, g (f c) = h c)
+  : rename g (rename f e) = rename h e.
+Proof.
+  induction e; simpl; congruence.
 Qed.
 
 End KleeneDeduction.
@@ -1487,3 +1557,56 @@ Proof.
 Qed.
 
 End REGEX_REDUCTION.
+
+Module XRe.
+
+#[universes(template)]
+Inductive t {Sigma : Type} : Type :=
+  | Null
+  | Empty
+  | Char (c : Sigma)
+  | Union (e : t) (e' : t)
+  | Append (e : t) (e' : t)
+  | Star (e : t)
+  | Class (p : Sigma -> bool)
+  | And (e : t) (e' : t)
+  | Not (e : t).
+
+#[global] Arguments t : clear implicits.
+
+Section LANGUAGE.
+
+Context {Sigma : Type}.
+
+Fixpoint matches (e : t Sigma) (cs : list Sigma) {struct e} : Prop :=
+  match e with
+  | Null => False
+  | Empty => cs = []
+  | Char c => cs = [c]
+  | Union e' e'' => matches e' cs \/ matches e'' cs
+  | Append e' e'' => exists xs, exists ys, cs = xs ++ ys /\ matches e' xs /\ matches e'' ys
+  | Star e' => exists xss, cs = L.concat xss /\ L.Forall (matches e') xss
+  | Class p => exists c, cs = [c] /\ p c = true
+  | And e' e'' => matches e' cs /\ matches e'' cs
+  | Not e' => ~ matches e' cs
+  end.
+
+Definition chars (xs : list Sigma) : regex Sigma :=
+  L.fold_right Re.Union Re.Null (L.map Re.Char xs).
+
+Lemma chars_spec (xs : list Sigma) (cs : list Sigma)
+  : Re.in_regex eq cs (chars xs) <-> exists c, cs = [c] /\ L.In c xs.
+Proof.
+  induction xs as [ | c xs IH].
+  - rewrite in_regex_null. split; [contradiction | intros (c & _ & [])].
+  - change (Re.in_regex eq cs (Re.Union (Re.Char c) (chars xs)) <-> exists c', cs = [c'] /\ L.In c' (c :: xs)).
+    rewrite in_regex_union, in_regex_char, IH. split.
+    + intros [-> | (c' & -> & IN)].
+      * exists c. now split; [ | left].
+      * exists c'. now split; [ | right].
+    + intros (c' & -> & [-> | IN]); [now left | ]. right. now exists c'.
+Qed.
+
+End LANGUAGE.
+
+End XRe.

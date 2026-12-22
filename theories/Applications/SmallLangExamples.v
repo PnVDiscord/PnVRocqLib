@@ -327,13 +327,9 @@ Module SmallLangTotalExamples.
 Import SmallLang.
 Import SmallLangEncoding.
 Import SmallLangCompleteness.
-Import SmallLangTotalBridge.
-Import SmallLangTotalSemantic.
-Import TotalArithmetic.
-Import TotalRankEncoding.
-Import TotalRankEncoding.TotalVC.
-Import TotalIntegration.
-Import SmallLangTotalResults.
+Import SmallLangTotal.
+Import SmallLangTotalEncoding.
+Import SmallLangTotalCompleteness.
 
 #[local] Infix "\in" := E.In.
 
@@ -417,6 +413,62 @@ Proof.
     rewrite !holds_con, holds_assign_subst in PRE. destruct PRE as (_ & HR & _).
     change (rho 0 = (rho 1%nat + 1)%Z) in HR. rewrite holds_assign_subst.
     change ((rho 0%nat - 1)%Z = rho 1). lia.
+Qed.
+
+(** If counter 1 is zero, decrease counter 0 and reset counter 1 to two.
+    Both branches must establish strict descent of the same pair. *)
+Definition reset_inv : frm L_Z :=
+  Con_frm (nonnegative 0) (nonnegative 1).
+
+Definition reset_guard : bexp :=
+  BGt (AAdd (AVar 0) (AVar 1)) (ALit 0).
+
+Definition reset_terms : list (trm L_Z) :=
+  [Var_trm 0; Var_trm 1].
+
+Definition reset_loop : tacmd :=
+  let mid := assign_subst 1 (ALit 2) (phase_post reset_inv [2; 3] reset_terms) in
+  let reset := TASeq (TAAssign 0 (ASub (AVar 0) (ALit 1))) mid (TAAssign 1 (ALit 2)) in
+  TAPhase reset_guard reset_inv reset_terms (TAIf (BGt (AVar 1) (ALit 0)) (TAAssign 1 (ASub (AVar 1) (ALit 1))) reset).
+
+Lemma reset_pre (rho : state)
+  (PRE : holds rho (phase_pre reset_guard reset_inv [2; 3] reset_terms))
+  : (0 <= rho 0%nat /\ 0 <= rho 1%nat /\ 0 < rho 0%nat + rho 1%nat /\ rho 2%nat = rho 0%nat /\ rho 3%nat = rho 1%nat)%Z.
+Proof.
+  unfold phase_pre, reset_inv in PRE. rewrite !holds_con, equations_spec in PRE by reflexivity.
+  destruct PRE as ((X & Y) & GUARD & EQ). injection EQ as LEFT RIGHT. now splits.
+Qed.
+
+Lemma reset_post (rho : state)
+  (INV : (0 <= rho 0%nat /\ 0 <= rho 1%nat)%Z)
+  (DROP : (rho 0%nat < rho 2%nat \/ (rho 0%nat = rho 2%nat /\ rho 1%nat < rho 3%nat))%Z)
+  : holds rho (phase_post reset_inv [2; 3] reset_terms).
+Proof.
+  unfold phase_post, reset_inv, reset_terms. rewrite !holds_con. split; [exact INV | ].
+  simpl phase_decrease. rewrite holds_imp, holds_neg, !holds_con, holds_imp, holds_neg, !holds_con.
+  change (~ ((0 <= rho 2%nat /\ rho 0%nat < rho 2%nat)%Z) -> rho 0 = rho 2 /\ (~ ((0 <= rho 3%nat /\ rho 1%nat < rho 3%nat)%Z) -> rho 1 = rho 3 /\ holds rho Bot_frm)).
+  lia.
+Qed.
+
+Example reset_manual_vc
+  : total_vc_ok reset_inv reset_loop (Con_frm (countdown_post 0) (countdown_post 1)).
+Proof.
+  unfold reset_loop. rewrite total_vc_phase_iff. splits.
+  - rewrite T_Z_proves_iff. intros rho PRE. exact PRE.
+  - rewrite T_Z_proves_iff. intros rho PRE. unfold reset_inv in PRE. rewrite !holds_con, holds_neg in PRE.
+    change (((0 <= rho 0%nat /\ 0 <= rho 1%nat) /\ ~ (0 < rho 0%nat + rho 1%nat))%Z) in PRE.
+    rewrite holds_con. change (rho 0 = 0%Z /\ rho 1 = 0%Z). lia.
+  - unfold total_vc_ok. simpl total_vc. econs.
+    + rewrite T_Z_proves_iff. intros rho PRE. rewrite holds_con in PRE. destruct PRE as (START & GUARD).
+      change (holds rho (phase_pre reset_guard reset_inv [2; 3] reset_terms)) in START.
+      obtain INV with START by reset_pre. change (0 < rho 1%nat)%Z in GUARD. rewrite holds_assign_subst.
+      apply reset_post; simpl aeval; rewrite ?update_same, ?update_other by discriminate; lia.
+    + econs.
+      * rewrite T_Z_proves_iff. intros rho PRE. rewrite holds_con, holds_neg in PRE. destruct PRE as (START & GUARD).
+        change (holds rho (phase_pre reset_guard reset_inv [2; 3] reset_terms)) in START.
+        obtain INV with START by reset_pre. change (~ (0 < rho 1%nat)%Z) in GUARD. rewrite !holds_assign_subst.
+        apply reset_post; simpl aeval; repeat first [rewrite update_same | rewrite update_other by discriminate]; lia.
+      * econs; [ | econs]. rewrite T_Z_proves_iff. intros rho PRE. exact PRE.
 Qed.
 
 Corollary initial_nonnegative (n : nat)

@@ -3,6 +3,7 @@ Require Import PnV.Prelude.Prelude.
 Require Import PnV.Prelude.X.
 Require Import PnV.Control.Regex.
 Require Import PnV.Data.Automata.
+Require Import PnV.Data.Vector.
 Require Import PnV.System.LGS.
 Require Import PnV.Applications.C99.
 
@@ -190,3 +191,65 @@ Proof.
 Qed.
 
 End RegexExamples.
+
+Module AlphabetExamples.
+
+Import Re.
+Import KleeneDeduction.
+Import KleeneCompleteness.
+
+Example empty_alphabet
+  : derivable (Star (@Null Empty_set)) Empty.
+Proof.
+  apply regex_complete. intros cs. rewrite in_regex_star_unfold, in_regex_empty. split.
+  - intros [EQ | (cs' & cs'' & _ & IN & _)].
+    + exact EQ.
+    + inv IN.
+  - now left.
+Qed.
+
+Example repeated_letter {Sigma : Type} (c : Sigma)
+  : derivable (Union (Union (Char c) (Char c)) (Char c)) (Char c).
+Proof.
+  apply regex_complete. intros cs. rewrite !in_regex_union. tauto.
+Qed.
+
+Example separate_left
+  : counterexample [true; false] (Append (Char true) (Char false)) Null = Some [true; false].
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example separate_right
+  : counterexample [true; false] Null (Append (Char false) (Char true)) = Some [false; true].
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Example separate_empty
+  : counterexample (Fin.indices 0) (Star Null) Empty = None.
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+Definition difference {n : nat} (e : regex (Fin.t (S n))) : option (list nat) :=
+  fmap (L.map Fin.evalFin) (counterexample (Fin.indices (S n)) e (Char Fin.FZ)).
+
+Definition triple : regex (Fin.t 4) :=
+  Union (Union (Char (Fin.FS Fin.FZ)) (Char (Fin.FS (Fin.FS Fin.FZ)))) (Char (Fin.FS (Fin.FS (Fin.FS Fin.FZ)))).
+
+Definition contract {n : nat} : Fin.t (S (S n)) -> Fin.t (S n) :=
+  Fin.caseS Fin.FZ id.
+
+Definition stages : list (option (list nat)) :=
+  let e := rename contract triple in
+  let e' := rename contract e in
+  [difference triple; difference e; difference e'; difference (rename contract e')].
+
+Example repeated_merges
+  : stages = [Some [1]; Some [1]; Some [1]; None].
+Proof.
+  vm_compute. reflexivity.
+Qed.
+
+End AlphabetExamples.

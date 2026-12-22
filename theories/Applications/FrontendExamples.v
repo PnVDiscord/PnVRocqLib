@@ -4,7 +4,7 @@ Require Import PnV.System.PGSCheckpointExpected.
 Require Import PnV.System.PGSCheckpointDiagnostics.
 Require Import PnV.Applications.C99.
 
-Module C99Diagnostics := CompiledDiagnostics C99Input C99Generated.
+Module C99Diagnostics := CompiledDiagnostics C99Input C99Generated C99.
 
 Module C99Locations.
 

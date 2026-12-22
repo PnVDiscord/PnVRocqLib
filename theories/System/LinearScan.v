@@ -3,6 +3,7 @@ Require Import PnV.Prelude.Prelude.
 Require Import PnV.Prelude.PnVTacs.
 Require Import PnV.Prelude.X.
 Require Import PnV.Data.BinaryTrie.
+Require Import PnV.Data.BalancedTree.
 Require Import PnV.Data.Automata.
 Require Import PnV.System.LGS.
 
@@ -21,13 +22,21 @@ Section SCANNER.
 Context {Q : Type} {Sigma : Type} (CODE : Q -> N) (DEAD : Q -> bool) (NEXT : Q -> Sigma -> Q) (OUTPUT : Q -> option nat).
 
 #[local] Abbreviation snapshot := (nat * list Sigma * list Sigma * N)%type.
-#[local] Abbreviation answer := (option snapshot * list key * nat)%type.
+Context (start : Q).
+
+(** The live scanner instantiates the accumulator with [unit]. Only the
+    transition-count model supplies [S] and carries a unary counter. *)
+Section ACCUMULATOR.
+
+Context {Count : Type} (tick : Count -> Count).
+
+#[local] Abbreviation answer := (option snapshot * list key * Count)%type.
 
 (** The snapshot holds the reversed lexeme, the suffix and its binary
     length at the last accept. A failed pair rules out a longer match,
     so an accept at that very pair must still be recorded. *)
-Definition probe (failed : HSet.t) : Q -> list Sigma -> N -> list Sigma -> option snapshot -> list key -> nat -> answer :=
-  fix go (q : Q) (cs : list Sigma) (i : N) (word : list Sigma) (best : option snapshot) (pending : list key) (cost : nat) {struct cs} : answer :=
+Definition probe (failed : HSet.t) : Q -> list Sigma -> N -> list Sigma -> option snapshot -> list key -> Count -> answer :=
+  fix go (q : Q) (cs : list Sigma) (i : N) (word : list Sigma) (best : option snapshot) (pending : list key) (cost : Count) {struct cs} : answer :=
     if DEAD q then
       (best, pending, cost)
     else
@@ -43,12 +52,12 @@ Definition probe (failed : HSet.t) : Q -> list Sigma -> N -> list Sigma -> optio
         if HSet.mem k failed then
           (best', pending', cost)
         else
-          go (NEXT q c) rest (N.pred i) (c :: word) best' (k :: pending') (S cost)
+          go (NEXT q c) rest (N.pred i) (c :: word) best' (k :: pending') (tick cost)
       end.
 
 (** Strict suffix descent depends only on how snapshots are formed.
     Even an arbitrary cache cannot make a snapshot skip any input. *)
-Lemma probe_split (failed : HSet.t) (q : Q) (cs : list Sigma) (i : N) (word : list Sigma) (best : option snapshot) (pending : list key) (cost : nat) (tag : nat) (word' : list Sigma) (suffix : list Sigma) (i' : N) (pending' : list key) (cost' : nat)
+Lemma probe_split (failed : HSet.t) (q : Q) (cs : list Sigma) (i : N) (word : list Sigma) (best : option snapshot) (pending : list key) (cost : Count) (tag : nat) (word' : list Sigma) (suffix : list Sigma) (i' : N) (pending' : list key) (cost' : Count)
   (BEST : best = Some (tag, word', suffix, i') -> L.rev word ++ cs = L.rev word' ++ suffix)
   (RUN : probe failed q cs i word best pending cost = (Some (tag, word', suffix, i'), pending', cost'))
   : L.rev word ++ cs = L.rev word' ++ suffix.
@@ -69,12 +78,10 @@ Proof.
       eapply IH; [ | exact RUN]. intros EQ. simpl. rewrite <- L.app_assoc. now apply BEST.
 Qed.
 
-Context (start : Q).
-
-Definition inspect (failed : HSet.t) (cs : list Sigma) (i : N) (cost : nat) : { result : answer | probe failed start cs i [] None [] cost = result } :=
+Definition inspect (failed : HSet.t) (cs : list Sigma) (i : N) (cost : Count) : { result : answer | probe failed start cs i [] None [] cost = result } :=
   @exist _ _ (probe failed start cs i [] None [] cost) eq_refl.
 
-Lemma probe_shorter (failed : HSet.t) (cs : list Sigma) (i : N) (cost : nat) (tag : nat) (c : Sigma) (word : list Sigma) (suffix : list Sigma) (i' : N) (pending : list key) (cost' : nat)
+Lemma probe_shorter (failed : HSet.t) (cs : list Sigma) (i : N) (cost : Count) (tag : nat) (c : Sigma) (word : list Sigma) (suffix : list Sigma) (i' : N) (pending : list key) (cost' : Count)
   (RUN : probe failed start cs i [] None [] cost = (Some (tag, c :: word, suffix, i'), pending, cost'))
   : strict_suffix cs suffix.
 Proof.
@@ -83,7 +90,7 @@ Proof.
   - obtain SPLIT with RUN by probe_split. exact SPLIT.
 Qed.
 
-Fixpoint scan_go (cs : list Sigma) (i : N) (failed : HSet.t) (tokens : list (nat * list Sigma)) (cost : nat) (H_SN : SN.sn strict_suffix cs) {struct H_SN} : option (list (nat * list Sigma)) * nat :=
+Fixpoint scan_go (cs : list Sigma) (i : N) (failed : HSet.t) (tokens : list (nat * list Sigma)) (cost : Count) (H_SN : SN.sn strict_suffix cs) {struct H_SN} : option (list (nat * list Sigma)) * Count :=
   if L.null cs then
     (Some (L.rev_append tokens []), cost)
   else
@@ -92,11 +99,43 @@ Fixpoint scan_go (cs : list Sigma) (i : N) (failed : HSet.t) (tokens : list (nat
     | @exist _ _ (_, _, cost') _ => (None, cost')
     end.
 
+End ACCUMULATOR.
+
+#[local] Abbreviation answer := (option snapshot * list key * nat)%type.
+
+Lemma probe_erases (failed : HSet.t) (q : Q) (cs : list Sigma) (i : N) (word : list Sigma) (best : option snapshot) (pending : list key) (cost : nat)
+  : fst (probe (@id unit) failed q cs i word best pending tt) = fst (probe S failed q cs i word best pending cost).
+Proof.
+  revert q i word best pending cost. induction cs as [ | c cs IH]; intros q i word best pending cost; cbn [probe].
+  - destruct (DEAD q), (OUTPUT q); reflexivity.
+  - destruct (DEAD q); [reflexivity | ]. destruct (OUTPUT q), (HSet.mem (CODE q, i) failed); try reflexivity; apply IH.
+Qed.
+
+Lemma scan_go_erases (cs : list Sigma) (H_SN : SN.sn strict_suffix cs) (H_SN' : SN.sn strict_suffix cs)
+  : forall i, forall failed, forall tokens, forall cost, fst (scan_go (@id unit) cs i failed tokens tt H_SN) = fst (scan_go S cs i failed tokens cost H_SN').
+Proof.
+  revert cs H_SN H_SN'. fix IH 2. intros cs [MORE] [MORE'] i failed tokens cost.
+  cbn [scan_go SN.sn_inv]. destruct (L.null cs); [reflexivity | ].
+  destruct (inspect (@id unit) failed cs i tt) as [[[best pending] []] OBS].
+  destruct (inspect S failed cs i cost) as [[[best' pending'] cost'] OBS'].
+  pose proof (probe_erases failed start cs i [] None [] cost) as EQ. rewrite OBS, OBS' in EQ.
+  injection EQ as <- <-. destruct best as [[[[tag [ | c word]] suffix] i'] | ]; try reflexivity. apply IH.
+Qed.
+
 Definition size (cs : list Sigma) : N :=
   L.fold_left (fun n => fun _ : Sigma => N.succ n) cs 0%N.
 
 Definition scan_using (cs : list Sigma) : option (list (nat * list Sigma)) * nat :=
-  scan_go cs (size cs) HSet.empty [] 0 (SN.strict_suffix_hasSN cs).
+  scan_go S cs (size cs) HSet.empty [] 0 (SN.strict_suffix_hasSN cs).
+
+Definition scan_tokens (cs : list Sigma) : option (list (nat * list Sigma)) :=
+  fst (scan_go (@id unit) cs (size cs) HSet.empty [] tt (SN.strict_suffix_hasSN cs)).
+
+Corollary scan_tokens_spec (cs : list Sigma)
+  : scan_tokens cs = fst (scan_using cs).
+Proof.
+  apply scan_go_erases.
+Qed.
 
 Section CORRECTNESS.
 
@@ -182,7 +221,7 @@ Definition finish (found : option (nat * list Sigma * list Sigma)) (word : list 
     or contributes one fresh key to the failed part of the scan. *)
 Lemma probe_spec (failed : HSet.t) (cs : list Sigma)
   (SOUND : sound failed)
-  : forall q, forall prefix, forall word, forall best, forall pending, forall cost, LIVE q \/ DEAD q = true -> original = prefix ++ cs -> exists ks, fresh failed (length cs) ks /\ probe failed q cs (N.of_nat (length cs)) word best pending cost = finish (LGS.scan_from_using DEAD NEXT OUTPUT q cs) word best pending cost ks.
+  : forall q, forall prefix, forall word, forall best, forall pending, forall cost, LIVE q \/ DEAD q = true -> original = prefix ++ cs -> exists ks, fresh failed (length cs) ks /\ probe S failed q cs (N.of_nat (length cs)) word best pending cost = finish (LGS.scan_from_using DEAD NEXT OUTPUT q cs) word best pending cost ks.
 Proof.
   induction cs as [ | c cs IH]; intros q prefix word best pending cost STATE SPLIT; cbn [probe LGS.scan_from_using].
   - exists []. split; [apply fresh_nil | ]. destruct (DEAD q), (OUTPUT q); simpl; now rewrite ?Nat.add_0_r.
@@ -243,7 +282,7 @@ Hypothesis START : LIVE start.
 (** The list ks is a proof-only history of distinct charged transitions.
     Failed scans, including an empty best match, are charged as well. *)
 Lemma scan_go_spec (cs : list Sigma) (H_SN : SN.sn strict_suffix cs)
-  : forall prefix, forall failed, forall ks, forall tokens, forall cost, original = prefix ++ cs -> records failed ks -> exists failed', exists ks', records failed' ks' /\ fst (scan_go cs (N.of_nat (length cs)) failed tokens cost H_SN) = fmap (L.rev_append tokens) (LGS.scan_all_using DEAD NEXT OUTPUT start cs) /\ snd (scan_go cs (N.of_nat (length cs)) failed tokens cost H_SN) + length ks <= cost + length cs + length ks'.
+  : forall prefix, forall failed, forall ks, forall tokens, forall cost, original = prefix ++ cs -> records failed ks -> exists failed', exists ks', records failed' ks' /\ fst (scan_go S cs (N.of_nat (length cs)) failed tokens cost H_SN) = fmap (L.rev_append tokens) (LGS.scan_all_using DEAD NEXT OUTPUT start cs) /\ snd (scan_go S cs (N.of_nat (length cs)) failed tokens cost H_SN) + length ks <= cost + length cs + length ks'.
 Proof.
   revert cs H_SN. fix IH 2. intros cs [MORE] prefix failed ks tokens cost SPLIT HISTORY.
   rewrite LGS.scan_all_using_unfold. destruct cs as [ | c cs].
@@ -251,7 +290,7 @@ Proof.
   - obtain SOUND with HISTORY by records_sound.
     pose proof (probe_spec failed (c :: cs) SOUND start prefix [] None [] cost (or_introl START) SPLIT) as (more & FRESH & RUN).
     obtain NEXT_HISTORY with HISTORY FRESH by records_remember.
-    cbn [scan_go L.null SN.sn_inv]. destruct (inspect failed (c :: cs) (N.of_nat (length (c :: cs))) cost) as [result OBS].
+    cbn [scan_go L.null SN.sn_inv]. destruct (inspect S failed (c :: cs) (N.of_nat (length (c :: cs))) cost) as [result OBS].
     assert (EQ : result = finish (LGS.scan_from_using DEAD NEXT OUTPUT start (c :: cs)) [] None [] cost more) by congruence.
     clear RUN. revert OBS. rewrite EQ. clear EQ result. intros OBS.
     destruct (LGS.scan_from_using DEAD NEXT OUTPUT start (c :: cs)) as [[[tag word] suffix] | ] eqn: ONE.
@@ -264,7 +303,7 @@ Proof.
         { rewrite L.rev_append_rev, L.app_nil_r, <- L.length_zero_iff_nil, L.length_rev. discriminate. }
         cbn [finish] in OBS |- *.
         remember (L.rev_append (a :: word) []) as revword eqn: REV. destruct revword as [ | b revword]; [contradiction | ].
-        set (REL := probe_shorter failed (c :: cs) (N.of_nat (length (c :: cs))) cost tag b revword suffix (N.of_nat (length suffix)) more (cost + length (a :: word) + length more) OBS).
+        set (REL := probe_shorter S failed (c :: cs) (N.of_nat (length (c :: cs))) cost tag b revword suffix (N.of_nat (length suffix)) more (cost + length (a :: word) + length more) OBS).
         pose proof (IH suffix (MORE suffix REL) (prefix ++ a :: word) (remember more failed) (more ++ ks) ((tag, L.rev_append (b :: revword) []) :: tokens) (cost + length (a :: word) + length more) SPLIT' NEXT_HISTORY) as (failed' & ks' & FINAL & SAME & BOUND).
         exists failed', ks'. split; [exact FINAL | ]. split.
         { rewrite SAME. rewrite REV, !L.rev_append_rev, !L.app_nil_r, L.rev_involutive.
@@ -278,14 +317,10 @@ Proof.
       simpl. rewrite L.length_app. split; [reflexivity | lia].
 Qed.
 
-Lemma size_spec (cs : list Sigma)
+Corollary size_spec (cs : list Sigma)
   : size cs = N.of_nat (length cs).
 Proof.
-  assert (GO : forall i : N, L.fold_left (fun n => fun _ : Sigma => N.succ n) cs i = N.add (N.of_nat (length cs)) i).
-  { induction cs as [ | c cs IH]; intros i; [reflexivity | ].
-    cbn [L.fold_left length]. rewrite IH, Nat2N.inj_succ. lia.
-  }
-  unfold size. now rewrite GO, N.add_0_r.
+  apply N2Nat.inj. unfold size. rewrite BalancedTree.binary_length_spec, Nat2N.id. simpl. lia.
 Qed.
 
 Theorem scan_using_correct
@@ -340,8 +375,8 @@ Context {Sigma : Type} (M : DFA.t nat Sigma).
 Definition measured : list Sigma -> option (list (nat * list Sigma)) * nat :=
   scan_using N.of_nat (fun q => Nat.eqb q 0) M.(DFA.transition) (DFA.output M) M.(DFA.start_state).
 
-Definition scan_all_reps (cs : list Sigma) : option (list (nat * list Sigma)) :=
-  fst (measured cs).
+Definition scan_all_reps : list Sigma -> option (list (nat * list Sigma)) :=
+  scan_tokens N.of_nat (fun q => Nat.eqb q 0) M.(DFA.transition) (DFA.output M) M.(DFA.start_state).
 
 Definition scan_all_reps_cost (cs : list Sigma) : nat :=
   snd (measured cs).
@@ -349,6 +384,7 @@ Definition scan_all_reps_cost (cs : list Sigma) : nat :=
 Theorem scan_all_reps_spec (cs : list Sigma)
   : scan_all_reps cs = LGS.scan_all M cs.
 Proof.
+  unfold scan_all_reps. rewrite scan_tokens_spec.
   pose proof (scan_using_correct N.of_nat (fun q => Nat.eqb q 0) M.(DFA.transition) (DFA.output M) M.(DFA.start_state) (fun _ => True) cs Nat2N.inj (fun _ => fun _ => fun _ => or_introl I) I) as (failed & ks & HISTORY & SAME & LIMIT).
   exact SAME.
 Qed.
@@ -395,8 +431,8 @@ Context {Sigma : Type} (encode : Sigma -> N) (runtime : DFA.RuntimeTable).
 Definition measured_runtime : list Sigma -> option (list (nat * list Sigma)) * nat :=
   scan_using id (fun q => N.eqb q 0%N) (DFA.runtime_next encode runtime) (DFA.runtime_tag runtime) (N.of_nat runtime.(DFA.runtime_start)).
 
-Definition scan_runtime_reps (cs : list Sigma) : option (list (nat * list Sigma)) :=
-  fst (measured_runtime cs).
+Definition scan_runtime_reps : list Sigma -> option (list (nat * list Sigma)) :=
+  scan_tokens id (fun q => N.eqb q 0%N) (DFA.runtime_next encode runtime) (DFA.runtime_tag runtime) (N.of_nat runtime.(DFA.runtime_start)).
 
 Definition scan_runtime_reps_cost (cs : list Sigma) : nat :=
   snd (measured_runtime cs).
@@ -404,6 +440,7 @@ Definition scan_runtime_reps_cost (cs : list Sigma) : nat :=
 Theorem scan_runtime_reps_equiv (cs : list Sigma)
   : scan_runtime_reps cs = LGS.scan_runtime encode runtime cs.
 Proof.
+  unfold scan_runtime_reps. rewrite scan_tokens_spec.
   pose proof (scan_using_correct id (fun q => N.eqb q 0%N) (DFA.runtime_next encode runtime) (DFA.runtime_tag runtime) (N.of_nat runtime.(DFA.runtime_start)) (fun _ => True) cs (fun _ => fun _ => id) (fun _ => fun _ => fun _ => or_introl I) I) as (failed & ks & HISTORY & SAME & LIMIT).
   exact SAME.
 Qed.

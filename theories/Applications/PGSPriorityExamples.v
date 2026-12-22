@@ -126,7 +126,7 @@ Qed.
 
 End PGSPriorityExamples.
 
-#[local] Tactic Notation "enumerate_contexts" :=
+Tactic Notation "enumerate_contexts" :=
   intros beta B y omega alpha' A' z' IN RULE EQ;
   enumerate_membership IN; enumerate_membership RULE;
   repeat (destruct alpha' as [ | X alpha']; simpl in EQ; first [discriminate EQ | injection EQ as <- EQ]);
@@ -158,8 +158,11 @@ Definition production_priority (rho : nat * list (nat + nat)) : option nat :=
   | _ => None
   end.
 
+Definition grammar : (nat * list (nat + nat) -> option nat) -> CFG.t nat nat :=
+  CFG.mk nat nat [0; 1; 2] [0; 1; 2; 3; 4] rules 0 (fun _ => None).
+
 Definition G : CFG.t nat nat :=
-  CFG.mk nat nat [0; 1; 2] [0; 1; 2; 3; 4] rules 0 (fun _ => None) production_priority.
+  grammar production_priority.
 
 #[local] Abbreviation Sigma := (N_aug nat + T_aug nat)%type.
 
@@ -243,34 +246,22 @@ Definition _contexts : list (list Sigma * N_aug nat * list (T_aug nat)) :=
   ; ([tm 1], of_N 2, [of_T 3; EOF])
   ].
 
-(** Closure under one rightmost step certifies an enumeration of contexts. *)
-Lemma _contexts_closed (G : CFG.t nat nat) (contexts : list (list Sigma * N_aug nat * list (T_aug nat))) (alpha : list Sigma) (A : N_aug nat) (z : list (T_aug nat))
-  (INIT : L.In ([], start_symbol', []) contexts)
-  (CLOSED : forall beta, forall B, forall y, forall omega, forall alpha', forall A', forall z', L.In (beta, B, y) contexts -> L.In (B, omega) (production_rules (G_aug G)) -> beta ++ omega ++ map inr y = alpha' ++ inl A' :: map inr z' -> L.In (alpha', A', z') contexts)
-  (CONTEXT : rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z))
-  : L.In (alpha, A, z) contexts.
-Proof.
-  remember (alpha ++ inl A :: map inr z) as gamma eqn: EQ.
-  revert alpha A z EQ. induction CONTEXT as [ | gamma gamma' CONTEXT IH STEP]; intros alpha A z EQ.
-  - destruct alpha as [ | X alpha]; [ | now destruct alpha].
-    simpl in EQ. injection EQ as <- EQ. destruct z; [exact INIT | discriminate].
-  - destruct STEP as [beta y B omega BETA DECLARED RULE].
-    rewrite word_terminal_string with (G := G) in EQ, IH.
-    eapply CLOSED; [now eapply IH | exact RULE | exact EQ].
-Qed.
+Section PRIORITY_INDEPENDENT.
+
+Context (priority : nat * list (nat + nat) -> option nat).
 
 Lemma _rightmost_context (alpha : list Sigma) (A : N_aug nat) (z : list (T_aug nat))
-  (CONTEXT : rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z))
+  (CONTEXT : rtc (rm_derive (grammar priority)) [inl start_symbol'] (alpha ++ inl A :: map inr z))
   : L.In (alpha, A, z) _contexts.
 Proof.
-  eapply _contexts_closed; [now left | | exact CONTEXT].
+  eapply rm_contexts_closed; [now left | | exact CONTEXT].
   enumerate_contexts.
 Qed.
 
 (** In each of the six contexts the handle boundary and one lookahead
     identify the production used in a rightmost step. *)
-Theorem grammar_isLR1
-  : isLR1 G.
+Theorem grammar_isLR1_with
+  : isLR1 (grammar priority).
 Proof.
   intros alpha beta gamma A B x y z CONTEXT STEP CONTEXT' STEP' LOOKAHEAD.
   obtain IN with CONTEXT by _rightmost_context.
@@ -281,6 +272,14 @@ Proof.
   enumerate_membership IN; enumerate_membership RULE; enumerate_membership IN'; enumerate_membership RULE'; simpl in EQ; try discriminate EQ.
   all: destruct z as [ | t z]; simpl in LOOKAHEAD, EQ; try discriminate; try (injection LOOKAHEAD as <-); try discriminate EQ.
   all: repeat (destruct z as [ | ? z]; simpl in EQ; try discriminate EQ); splits; congruence.
+Qed.
+
+End PRIORITY_INDEPENDENT.
+
+Corollary grammar_isLR1
+  : isLR1 G.
+Proof.
+  exact (grammar_isLR1_with production_priority).
 Qed.
 
 (** The augmented grammar numbers A -> c and B -> c as rules 5 and 6. *)
@@ -630,7 +629,7 @@ Lemma _context (alpha : list Sigma) (A : N_aug nat) (z : list (T_aug nat))
   (CONTEXT : rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z))
   : L.In (alpha, A, z) _contexts.
 Proof.
-  eapply _contexts_closed; [now left | | exact CONTEXT].
+  eapply rm_contexts_closed; [now left | | exact CONTEXT].
   enumerate_contexts.
 Qed.
 
