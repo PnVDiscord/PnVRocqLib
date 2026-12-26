@@ -1043,7 +1043,7 @@ Context {L : language}.
 #[local] Abbreviation term_type := (typ extended_language).
 
 Lemma apps_variables_free (M : term) (xs : list name) (x : name)
-  : is_free_in x (apps M (map (@Var_trm extended_language) xs)) = true <-> is_free_in x M = true \/ In x xs.
+  : is_free_in x (apps M (map (@Var_trm extended_language) xs)) = true <-> (is_free_in x M = true \/ In x xs).
 Proof.
   revert M. induction xs as [ | x' xs IH]; intros M; simpl.
   - tauto.

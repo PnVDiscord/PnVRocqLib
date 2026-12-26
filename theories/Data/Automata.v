@@ -58,7 +58,7 @@ Proof.
 Qed.
 
 Lemma decode_spec (n : nat) (q : A)
-  : decode n = Some q <-> L.In q states /\ encode q = n.
+  : decode n = Some q <-> (L.In q states /\ encode q = n).
 Proof.
   destruct n as [ | i]; split.
   - discriminate.
@@ -73,7 +73,7 @@ Proof.
 Qed.
 
 Lemma decode_range (n : nat)
-  : L.In n numbers <-> exists q, decode n = Some q.
+  : L.In n numbers <-> (exists q, decode n = Some q).
 Proof.
   unfold numbers. rewrite L.in_seq. destruct n as [ | i]; split.
   - lia.
@@ -302,7 +302,7 @@ Definition rename_states : TaggedENFA nat Sigma :=
   mk nat_hasEqDec (L.seq 1 (length qs)) M.(chars) (number M.(initial)) (L.map (fun '(q, label, q') => (number q, label, number q')) M.(delta)) (L.map (fun '(q, tag) => (number q, tag)) M.(tagged_finals)).
 
 Lemma rename_edges_spec (n : nat) (label : option Sigma) (n' : nat)
-  : L.In (n, label, n') rename_edges <-> exists q, exists q', rename_encode q = n /\ rename_encode q' = n' /\ L.In (q, label, q') M.(delta).
+  : L.In (n, label, n') rename_edges <-> (exists q, exists q', rename_encode q = n /\ rename_encode q' = n' /\ L.In (q, label, q') M.(delta)).
 Proof.
   unfold rename_edges, B.dollar. rewrite L.in_map_iff. split.
   - intros ([[q label'] q'] & EQ & IN). inv EQ. now exists q, q'.
@@ -310,7 +310,7 @@ Proof.
 Qed.
 
 Lemma rename_finals_spec (n : nat) (tag : nat)
-  : L.In (n, tag) rename_finals <-> exists q, rename_encode q = n /\ L.In (q, tag) M.(tagged_finals).
+  : L.In (n, tag) rename_finals <-> (exists q, rename_encode q = n /\ L.In (q, tag) M.(tagged_finals)).
 Proof.
   unfold rename_finals, B.dollar. rewrite L.in_map_iff. split.
   - intros ([q tag'] & EQ & IN). inv EQ. now exists q.
@@ -422,7 +422,7 @@ Fixpoint char_class (e : regex Sigma) {struct e} : option (list Sigma) :=
 
 Lemma char_class_spec (e : regex Sigma) (cs : list Sigma) (s : list Sigma)
   (CLASS : char_class e = Some cs)
-  : Re.in_regex eq s e <-> exists c, L.In c cs /\ s = [c].
+  : Re.in_regex eq s e <-> (exists c, L.In c cs /\ s = [c]).
 Proof.
   revert cs s CLASS. induction e as [ | | c | e1 IH1 e2 IH2 | e1 IH1 e2 IH2 | e1 IH1]; simpl; intros cs s CLASS; try discriminate.
   - inv CLASS. split.
@@ -825,7 +825,7 @@ Qed.
 Lemma thompson_tagged_annotation (rules : list (regex Sigma * nat)) (fresh : nat) (tag : nat)
   (FRESH : 0 < fresh)
   : let '(_, es, fs) := thompson_tagged_go rules fresh in
-    exists P, (forall cs, P 0 cs <-> exists e, L.In (e, tag) rules /\ Re.in_regex eq cs e) /\ (forall q, L.In (q, tag) fs -> P q []) /\ thompson_annotation es P.
+    exists P, (forall cs, P 0 cs <-> (exists e, L.In (e, tag) rules /\ Re.in_regex eq cs e)) /\ (forall q, L.In (q, tag) fs -> P q []) /\ thompson_annotation es P.
 Proof.
   revert fresh FRESH. induction rules as [ | [e t] rules IH]; simpl; intros fresh FRESH.
   - exists (fun _ => fun _ => False). splits.
@@ -849,7 +849,7 @@ Proof.
       else
         PT q
     ).
-    assert (START : forall cs, P 0 cs <-> exists e', L.In (e', tag) ((e, t) :: rules) /\ Re.in_regex eq cs e').
+    assert (START : forall cs, P 0 cs <-> (exists e', L.In (e', tag) ((e, t) :: rules) /\ Re.in_regex eq cs e')).
     { intros cs. unfold P. destruct (Nat.eq_dec 0 0); tauto. }
     assert (LOW : forall q, 0 < q < f.(next) -> forall cs, P q cs <-> PF q cs).
     { intros q RANGE cs. unfold P.
@@ -904,7 +904,7 @@ Proof.
 Qed.
 
 Theorem thompson_tagged_accepts (rules : list (regex Sigma * nat)) (cs : list Sigma) (tag : nat)
-  : accepts (thompson_tagged rules) cs tag <-> exists e, L.In (e, tag) rules /\ Re.in_regex eq cs e.
+  : accepts (thompson_tagged rules) cs tag <-> (exists e, L.In (e, tag) rules /\ Re.in_regex eq cs e).
 Proof.
   pose proof (thompson_tagged_annotation rules 1 tag (Nat.lt_0_succ 0)) as ANNOTATION.
   unfold thompson_tagged. destruct (thompson_tagged_go rules 1) as [[limit es] fs] eqn: GO.
@@ -917,7 +917,7 @@ Proof.
 Qed.
 
 Corollary thompson_accepts (e : regex Sigma) (tag : nat) (cs : list Sigma) (tag' : nat)
-  : accepts (thompson e tag) cs tag' <-> tag = tag' /\ Re.in_regex eq cs e.
+  : accepts (thompson e tag) cs tag' <-> (tag = tag' /\ Re.in_regex eq cs e).
 Proof.
   unfold thompson. rewrite thompson_tagged_accepts. split.
   - intros (e' & [EQ | []] & LANG). now inv EQ.
@@ -925,7 +925,7 @@ Proof.
 Qed.
 
 Corollary thompson_rules_accepts (rules : list (regex Sigma)) (cs : list Sigma) (i : nat)
-  : accepts (thompson_rules rules) cs (S i) <-> exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e.
+  : accepts (thompson_rules rules) cs (S i) <-> (exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e).
 Proof.
   unfold thompson_rules. rewrite thompson_tagged_accepts. split.
   - intros (e & IN & LANG). rewrite mapi_from_spec in IN. destruct IN as (j & e' & NTH & EQ).
@@ -942,7 +942,7 @@ Proof.
 Qed.
 
 Corollary thompson_rules_first_match (rules : list (regex Sigma)) (cs : list Sigma) (i : nat)
-  : (accepts (thompson_rules rules) cs (S i) /\ forall tag, accepts (thompson_rules rules) cs tag -> S i <= tag) <-> (exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e).
+  : (accepts (thompson_rules rules) cs (S i) /\ forall tag, accepts (thompson_rules rules) cs tag -> S i <= tag) <-> ((exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e)).
 Proof.
   rewrite thompson_rules_accepts. split.
   - intros [MATCH LEAST]. split; [exact MATCH | ]. intros j LT e NTH LANG.
@@ -1284,7 +1284,7 @@ Proof.
 Qed.
 
 Lemma rename_finals_spec (n : nat) (tag : nat)
-  : L.In (n, tag) rename_finals <-> exists q, rename_encode q = n /\ L.In (q, tag) M.(tagged_finals).
+  : L.In (n, tag) rename_finals <-> (exists q, rename_encode q = n /\ L.In (q, tag) M.(tagged_finals)).
 Proof.
   unfold rename_finals, B.dollar. rewrite L.in_map_iff. split.
   - intros ([q tag'] & EQ & IN). inv EQ. now exists q.
@@ -1480,7 +1480,7 @@ Definition powerset_edges : list (N * option Sigma * N) :=
   HACK $ fun number => fun '(q, label, q') => (number q, label, number q').
 
 Lemma in_powerset_edges_iff (i : N) (label : option Sigma) (j : N)
-  : L.In (i, label, j) powerset_edges <-> exists q, exists q', L.In (q, label, q') M.(eNFA.delta) /\ i = powerset_vertex q /\ j = powerset_vertex q'.
+  : L.In (i, label, j) powerset_edges <-> (exists q, exists q', L.In (q, label, q') M.(eNFA.delta) /\ i = powerset_vertex q /\ j = powerset_vertex q').
 Proof.
   unfold powerset_edges, B.dollar. rewrite L.in_map_iff. split.
   - intros ([[q label'] q'] & EQ & IN). simpl in EQ. inv EQ. now exists q, q'.
@@ -1504,7 +1504,7 @@ Proof.
 Defined.
 
 Lemma powerset_graph_edge (i : N) (label : option Sigma) (j : N)
-  : Digraph.edge powerset_graph i label j <-> exists q, exists q', L.In (q, label, q') M.(eNFA.delta) /\ i = powerset_vertex q /\ j = powerset_vertex q'.
+  : Digraph.edge powerset_graph i label j <-> (exists q, exists q', L.In (q, label, q') M.(eNFA.delta) /\ i = powerset_vertex q /\ j = powerset_vertex q').
 Proof.
   rewrite <- in_powerset_edges_iff.
   change (L.In label (L.mapMaybe (fun '(q, l, q') => if N.eqb q i && N.eqb q' j then Some l else None) powerset_edges) <-> L.In (i, label, j) powerset_edges).
@@ -1581,7 +1581,7 @@ Definition powerset_subsets : list (list N) :=
   L.filter nonempty (FSet.data (fst powerset_discovery)).
 
 Lemma in_powerset_subsets_iff (qs : list N)
-  : L.In qs powerset_subsets <-> L.In qs (Digraph.enum_vertices powerset_dfa) /\ nonempty qs = true.
+  : L.In qs powerset_subsets <-> (L.In qs (Digraph.enum_vertices powerset_dfa) /\ nonempty qs = true).
 Proof.
   unfold powerset_subsets, powerset_discovery. rewrite L.filter_In, Digraph.determinize_discovery_fst. reflexivity.
 Qed.
@@ -1659,7 +1659,7 @@ Definition powerset_tag : list N -> option nat :=
   list_minimum (L.mapMaybe (fun final => if L.existsb (N.eqb (fst final)) qs then Some (snd final) else None) finals).
 
 Theorem powerset_tag_spec (qs : list N) (tag : nat)
-  : powerset_tag qs = Some tag <-> (exists q, L.In (q, tag) M.(eNFA.tagged_finals) /\ L.In (powerset_vertex q) qs) /\ (forall q, forall other, L.In (q, other) M.(eNFA.tagged_finals) -> L.In (powerset_vertex q) qs -> tag <= other).
+  : powerset_tag qs = Some tag <-> ((exists q, L.In (q, tag) M.(eNFA.tagged_finals) /\ L.In (powerset_vertex q) qs) /\ (forall q, forall other, L.In (q, other) M.(eNFA.tagged_finals) -> L.In (powerset_vertex q) qs -> tag <= other)).
 Proof.
   unfold powerset_tag, powerset_numbered_finals, B.dollar. rewrite list_minimum_spec.
   assert (MEMBER : forall t, L.In t (L.mapMaybe (fun final => if L.existsb (N.eqb (fst final)) qs then Some (snd final) else None) (L.map (fun final => (powerset_vertex (fst final), snd final)) M.(eNFA.tagged_finals))) <-> (exists q, L.In (q, t) M.(eNFA.tagged_finals) /\ L.In (powerset_vertex q) qs)).
@@ -1906,7 +1906,7 @@ Proof.
 Qed.
 
 Lemma powerset_finals_spec (q : nat) (tag : nat)
-  : L.In (q, tag) powerset_finals <-> exists i, exists qs, q = S i /\ L.nth_error powerset_subsets i = Some qs /\ powerset_tag qs = Some tag.
+  : L.In (q, tag) powerset_finals <-> (exists i, exists qs, q = S i /\ L.nth_error powerset_subsets i = Some qs /\ powerset_tag qs = Some tag).
 Proof.
   unfold powerset_finals, B.dollar. rewrite L.in_mapMaybe_iff. split.
   - intros (i & IN & RESULT). obtain (qs & LOOKUP & BIND) with RESULT by bind_Some_inv.
@@ -1982,7 +1982,7 @@ Qed.
 Lemma powerset_correct_alphabet (cs : list Sigma) (tag : nat)
   (GOOD : eNFA.isGood M)
   (CHARS : L.Forall (fun c => L.In c M.(eNFA.chars)) cs)
-  : accepts powerset cs tag <-> eNFA.accepts M cs tag /\ (forall other, eNFA.accepts M cs other -> tag <= other).
+  : accepts powerset cs tag <-> (eNFA.accepts M cs tag /\ (forall other, eNFA.accepts M cs other -> tag <= other)).
 Proof.
   pose proof GOOD as [INITIAL SOURCE ALPHABET TARGET FINALS FUNCTIONAL].
   pose proof (Digraph.in_enum_vertices_determinize_start id powerset_graph powerset_out powerset_closures powerset_chars (FS.fromList [0%N])) as START.
@@ -2001,9 +2001,9 @@ Proof.
       + rewrite <- powerset_vertex_initial, powerset_weak_run; eauto.
   }
   rewrite accepts_output by eapply powerset_isTotalDFA. rewrite output_spec by eapply powerset_isTotalDFA.
-  change (L.In (run powerset cs (powerset_encode powerset_start_subset), tag) powerset_finals <-> eNFA.accepts M cs tag /\ (forall other, eNFA.accepts M cs other -> tag <= other)).
+  change (L.In (run powerset cs (powerset_encode powerset_start_subset), tag) powerset_finals <-> (eNFA.accepts M cs tag /\ (forall other, eNFA.accepts M cs other -> tag <= other))).
   rewrite powerset_run_encode by eauto.
-  change (L.In (powerset_encode qs, tag) powerset_finals <-> eNFA.accepts M cs tag /\ (forall other, eNFA.accepts M cs other -> tag <= other)).
+  change (L.In (powerset_encode qs, tag) powerset_finals <-> (eNFA.accepts M cs tag /\ (forall other, eNFA.accepts M cs other -> tag <= other))).
   rewrite powerset_finals_encode by exact IN. rewrite powerset_tag_spec. split.
   - intros ((q & FINAL & REACH) & LOW). split.
     + exists q; [ | exact FINAL]. rewrite <- MEMBER; eauto.
@@ -2016,7 +2016,7 @@ Qed.
 
 Theorem powerset_correct (cs : list Sigma) (tag : nat)
   (GOOD : eNFA.isGood M)
-  : accepts powerset cs tag <-> eNFA.accepts M cs tag /\ (forall other, eNFA.accepts M cs other -> tag <= other).
+  : accepts powerset cs tag <-> (eNFA.accepts M cs tag /\ (forall other, eNFA.accepts M cs other -> tag <= other)).
 Proof.
   split.
   - intros ACCEPTS. obtain CHARS with ACCEPTS by powerset_accepts_alphabet.
@@ -2031,7 +2031,7 @@ Qed.
 
 Theorem powerset_accepts_exists (cs : list Sigma)
   (GOOD : eNFA.isGood M)
-  : (exists tag, accepts powerset cs tag) <-> exists tag, eNFA.accepts M cs tag.
+  : (exists tag, accepts powerset cs tag) <-> (exists tag, eNFA.accepts M cs tag).
 Proof.
   split.
   - intros (tag & ACCEPT).
@@ -2095,14 +2095,14 @@ Proof.
 Qed.
 
 Corollary powerset_thompson_rules_accepts (rules : list (regex Sigma)) (cs : list Sigma) (i : nat)
-  : accepts (powerset (eNFA.thompson_rules rules)) cs (S i) <-> (exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e).
+  : accepts (powerset (eNFA.thompson_rules rules)) cs (S i) <-> ((exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e)).
 Proof.
   rewrite powerset_correct by eapply eNFA.thompson_rules_isGood.
   now rewrite <- eNFA.thompson_rules_first_match.
 Qed.
 
 Corollary powerset_thompson_rules_output (rules : list (regex Sigma)) (cs : list Sigma) (i : nat)
-  : let M := powerset (eNFA.thompson_rules rules) in output M (run M cs M.(start_state)) = Some (S i) <-> (exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e).
+  : let M := powerset (eNFA.thompson_rules rules) in output M (run M cs M.(start_state)) = Some (S i) <-> ((exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e)).
 Proof.
   cbn zeta. rewrite <- accepts_output by eapply powerset_isTotalDFA.
   now rewrite <- powerset_thompson_rules_accepts.
@@ -2128,7 +2128,7 @@ Definition trim_predecessor_table (rows : list (Q * list Q)) : fpmap Q (list Q) 
   FPM.group (L.flat_map (fun row => L.map (fun q => (q, fst row)) (snd row)) rows).
 
 Lemma trim_predecessor_table_spec (rows : list (Q * list Q)) (q : Q) (q' : Q)
-  : L.In q' (maybe [] id (FPM.lookup q (trim_predecessor_table rows))) <-> exists qs, L.In (q', qs) rows /\ L.In q qs.
+  : L.In q' (maybe [] id (FPM.lookup q (trim_predecessor_table rows))) <-> (exists qs, L.In (q', qs) rows /\ L.In q qs).
 Proof.
   unfold trim_predecessor_table. rewrite FPM.in_lookup_group, L.in_flat_map. split.
   - intros ([q'' qs] & IN & EDGE). rewrite L.in_map_iff in EDGE.
@@ -2259,7 +2259,7 @@ Definition trim_graph_labels (q : Q) (q' : Q) : list Sigma :=
     [].
 
 Lemma trim_graph_labels_spec (q : Q) (c : Sigma) (q' : Q)
-  : L.In c (trim_graph_labels q q') <-> L.In q M.(states) /\ L.In q' M.(states) /\ L.In c alphabet /\ M.(transition) q c = q'.
+  : L.In c (trim_graph_labels q q') <-> (L.In q M.(states) /\ L.In q' M.(states) /\ L.In c alphabet /\ M.(transition) q c = q').
 Proof.
   unfold trim_graph_labels. destruct (L.in_dec trim_Q_hasEqDec q M.(states)).
   - destruct (L.in_dec trim_Q_hasEqDec q' M.(states)).
@@ -2280,7 +2280,7 @@ Proof.
 Defined.
 
 Corollary trim_graph_edge (q : Q) (c : Sigma) (q' : Q)
-  : Digraph.edge trim_graph q c q' <-> L.In q M.(states) /\ L.In q' M.(states) /\ L.In c alphabet /\ M.(transition) q c = q'.
+  : Digraph.edge trim_graph q c q' <-> (L.In q M.(states) /\ L.In q' M.(states) /\ L.In c alphabet /\ M.(transition) q c = q').
 Proof.
   now rewrite <- trim_graph_labels_spec.
 Qed.
@@ -2358,7 +2358,7 @@ Qed.
 Theorem reachable_states_spec (q : Q)
   (TOTAL : isTotalDFA M)
   (COMPLETE : forall c, L.In c alphabet)
-  : L.In q reachable_states <-> exists cs, run M cs M.(start_state) = q.
+  : L.In q reachable_states <-> (exists cs, run M cs M.(start_state) = q).
 Proof.
   rewrite reachable_states_graph by exact TOTAL. rewrite Digraph.reachables_from_correct. split.
   - intros (q' & START & PATH). rewrite FS.in_fromList_eq_iff in START. destruct START as [<- | []].
@@ -2378,7 +2378,7 @@ Proof.
 Qed.
 
 Lemma trim_predecessors_spec (p : Q) (q : Q)
-  : L.In p (trim_predecessors q) <-> L.In p M.(states) /\ exists c, L.In c alphabet /\ M.(transition) p c = q.
+  : L.In p (trim_predecessors q) <-> (L.In p M.(states) /\ exists c, L.In c alphabet /\ M.(transition) p c = q).
 Proof.
   unfold trim_predecessors, B.dollar. rewrite trim_predecessor_table_spec. split.
   - intros (qs & ROW & MEMBER). rewrite L.in_map_iff in ROW.
@@ -2421,7 +2421,7 @@ Theorem live_states_spec (q : Q)
   (TOTAL : isTotalDFA M)
   (COMPLETE : forall c, L.In c alphabet)
   (IN : L.In q M.(states))
-  : L.In q live_states <-> exists cs, exists tag, output M (run M cs q) = Some tag.
+  : L.In q live_states <-> (exists cs, exists tag, output M (run M cs q) = Some tag).
 Proof.
   rewrite live_states_graph by exact TOTAL. rewrite Digraph.coreachables_from_correct. split.
   - intros (q' & FINAL & PATH). rewrite FS.in_fromList_eq_iff, L.in_map_iff in FINAL.
@@ -2435,7 +2435,7 @@ Proof.
 Qed.
 
 Lemma trim_states_spec (q : Q)
-  : L.In q trim_states <-> q = M.(start_state) \/ (L.In q reachable_states /\ L.In q live_states).
+  : L.In q trim_states <-> (q = M.(start_state) \/ (L.In q reachable_states /\ L.In q live_states)).
 Proof.
   unfold trim_states. cbv beta zeta delta [B.dollar]. simpl. rewrite L.in_remove_iff, L.filter_In, FS.mem_eq_spec, FS.in_fromList_eq_iff. split.
   - intros [EQ | ((REACH & LIVE) & NE)]; [now left | right].
@@ -2494,7 +2494,7 @@ Proof.
 Qed.
 
 Lemma trim_decode_spec (n : nat) (q : Q)
-  : trim_decode n = Some q <-> L.In q trim_states /\ trim_encode q = n.
+  : trim_decode n = Some q <-> (L.In q trim_states /\ trim_encode q = n).
 Proof.
   destruct n as [ | i]; split.
   - discriminate.
@@ -2507,7 +2507,7 @@ Proof.
 Qed.
 
 Lemma trim_decode_range (n : nat)
-  : L.In n (L.seq 1 (length trim_states)) <-> exists q, trim_decode n = Some q.
+  : L.In n (L.seq 1 (length trim_states)) <-> (exists q, trim_decode n = Some q).
 Proof.
   rewrite L.in_seq. destruct n as [ | i]; split.
   - lia.
@@ -2552,7 +2552,7 @@ Proof.
 Qed.
 
 Lemma trim_finals_spec (n : nat) (tag : nat)
-  : L.In (n, tag) trim_finals <-> exists q, trim_decode n = Some q /\ L.In (q, tag) M.(tagged_finals).
+  : L.In (n, tag) trim_finals <-> (exists q, trim_decode n = Some q /\ L.In (q, tag) M.(tagged_finals)).
 Proof.
   unfold trim_finals. cbv beta zeta delta [B.dollar]. rewrite L.in_mapMaybe_iff. split.
   - intros ([q tag'] & IN & EQ). destruct (FS.mem q (FS.fromList trim_states)) eqn: IN_Q; inv EQ.
@@ -3950,7 +3950,7 @@ Proof.
 Qed.
 
 Lemma hopcroft_finals_spec (i : nat) (tag : nat)
-  : L.In (i, tag) hopcroft_finals <-> exists q, exists rest, L.nth_error hopcroft_blocks i = Some (q :: rest) /\ output M q = Some tag.
+  : L.In (i, tag) hopcroft_finals <-> (exists q, exists rest, L.nth_error hopcroft_blocks i = Some (q :: rest) /\ output M q = Some tag).
 Proof.
   unfold hopcroft_finals. cbv beta zeta delta [B.dollar]. rewrite L.in_mapMaybe_iff. split.
   - intros ([j [ | q rest]] & IN & EQ); simpl in EQ; [discriminate | ].
@@ -4268,7 +4268,7 @@ Theorem hopcroft_equivalence_classes (x : Q) (y : Q)
   (COMPLETE_ALPHABET : forall c, L.In c alphabet)
   (IN_X : L.In x (reachable_states M alphabet))
   (IN_Y : L.In y (reachable_states M alphabet))
-  : hopcroft_encode x = hopcroft_encode y <-> forall cs, output M (run M cs x) = output M (run M cs y).
+  : hopcroft_encode x = hopcroft_encode y <-> (forall cs, output M (run M cs x) = output M (run M cs y)).
 Proof.
   rewrite hopcroft_encode_related by eauto. split.
   - intros RELATED cs. now eapply hopcroft_blocks_equivalent.
@@ -4697,7 +4697,7 @@ Definition _kleene_union (es : list (regex Sigma)) : regex Sigma :=
   _union_regex_list (_union_regex_trim (_regex_distinct (L.flat_map _union_regex_parts es) [])).
 
 Lemma _kleene_union_spec (es : list (regex Sigma)) (cs : list Sigma)
-  : Re.in_regex eq cs (_kleene_union es) <-> exists e, L.In e es /\ Re.in_regex eq cs e.
+  : Re.in_regex eq cs (_kleene_union es) <-> (exists e, L.In e es /\ Re.in_regex eq cs e).
 Proof.
   unfold _kleene_union. rewrite _union_regex_list_spec, _union_regex_trim_spec. split.
   - intros (e & IN & LANG). rewrite _regex_distinct_spec in IN. destruct IN as [IN _].
@@ -4971,7 +4971,7 @@ Definition to_regex (tag : nat) : regex Sigma :=
 
 Lemma _to_regex_spec (cs : list Sigma) (tag : nat)
   (COMPLETE : forall c : Sigma, L.In c alphabet)
-  : Re.in_regex eq cs (to_regex tag) <-> exists q, L.In (q, tag) M.(tagged_finals) /\ path_through M M.(states) M.(start_state) cs q.
+  : Re.in_regex eq cs (to_regex tag) <-> (exists q, L.In (q, tag) M.(tagged_finals) /\ path_through M M.(states) M.(start_state) cs q).
 Proof.
   assert (COVERS : forall k : Q, L.In k M.(states) -> L.In k _kleene_states).
   { intros k IN. unfold _kleene_states. rewrite L.nodup_In. right. rewrite L.in_app_iff. now right. }
@@ -5293,7 +5293,7 @@ Inductive reaches (q : Q) : list Sigma -> Q -> Prop :=
   where "q0 ~~~[ cs ]~~> q" := (reaches q cs q0).
 
 Lemma reaches_iff_run (q : Q) (cs : list Sigma) (q0 : Q)
-  : reaches q cs q0 <-> L.In q0 M.(states) /\ LabeledTransition.run edge q0 cs q.
+  : reaches q cs q0 <-> (L.In q0 M.(states) /\ LabeledTransition.run edge q0 cs q).
 Proof.
   split.
   - intros PATH. induction PATH as [VALID | c q0 cs VALID REST [SOURCE PATH]].
@@ -5307,13 +5307,13 @@ Proof.
 Qed.
 
 Lemma reaches_nil_iff (q : Q) (q' : Q)
-  : reaches q' [] q <-> L.In q M.(states) /\ q = q'.
+  : reaches q' [] q <-> (L.In q M.(states) /\ q = q').
 Proof.
   rewrite reaches_iff_run, LabeledTransition.run_nil_iff. reflexivity.
 Qed.
 
 Lemma reaches_cons_iff (q : Q) (c : Sigma) (cs : list Sigma) (q0 : Q)
-  : reaches q (c :: cs) q0 <-> L.In q0 M.(states) /\ reaches q cs (M.(transition) q0 c).
+  : reaches q (c :: cs) q0 <-> (L.In q0 M.(states) /\ reaches q cs (M.(transition) q0 c)).
 Proof.
   split.
   - intros PATH. now inv PATH.
@@ -5347,7 +5347,7 @@ Proof.
 Qed.
 
 Lemma reaches_app (q : Q) (xs : list Sigma) (ys : list Sigma) (q0 : Q)
-  : reaches q (xs ++ ys) q0 <-> exists q1, reaches q1 xs q0 /\ reaches q ys q1.
+  : reaches q (xs ++ ys) q0 <-> (exists q1, reaches q1 xs q0 /\ reaches q ys q1).
 Proof.
   rewrite reaches_iff_run, LabeledTransition.run_app_iff. split.
   - intros (SOURCE & q' & PREFIX & SUFFIX). exists q'. split.
@@ -6018,7 +6018,7 @@ Theorem construct_reduction_context (q : nat) (cs : list Sigma) (A : N_aug N) (r
   (PATH : construct.(start_state) ~~~[ cs ]~~>*( construct ) q)
   (PRODUCTION : L.In (A, rhs) (production_rules (G_aug G)))
   (SOURCE : A ≠ start_symbol')
-  : L.In (inl A, rhs) (construct.(reduce) q) <-> exists alpha, exists z, cs = alpha ++ rhs /\ L.Forall (fun X => L.In X (vocabulary (G_aug G))) alpha /\ L.Forall (fun c => L.In c (terminal_symbols (G_aug G))) z /\ rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z).
+  : L.In (inl A, rhs) (construct.(reduce) q) <-> (exists alpha, exists z, cs = alpha ++ rhs /\ L.Forall (fun X => L.In X (vocabulary (G_aug G))) alpha /\ L.Forall (fun c => L.In c (terminal_symbols (G_aug G))) z /\ rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: map inr z)).
 Proof.
   split; [eapply construct_reduction_sound; eauto | ].
   intros (alpha & z & EQ & ALPHA & Z & DERIVES).
@@ -6422,7 +6422,7 @@ Context {N : Type} {T : Type} {Q : Type} (G : CFG.t N T) (M : LR0.LR0Automaton G
 
 Theorem nullable_read_path (q : Q) (t : T_aug T)
   (SOURCE : L.In q M.(LR0.states))
-  : nullable_read G M q t <-> exists gamma, exists q', L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma /\ isNullable G gamma /\ LR0.reaches M q' gamma q /\ L.In t (terminal_symbols (G_aug G)) /\ L.In (M.(LR0.transition) q' (inr t)) M.(LR0.states).
+  : nullable_read G M q t <-> (exists gamma, exists q', L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma /\ isNullable G gamma /\ LR0.reaches M q' gamma q /\ L.In t (terminal_symbols (G_aug G)) /\ L.In (M.(LR0.transition) q' (inr t)) M.(LR0.states)).
 Proof.
   split.
   - intros READ. revert SOURCE. induction READ as [q t TERMINAL TARGET | q t A TRANSITION NULL READ IH]; intros SOURCE.
@@ -6818,7 +6818,7 @@ Proof.
 Qed.
 
 Lemma numbered_occurrences_spec (i : nat) (beta : list Sigma) (i' : nat)
-  : L.In (i, (beta, i')) numbered_occurrences <-> exists A, exists A', L.nth_error nonterminals i = Some A /\ list_index A' nonterminals = Some i' /\ L.In (A, beta, A') (Nullable.occurrences G).
+  : L.In (i, (beta, i')) numbered_occurrences <-> (exists A, exists A', L.nth_error nonterminals i = Some A /\ list_index A' nonterminals = Some i' /\ L.In (A, beta, A') (Nullable.occurrences G)).
 Proof.
   unfold numbered_occurrences, numbered_occurrences_of, B.dollar. rewrite L.in_mapMaybe_iff. split.
   - intros ([[A beta'] A'] & OCCURRENCE & OBS).
@@ -6968,7 +6968,7 @@ Proof.
   split.
   - intros node IN i. assert (NODE : L.In node (FSet.data (FS.fromList transition_nodes))) by now rewrite FS.in_fromList_eq_iff.
     pose proof (FIXED node NODE i) as FIXED'. unfold E.In in FIXED'. unnw. rewrite read_seeds_spec in FIXED'.
-    change (L.In i (FSet.data (read_sets node)) <-> L.In node transition_nodes /\ L.In i (direct_read node) \/ (exists next, L.In i (FSet.data (read_sets next)) /\ L.In next (reads_dependencies node))) in FIXED'.
+    change (L.In i (FSet.data (read_sets node)) <-> (L.In node transition_nodes /\ L.In i (direct_read node) \/ (exists next, L.In i (FSet.data (read_sets next)) /\ L.In next (reads_dependencies node)))) in FIXED'.
     rewrite FIXED'. split.
     + intros [[_ SEED] | (next & LOOK & EDGE)]; eauto.
     + intros [SEED | (next & EDGE & LOOK)]; eauto.
@@ -6989,11 +6989,11 @@ Proof.
   split.
   - intros node IN i. assert (NODE : L.In node (FSet.data (FS.fromList transition_nodes))) by now rewrite FS.in_fromList_eq_iff.
     pose proof (FIXED node NODE i) as FIXED'. unfold E.In in FIXED'. unnw.
-    change (L.In i (FSet.data (follow_sets node)) <-> L.In i (FSet.data (read_sets node)) \/ (exists next, L.In i (FSet.data (follow_sets next)) /\ L.In next (includes_dependencies node))) in FIXED'.
+    change (L.In i (FSet.data (follow_sets node)) <-> (L.In i (FSet.data (read_sets node)) \/ (exists next, L.In i (FSet.data (follow_sets next)) /\ L.In next (includes_dependencies node)))) in FIXED'.
     rewrite FIXED'. split; intros [SEED | (next & LEFT & RIGHT)]; eauto.
   - intros F EQ node IN i LOOKAHEAD. eapply LEAST; [ | now rewrite FS.in_fromList_eq_iff | exact LOOKAHEAD].
     intros next NODE j. rewrite FS.in_fromList_eq_iff in NODE. unfold E.In. unnw.
-    change (F next j <-> L.In j (FSet.data (read_sets next)) \/ (exists source, F source j /\ L.In source (includes_dependencies next))).
+    change (F next j <-> (L.In j (FSet.data (read_sets next)) \/ (exists source, F source j /\ L.In source (includes_dependencies next)))).
     rewrite EQ by exact NODE. split; intros [SEED | (source & LEFT & RIGHT)]; eauto.
 Qed.
 
@@ -7008,7 +7008,7 @@ Qed.
 Lemma lookahead_table_of_spec {A : Type} {A_isPoset : isPoset A} {HsOrd_A : HsOrd A} (follow : Node -> fset A) (lookback : nat -> Production -> list Node) (q : nat) (r : nat) (i : A)
   : L.In i (FSet.data (FPM.lookup_set (lookahead_table_of follow lookback) (q, r))) <-> (L.In q M.(LR0.states) /\ L.In r (reduction_indices q) /\ exists rho, L.nth_error (production_rules (G_aug G)) r = Some rho /\ exists node, L.In node (lookback q rho) /\ L.In i (FSet.data (follow node))).
 Proof.
-  assert (CELL : forall q', forall rho, L.In i (FSet.data (lookahead_set follow lookback q' rho)) <-> exists node, L.In node (lookback q' rho) /\ L.In i (FSet.data (follow node))).
+  assert (CELL : forall q', forall rho, L.In i (FSet.data (lookahead_set follow lookback q' rho)) <-> (exists node, L.In node (lookback q' rho) /\ L.In i (FSet.data (follow node)))).
   { intros q' rho. unfold lookahead_set. generalize (lookback q' rho) as nodes.
     intros nodes. induction nodes as [ | node nodes IH]; cbn [L.fold_right].
     - rewrite FS.in_empty_eq_iff. split; [contradiction | intros (node & [] & _)].
@@ -7320,7 +7320,7 @@ Proof.
 Qed.
 
 Lemma includes_context_paths (target : Transition) (source : Transition)
-  : includes_context G M target source <-> nonterminal_transition G M target /\ nonterminal_transition G M source /\ exists beta, exists gamma, LR0.reaches M (fst target) beta (fst source) /\ L.In (snd source, beta ++ inl (snd target) :: gamma) (production_rules (G_aug G)) /\ isNullable G gamma.
+  : includes_context G M target source <-> (nonterminal_transition G M target /\ nonterminal_transition G M source /\ exists beta, exists gamma, LR0.reaches M (fst target) beta (fst source) /\ L.In (snd source, beta ++ inl (snd target) :: gamma) (production_rules (G_aug G)) /\ isNullable G gamma).
 Proof.
   split.
   - intros [beta gamma TARGET SOURCE PATH RULE NULL].
@@ -7333,7 +7333,7 @@ Proof.
 Qed.
 
 Lemma reduction_context_paths (q : nat) (A : N_aug N) (rhs : list Sigma) (t : T_aug T)
-  : reduction_context G M q A rhs t <-> L.In q M.(LR0.states) /\ L.In (inl A, rhs) (M.(LR0.reduce) q) /\ L.In (A, rhs) (production_rules (G_aug G)) /\ exists p, nonterminal_transition G M (p, A) /\ LR0.reaches M q rhs p /\ follow_context G M (p, A) t.
+  : reduction_context G M q A rhs t <-> (L.In q M.(LR0.states) /\ L.In (inl A, rhs) (M.(LR0.reduce) q) /\ L.In (A, rhs) (production_rules (G_aug G)) /\ exists p, nonterminal_transition G M (p, A) /\ LR0.reaches M q rhs p /\ follow_context G M (p, A) t).
 Proof.
   split.
   - intros [p STATE REDUCE RULE TRANSITION PATH FOLLOW].
@@ -7685,7 +7685,7 @@ Theorem construct_can_reduce_grammar_iff (q : nat) (t : T_aug T) (A : N_aug N) (
   (PRODUCTIVE : isAllProductive G)
   (PRODUCTION : L.In (A, rhs) (production_rules (G_aug G)))
   (SOURCE : A ≠ start_symbol')
-  : can_reduce G construct q t A rhs <-> exists alpha, exists z, L.Forall (fun X => L.In X (vocabulary (G_aug G))) alpha /\ L.Forall (fun c => L.In c (terminal_symbols (G_aug G))) (t :: z) /\ LR0.reaches M q (alpha ++ rhs) M.(LR0.start_state) /\ rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: inr t :: map inr z).
+  : can_reduce G construct q t A rhs <-> (exists alpha, exists z, L.Forall (fun X => L.In X (vocabulary (G_aug G))) alpha /\ L.Forall (fun c => L.In c (terminal_symbols (G_aug G))) (t :: z) /\ LR0.reaches M q (alpha ++ rhs) M.(LR0.start_state) /\ rtc (rm_derive G) [inl start_symbol'] (alpha ++ inl A :: inr t :: map inr z)).
 Proof.
   split.
   - intros REDUCE. eapply construct_can_reduce_sound; eauto.
@@ -7832,7 +7832,7 @@ Proof.
 Qed.
 
 Lemma item_states_iff (I : list Item)
-  : L.In I (FSet.data item_states) <-> exists gamma, L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma /\ goto_word gamma = I.
+  : L.In I (FSet.data item_states) <-> (exists gamma, L.Forall (fun X => L.In X (vocabulary (G_aug G))) gamma /\ goto_word gamma = I).
 Proof.
   pose proof (ItemCollection.item_states_spec _ _ (vocabulary (G_aug G)) _ goto_isItemSet initial_isItemSet I) as REACH.
   unfold item_states, item_discovery. rewrite REACH. clear REACH. split.
@@ -7914,7 +7914,7 @@ Qed.
 Lemma state_iff (gamma : list Sigma)
   (GOOD : isCFG G)
   (PRODUCTIVE : isAllProductive G)
-  : state gamma ≠ 0 <-> exists i, LR0Item.valid_prefix G gamma i.
+  : state gamma ≠ 0 <-> (exists i, LR0Item.valid_prefix G gamma i).
 Proof.
   split.
   - intros NONZERO. unfold state in NONZERO. destruct (goto_word gamma) as [ | [i t] I] eqn: EQ.
@@ -7963,7 +7963,7 @@ Qed.
 Lemma state_step (gamma : list Sigma) (X : Sigma)
   (GOOD : isCFG G)
   (PRODUCTIVE : isAllProductive G)
-  : move (state gamma) X ≠ 0 <-> exists i, LR0Item.valid_prefix G gamma i /\ LR0Item.next G i = Some X.
+  : move (state gamma) X ≠ 0 <-> (exists i, LR0Item.valid_prefix G gamma i /\ LR0Item.next G i = Some X).
 Proof.
   rewrite state_snoc, state_iff by assumption. split.
   - intros (j & PREFIX). rewrite <- LR0Item.goto_word_valid_prefix_iff in PREFIX by assumption.
@@ -8062,7 +8062,7 @@ Lemma reaches_state (gamma : list Sigma) (q : nat)
   : LR0.reaches machine q gamma machine.(LR0.start_state) <-> (state gamma = q /\ q ≠ 0).
 Proof.
   revert q. induction gamma as [ | X gamma IH] using L.rev_ind; intros q.
-  - rewrite LR0.reaches_nil_iff. change (L.In (state []) machine.(LR0.states) /\ state [] = q <-> state [] = q /\ q ≠ 0).
+  - rewrite LR0.reaches_nil_iff. change (L.In (state []) machine.(LR0.states) /\ state [] = q <-> (state [] = q /\ q ≠ 0)).
     assert (VALID : L.In (state []) machine.(LR0.states)).
     { eapply live with (p := ((0, 0), EOF)); [exact GOOD | exact PRODUCTIVE | ].
       unfold goto_word. rewrite LR1Item.goto_word_valid_iff by assumption. eapply LR1Item.initial_valid_prefix.
@@ -8084,7 +8084,7 @@ Qed.
 Theorem construct_can_reduce_iff (q : nat) (t : T_aug T) (A : N_aug N) (omega : list Sigma)
   (GOOD : isCFG G)
   (PRODUCTIVE : isAllProductive G)
-  : LALR1.can_reduce G construct q t A omega <-> exists gamma, LR0.reaches machine q gamma machine.(LR0.start_state) /\ lr1_reduction G gamma t A omega.
+  : LALR1.can_reduce G construct q t A omega <-> (exists gamma, LR0.reaches machine q gamma machine.(LR0.start_state) /\ lr1_reduction G gamma t A omega).
 Proof.
   split.
   - intros [[VALID REDUCE] LOOK]. obtain (gamma & SYMBOLS & EQ) with VALID by reachable.
@@ -8485,7 +8485,7 @@ Proof.
 Qed.
 
 Theorem head_reachable_iff (q : Q) (X : Sigma) (q' : Q) (X' : Sigma)
-  : rtc head_step (q, X) (q', X') <-> exists omega, rtc step (q, [X]) (q', X' :: omega).
+  : rtc head_step (q, X) (q', X') <-> (exists omega, rtc step (q, [X]) (q', X' :: omega)).
 Proof.
   split.
   - intros PATH. obtain (omega & STEPS) with PATH by head_steps_path.
@@ -9072,7 +9072,7 @@ Proof.
 Qed.
 
 Lemma ends_at_spec (head : Head) (result : option State)
-  : ends_at head result = true <-> exists omega, result = Some (fst head, snd head :: omega).
+  : ends_at head result = true <-> (exists omega, result = Some (fst head, snd head :: omega)).
 Proof.
   destruct head as [q X], result as [[q' [ | X' omega]] | ]; simpl.
   - split; [discriminate | ]. intros (omega & EQ). discriminate.
@@ -9083,7 +9083,7 @@ Proof.
 Qed.
 
 Lemma check_spec (initial : Head) (head : Head) (cert : t)
-  : check initial head cert = true <-> cert.(loop) ≠ [] /\ ends_at head (replay cert.(stem) (fst initial, [snd initial])) = true /\ ends_at head (replay cert.(loop) (fst head, [snd head])) = true.
+  : check initial head cert = true <-> (cert.(loop) ≠ [] /\ ends_at head (replay cert.(stem) (fst initial, [snd initial])) = true /\ ends_at head (replay cert.(loop) (fst head, [snd head])) = true).
 Proof.
   unfold check. destruct cert as [stem [ | i loop]]; cbn [L.null PushdownCertificate.loop PushdownCertificate.stem].
   - split; [discriminate | ]. intros [NONEMPTY _]. contradiction.
@@ -9201,7 +9201,7 @@ Definition successors : Entry -> list Entry :=
   HACK $ fun indexed => fun '(state, back) => L.mapMaybe (fun '(i, rho) => fmap (fun state' => (state', i :: back)) (apply_rule rho state)) indexed.
 
 Lemma successors_spec (state : State) (back : list nat) (entry : Entry)
-  : L.In entry (successors (state, back)) <-> exists i, exists state', transition rules i state = Some state' /\ entry = (state', i :: back).
+  : L.In entry (successors (state, back)) <-> (exists i, exists state', transition rules i state = Some state' /\ entry = (state', i :: back)).
 Proof.
   unfold successors, B.dollar. rewrite L.in_mapMaybe_iff. split.
   - intros ([i rho] & INDEX & FOUND). rewrite in_combine_seq in INDEX.
@@ -9972,7 +9972,7 @@ Proof.
 Qed.
 
 Lemma fresh_spec (st : state) (d : node) (fact : Fact)
-  : fresh index st d = Some fact <-> infer_node index st.(conclusions) d = Some fact /\ ~ L.In fact st.(known).
+  : fresh index st d = Some fact <-> (infer_node index st.(conclusions) d = Some fact /\ ~ L.In fact st.(known)).
 Proof.
   unfold fresh. destruct (infer_node index st.(conclusions) d) as [fact' | ]; simpl; [ | split; [discriminate | intuition discriminate]].
   destruct (L.in_dec (fun x => fun y => B.decide (x = y)) fact' st.(known)) as [KNOWN | ABSENT].
@@ -10422,7 +10422,7 @@ Proof.
 Qed.
 
 Theorem bounded_check_heads_iff (initial : Head) (head : Head)
-  : (exists cert, check rules initial head cert = true /\ records cert <= record_bound rules initial head) <-> rtc (Pushdown.head_step rules) initial head /\ positive_steps (Pushdown.head_step rules) head head.
+  : (exists cert, check rules initial head cert = true /\ records cert <= record_bound rules initial head) <-> (rtc (Pushdown.head_step rules) initial head /\ positive_steps (Pushdown.head_step rules) head head).
 Proof.
   split.
   - intros (cert & CHECK & _). obtain OLD with CHECK by check_expand. exact (PushdownCertificate.check_heads rules initial head _ OLD).
@@ -10431,13 +10431,13 @@ Proof.
 Qed.
 
 Corollary bounded_check_iff (initial : Head) (head : Head)
-  : (exists cert, check rules initial head cert = true /\ records cert <= record_bound rules initial head) <-> exists cert, PushdownCertificate.check rules initial head cert = true.
+  : (exists cert, check rules initial head cert = true /\ records cert <= record_bound rules initial head) <-> (exists cert, PushdownCertificate.check rules initial head cert = true).
 Proof.
   now rewrite bounded_check_heads_iff, PushdownCertificate.check_heads_iff.
 Qed.
 
 Theorem issue_iff (initial : Head) (head : Head)
-  : (exists cert, issue initial head = Some cert) <-> exists old, PushdownCertificate.check rules initial head old = true.
+  : (exists cert, issue initial head = Some cert) <-> (exists old, PushdownCertificate.check rules initial head old = true).
 Proof.
   rewrite <- bounded_check_iff. split.
   - intros (cert & ISSUED). exists cert. now apply issue_sound.
@@ -10578,7 +10578,7 @@ Proof.
   destruct head. split; [eapply answers_sound | eapply answers_complete].
 Qed.
 Variable query : Q * Sigma -> list (rule Q Sigma).
-Hypothesis QUERY : forall head, forall rho, L.In rho (query head) <-> L.In rho rules /\ rule_source rho = head.
+Hypothesis QUERY : forall head, forall rho, L.In rho (query head) <-> (L.In rho rules /\ rule_source rho = head).
 Lemma query_instructions (head : Q * Sigma) (rho : instruction Q Sigma)
   : L.In rho (map instruction_of_rule (query head)) <-> L.In (rule_of_instruction head rho) rules.
 Proof.
@@ -10789,7 +10789,7 @@ Definition roots : list (Q * Sigma) :=
   end.
 
 Variable rules : list (rule Q Sigma).
-Hypothesis HEAD_RULES : forall rho, L.In rho head_rules <-> L.In rho rules /\ match rho with Pop _ _ _ => False | _ => True end.
+Hypothesis HEAD_RULES : forall rho, L.In rho head_rules <-> (L.In rho rules /\ match rho with Pop _ _ _ => False | _ => True end).
 
 Lemma root_push (q : Q) (X : Sigma) (q' : Q) (Y : Sigma) (Y' : Sigma)
   (RULE : L.In (Push q X q' Y Y') rules)
@@ -10989,11 +10989,11 @@ Definition progress (state : State) : (N -> N -> option N -> Prop) * list task :
   (present state, state.(pending)).
 
 Lemma known_add (head : Head) (q : N) (table : known_table) (head' : Head) (q' : N)
-  : NSet.mem q' (known_row (add_known head q table) head') = true <-> (head' = head /\ q' = q) \/ NSet.mem q' (known_row table head') = true.
+  : NSet.mem q' (known_row (add_known head q table) head') = true <-> ((head' = head /\ q' = q) \/ NSet.mem q' (known_row table head') = true).
 Proof.
   unfold add_known, known_row. destruct (pair_hasEqdec N.eq_dec N.eq_dec head' head) as [-> | NE].
   - rewrite HMap.lookup_insert_eq.
-    change (NSet.mem q' (NSet.add q (known_row table head)) = true <-> (head = head /\ q' = q) \/ NSet.mem q' (known_row table head) = true).
+    change (NSet.mem q' (NSet.add q (known_row table head)) = true <-> ((head = head /\ q' = q) \/ NSet.mem q' (known_row table head) = true)).
     rewrite NSet.mem_add. tauto.
   - rewrite HMap.lookup_insert_ne by exact NE. tauto.
 Qed.
@@ -11117,29 +11117,29 @@ Proof.
 Qed.
 
 Lemma destinations_add (known : HMap.t NSet.t) (head : Head) (q : Q) (head' : Head) (q' : Q)
-  : L.In q' (destinations (add_known head q known) head') <-> (head' = head /\ q' = q) \/ L.In q' (destinations known head').
+  : L.In q' (destinations (add_known head q known) head') <-> ((head' = head /\ q' = q) \/ L.In q' (destinations known head')).
 Proof.
   unfold destinations, add_known, known_row.
   destruct (pair_hasEqdec N.eq_dec N.eq_dec head' head) as [-> | NE].
   - rewrite HMap.lookup_insert_eq.
-    change (L.In q' (NSet.elements (NSet.add q (known_row known head))) <-> (head = head /\ q' = q) \/ L.In q' (NSet.elements (known_row known head))).
+    change (L.In q' (NSet.elements (NSet.add q (known_row known head))) <-> ((head = head /\ q' = q) \/ L.In q' (NSet.elements (known_row known head)))).
     rewrite NSet.in_add_iff. tauto.
   - rewrite HMap.lookup_insert_ne by exact NE. tauto.
 Qed.
 
 Lemma parents_add (waiting : HMap.t HSet.t) (head : Head) (parent : Head) (head' : Head) (parent' : Head)
-  : L.In parent' (parents (HMap.insert head (HSet.add parent (waiting_row waiting head)) waiting) head') <-> (head' = head /\ parent' = parent) \/ L.In parent' (parents waiting head').
+  : L.In parent' (parents (HMap.insert head (HSet.add parent (waiting_row waiting head)) waiting) head') <-> ((head' = head /\ parent' = parent) \/ L.In parent' (parents waiting head')).
 Proof.
   unfold parents, waiting_row.
   destruct (pair_hasEqdec N.eq_dec N.eq_dec head' head) as [-> | NE].
   - rewrite HMap.lookup_insert_eq.
-    change (L.In parent' (HSet.elements (HSet.add parent (waiting_row waiting head))) <-> (head = head /\ parent' = parent) \/ L.In parent' (HSet.elements (waiting_row waiting head))).
+    change (L.In parent' (HSet.elements (HSet.add parent (waiting_row waiting head))) <-> ((head = head /\ parent' = parent) \/ L.In parent' (HSet.elements (waiting_row waiting head)))).
     rewrite HSet.in_add_iff. tauto.
   - rewrite HMap.lookup_insert_ne by exact NE. tauto.
 Qed.
 
 Lemma callers_insert (calling : HMap.t (list (Head * N))) (head : Head) (parent : Head) (Y : Sigma) (head' : Head) (parent' : Head) (Y' : Sigma)
-  : L.In (parent', Y') (callers (HMap.insert head ((parent, Y) :: callers calling head) calling) head') <-> (head' = head /\ parent' = parent /\ Y' = Y) \/ L.In (parent', Y') (callers calling head').
+  : L.In (parent', Y') (callers (HMap.insert head ((parent, Y) :: callers calling head) calling) head') <-> ((head' = head /\ parent' = parent /\ Y' = Y) \/ L.In (parent', Y') (callers calling head')).
 Proof.
   unfold callers. destruct (pair_hasEqdec N.eq_dec N.eq_dec head' head) as [-> | NE].
   - rewrite HMap.lookup_insert_eq. simpl. intuition congruence.
@@ -12142,7 +12142,7 @@ Definition rule_rows : HMap.t (list (rule N N)) :=
   L.fold_left add_rule head_rules HMap.empty.
 
 Lemma add_rule_spec (rows : HMap.t (list (rule N N))) (rho : rule N N) (head : Head) (rho' : rule N N)
-  : L.In rho' (maybe [] id (HMap.lookup head (add_rule rows rho))) <-> (rho' = rho /\ rule_source rho = head) \/ L.In rho' (maybe [] id (HMap.lookup head rows)).
+  : L.In rho' (maybe [] id (HMap.lookup head (add_rule rows rho))) <-> ((rho' = rho /\ rule_source rho = head) \/ L.In rho' (maybe [] id (HMap.lookup head rows))).
 Proof.
   unfold add_rule. destruct (pair_hasEqdec N.eq_dec N.eq_dec head (rule_source rho)) as [-> | NE].
   - rewrite HMap.lookup_insert_eq. simpl. intuition congruence.
@@ -12150,7 +12150,7 @@ Proof.
 Qed.
 
 Lemma fold_rule_spec (rhos : list (rule N N)) (rows : HMap.t (list (rule N N))) (head : Head) (rho : rule N N)
-  : L.In rho (maybe [] id (HMap.lookup head (L.fold_left add_rule rhos rows))) <-> (L.In rho rhos /\ rule_source rho = head) \/ L.In rho (maybe [] id (HMap.lookup head rows)).
+  : L.In rho (maybe [] id (HMap.lookup head (L.fold_left add_rule rhos rows))) <-> ((L.In rho rhos /\ rule_source rho = head) \/ L.In rho (maybe [] id (HMap.lookup head rows))).
 Proof.
   revert rows. induction rhos as [ | rho' rhos IH]; intros rows; simpl; [tauto | ].
   rewrite IH, add_rule_spec. intuition congruence.
@@ -12189,7 +12189,7 @@ Definition head_cycle : option Head :=
   BinaryFiniteDigraph.cycle (fst graph') (snd graph') (fst graph').
 
 Variable rules : list (rule N N).
-Hypothesis HEAD_RULES : forall rho, L.In rho head_rules <-> L.In rho rules /\ match rho with Pop _ _ _ => False | _ => True end.
+Hypothesis HEAD_RULES : forall rho, L.In rho head_rules <-> (L.In rho rules /\ match rho with Pop _ _ _ => False | _ => True end).
 Hypothesis SUMMARY : forall q, forall X, forall q', forall Y, forall Y', L.In (Push q X q' Y Y') rules -> forall q'', L.In q'' (summary (q', Y)) <-> pops rules q' Y q''.
 
 Lemma head_step_source (head : Head) (head' : Head)
@@ -12204,7 +12204,7 @@ Proof.
 Qed.
 
 Corollary rule_rows_spec (head : Head) (rho : rule N N)
-  : L.In rho (maybe [] id (HMap.lookup head rule_rows)) <-> L.In rho head_rules /\ rule_source rho = head.
+  : L.In rho (maybe [] id (HMap.lookup head rule_rows)) <-> (L.In rho head_rules /\ rule_source rho = head).
 Proof.
   unfold rule_rows. rewrite fold_rule_spec, HMap.lookup_empty. simpl. tauto.
 Qed.
@@ -12383,7 +12383,7 @@ Definition head_cycle : option Head :=
   BinarySummaryDigraph.head_cycle head_rules (BinaryDemand.destinations table).
 
 Variable rules : list (rule N N).
-Hypothesis HEAD_RULES : forall rho, L.In rho head_rules <-> L.In rho rules /\ match rho with Pop _ _ _ => False | _ => True end.
+Hypothesis HEAD_RULES : forall rho, L.In rho head_rules <-> (L.In rho rules /\ match rho with Pop _ _ _ => False | _ => True end).
 Hypothesis ORACLE : forall head, forall rho, L.In rho (oracle head) <-> L.In (DemandCorrespondence.rule_of_instruction head rho) rules.
 Hypothesis BOUNDED : forall head, inside head = true -> forall rho, L.In rho (oracle head) -> DemandFacts.bounded_instruction inside target rho.
 Hypothesis ROOTS : forall head, L.In head (DemandPushdown.roots head_rules) -> inside head = true.
@@ -12595,7 +12595,7 @@ Qed.
 End BOUNDS.
 
 Lemma derivative_spec {Sigma : Type} {EQ_DEC : hasEqDec Sigma} (c : Sigma) (e : regex Sigma) (cs : list Sigma)
-  : Re.in_regex eq (c :: cs) e <-> exists e', L.In e' (derivative c e) /\ Re.in_regex eq cs e'.
+  : Re.in_regex eq (c :: cs) e <-> (exists e', L.In e' (derivative c e) /\ Re.in_regex eq cs e').
 Proof.
   split.
   - intros ACCEPT. exact (_derivative_accepts _ _ ACCEPT c cs eq_refl).
@@ -12801,9 +12801,9 @@ Proof.
 Qed.
 
 Lemma _star_image (e : regex Sigma) (next : Q -> list Q) (q : Q) (q' : Q)
-  (NEXT : forall q : Q, forall q' : Q, L.In q states -> (L.In q' (next q) <-> exists cs, Re.in_regex eq cs e /\ L.fold_left delta cs q = q'))
+  (NEXT : forall q : Q, forall q' : Q, L.In q states -> (L.In q' (next q) <-> (exists cs, Re.in_regex eq cs e /\ L.fold_left delta cs q = q')))
   (IN : L.In q states)
-  : rtc (fun x => fun y => L.In y (next x) /\ L.In y states) q q' <-> exists cs, Re.in_regex eq cs (Re.Star e) /\ L.fold_left delta cs q = q'.
+  : rtc (fun x => fun y => L.In y (next x) /\ L.In y states) q q' <-> (exists cs, Re.in_regex eq cs (Re.Star e) /\ L.fold_left delta cs q = q').
 Proof.
   split.
   - intros PATH. induction PATH as [ | q' q'' INIT IH (EDGE & IN')].
@@ -12823,7 +12823,7 @@ Qed.
 
 Theorem post_spec (e : regex Sigma) (qs : list Q) (q' : Q)
   (INSIDE : L.incl qs states)
-  : L.In q' (post e qs) <-> exists q, exists cs, L.In q qs /\ Re.in_regex eq cs e /\ L.fold_left delta cs q = q'.
+  : L.In q' (post e qs) <-> (exists q, exists cs, L.In q qs /\ Re.in_regex eq cs e /\ L.fold_left delta cs q = q').
 Proof.
   revert qs q' INSIDE. induction e as [ | | c | e IH e' IH' | e IH e' IH' | e IH]; intros qs q' INSIDE; simpl.
   - split; [contradiction | ]. intros (q & cs & IN & MATCH & RUN). inv MATCH.
@@ -12848,7 +12848,7 @@ Proof.
       destruct MATCH as (cs' & cs'' & -> & MATCH & MATCH'). rewrite L.fold_left_app in RUN.
       exists (L.fold_left delta cs' q), cs''. splits; [ | exact MATCH' | exact RUN].
       rewrite IH by exact INSIDE. now exists q, cs'.
-  - assert (NEXT : forall q : Q, forall q'' : Q, L.In q states -> (L.In q'' (post e [q]) <-> exists cs, Re.in_regex eq cs e /\ L.fold_left delta cs q = q'')).
+  - assert (NEXT : forall q : Q, forall q'' : Q, L.In q states -> (L.In q'' (post e [q]) <-> (exists cs, Re.in_regex eq cs e /\ L.fold_left delta cs q = q''))).
     { intros q q'' MEMBER. rewrite IH by now intros x [<- | []]. split.
       - intros (x & cs & [<- | []] & MATCH & RUN). now exists cs.
       - intros (cs & MATCH & RUN). exists q, cs. splits; [now left | exact MATCH | exact RUN].
@@ -13297,7 +13297,7 @@ Definition find : option (list Sigma) :=
   fmap (fun row => L.rev (snd row)) (L.find (fun row => final (fst row)) (LabeledSearch.table edges M.(start_state))).
 
 Lemma edge_spec (q : Q) (q' : Q) (c : Sigma)
-  : L.In (q', c, q) edges <-> L.In q M.(states) /\ L.In c alphabet /\ M.(transition) q c = q'.
+  : L.In (q', c, q) edges <-> (L.In q M.(states) /\ L.In c alphabet /\ M.(transition) q c = q').
 Proof.
   unfold edges. rewrite L.in_flat_map. split.
   - intros (q'' & IN & EDGE). rewrite L.in_map_iff in EDGE.

@@ -45,7 +45,7 @@ Definition Total (P : frm L_Z) (C : cmd) (Q : frm L_Z) : Prop :=
   forall rho, holds rho P -> TWp C (denote Q) rho.
 
 Lemma TWp_iff_termination_Wp (C : cmd) (X : ensemble state) (rho : state)
-  : TWp C X rho <-> Terminates C rho /\ rho \in Wp C X.
+  : TWp C X rho <-> (Terminates C rho /\ rho \in Wp C X).
 Proof.
   split.
   - intros [sigma RUN POST]. split; [now exists sigma | ].
@@ -74,7 +74,7 @@ Definition twp_nn_frm (C : cmd) (Q : frm L_Z) : frm L_Z :=
   Con_frm (term_nn_frm C) (wp_frm C Q).
 
 Corollary twp_nn_frm_spec (C : cmd) (Q : frm L_Z) (rho : state)
-  : holds rho (twp_nn_frm C Q) <-> (~ ~ Terminates C rho) /\ rho \in Wp C (denote Q).
+  : holds rho (twp_nn_frm C Q) <-> ((~ ~ Terminates C rho) /\ rho \in Wp C (denote Q)).
 Proof.
   unfold twp_nn_frm. now rewrite holds_con, term_nn_frm_spec, wp_frm_spec.
 Qed.
@@ -134,7 +134,7 @@ Proof.
 Qed.
 
 Theorem total_iff_partial_and_termination (P : frm L_Z) (C : cmd) (Q : frm L_Z)
-  : Total P C Q <-> hoare P C Q /\ (forall rho, holds rho P -> Terminates C rho).
+  : Total P C Q <-> (hoare P C Q /\ (forall rho, holds rho P -> Terminates C rho)).
 Proof.
   split.
   - intros TOTAL. split; [now apply total_implies_partial_hoare | ].
@@ -226,7 +226,7 @@ Definition halts_by (C : cmd) (rho : state) (n : nat) : bool :=
   maybe false (fun _ => true) (run_fuel n C rho).
 
 Theorem terminates_iff_search (C : cmd) (rho : state)
-  : Terminates C rho <-> exists n, halts_by C rho n = true.
+  : Terminates C rho <-> (exists n, halts_by C rho n = true).
 Proof.
   split.
   - intros [sigma RUN]. obtain (n & Hn) with RUN by run_fuel_complete.
@@ -1035,7 +1035,7 @@ Proof.
 Qed.
 
 Lemma total_vc_while_iff (P : frm L_Z) (b : bexp) (R : frm L_Z) (z : ivar) (A : tacmd) (Q : frm L_Z)
-  : total_vc_ok P (TAWhile b R z A) Q <-> ~ List.In z (observed (CWhile b (total_erase A)) Q) /\ (FolTheory.ofTheory T_Z ⊢ Imp_frm P (rank_entry R z)) /\ (FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_at R z 0) (Neg_frm (tr_bexp b))) /\ (FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_exit_pre R z b) Q) /\ total_vc_ok (rank_step_pre R z b) A R.
+  : total_vc_ok P (TAWhile b R z A) Q <-> (~ List.In z (observed (CWhile b (total_erase A)) Q) /\ (FolTheory.ofTheory T_Z ⊢ Imp_frm P (rank_entry R z)) /\ (FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_at R z 0) (Neg_frm (tr_bexp b))) /\ (FolTheory.ofTheory T_Z ⊢ Imp_frm (rank_exit_pre R z b) Q) /\ total_vc_ok (rank_step_pre R z b) A R).
 Proof.
   unfold total_vc_ok. simpl total_vc.
   destruct (in_dec ivar_hasEqDec z (observed (CWhile b (total_erase A)) Q)) as [IN | OUT].
@@ -1045,7 +1045,7 @@ Proof.
 Qed.
 
 Corollary total_vc_phase_iff (P : frm L_Z) (b : bexp) (I : frm L_Z) (ts : list (trm L_Z)) (A : tacmd) (Q : frm L_Z)
-  : let zs := phase_ghosts b (total_erase A) I ts in total_vc_ok P (TAPhase b I ts A) Q <-> (FolTheory.ofTheory T_Z ⊢ Imp_frm P I) /\ (FolTheory.ofTheory T_Z ⊢ Imp_frm (Con_frm I (Neg_frm (tr_bexp b))) Q) /\ total_vc_ok (phase_pre b I zs ts) A (phase_post I zs ts).
+  : let zs := phase_ghosts b (total_erase A) I ts in total_vc_ok P (TAPhase b I ts A) Q <-> ((FolTheory.ofTheory T_Z ⊢ Imp_frm P I) /\ (FolTheory.ofTheory T_Z ⊢ Imp_frm (Con_frm I (Neg_frm (tr_bexp b))) Q) /\ total_vc_ok (phase_pre b I zs ts) A (phase_post I zs ts)).
 Proof.
   unfold total_vc_ok. simpl total_vc. now rewrite !List.Forall_cons_iff.
 Qed.
@@ -1235,7 +1235,7 @@ Proof.
 Qed.
 
 Theorem fhoare_iff_exists_total_annotation (P : frm L_Z) (C : cmd) (Q : frm L_Z)
-  : fhoare P C Q <-> exists A, total_erase A = C /\ Unsat (Neg_frm (total_vcgen P A Q)).
+  : fhoare P C Q <-> (exists A, total_erase A = C /\ Unsat (Neg_frm (total_vcgen P A Q))).
 Proof.
   split.
   - intros DER. exists (total_annotate C Q). split; [apply total_erase_annotate | ].

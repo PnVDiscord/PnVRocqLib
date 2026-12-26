@@ -343,7 +343,7 @@ Definition expected (TERMINATES : PGS.initial_termination P) (prefix : list T) (
   L.filter (fun t : T_aug T => probe (trial cp t) (trial_normal TERMINATES prefix cp REACHABLE t)).
 
 Corollary expected_exact_operational (TERMINATES : PGS.initial_termination P) (prefix : list T) (cp : checkpoint N T) (REACHABLE : checkpoint_reachable prefix cp) (alphabet : list (T_aug T)) (t : T_aug T)
-  : L.In t (expected TERMINATES prefix cp REACHABLE alphabet) <-> L.In t alphabet /\ expected_from (trial cp t).
+  : L.In t (expected TERMINATES prefix cp REACHABLE alphabet) <-> (L.In t alphabet /\ expected_from (trial cp t)).
 Proof.
   unfold expected. rewrite L.filter_In, probe_exact. reflexivity.
 Qed.

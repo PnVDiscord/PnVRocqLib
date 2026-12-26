@@ -138,7 +138,7 @@ Proof.
 Qed.
 
 Theorem T_Z_proves_iff (phi : frm L_Z)
-  : FolTheory.ofTheory T_Z ⊢ phi <-> forall rho : ivar -> Z, holds rho phi.
+  : FolTheory.ofTheory T_Z ⊢ phi <-> (forall rho : ivar -> Z, holds rho phi).
 Proof.
   split.
   - intros PROVE rho. exact (proves_sound_in_model Z_model holds_stable _ _ PROVE rho (models_Th Z_model rho)).

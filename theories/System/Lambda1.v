@@ -1120,7 +1120,7 @@ Proof.
 Qed.
 
 Lemma is_free_in_Lam_iff (z : name) (x : name) (ty : typ) (M : trm)
-  : is_free_in z (Lam_trm x ty M) = true <-> z <> x /\ is_free_in z M = true.
+  : is_free_in z (Lam_trm x ty M) = true <-> (z <> x /\ is_free_in z M = true).
 Proof.
   simpl. rewrite andb_true_iff, negb_true_iff. unfold eqb.
   destruct (B.decide (z = x)) as [EQ | NE]; split.
@@ -1249,7 +1249,7 @@ Proof.
 Qed.
 
 Lemma LookupProp_app (Psi : ctx) (Gamma : ctx) (x : name) (A : typ)
-  : LookupProp x A (Psi ++ Gamma) <-> LookupProp x A Psi \/ (~ In x (map fst Psi) /\ LookupProp x A Gamma).
+  : LookupProp x A (Psi ++ Gamma) <-> (LookupProp x A Psi \/ (~ In x (map fst Psi) /\ LookupProp x A Gamma)).
 Proof.
   induction Psi as [ | [x' A'] Psi IH]; simpl.
   - tauto.
@@ -1328,7 +1328,7 @@ Proof.
 Defined.
 
 Lemma lams_free (Psi : ctx) (M : trm) (x : name)
-  : is_free_in x (lams Psi M) = true <-> ~ In x (map fst Psi) /\ is_free_in x M = true.
+  : is_free_in x (lams Psi M) = true <-> (~ In x (map fst Psi) /\ is_free_in x M = true).
 Proof.
   induction Psi as [ | [x' A] Psi IH]; simpl.
   - tauto.

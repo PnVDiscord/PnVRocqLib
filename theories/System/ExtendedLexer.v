@@ -213,7 +213,7 @@ Proof.
 Qed.
 
 Corollary modal_scan_rejects (cs : list ascii)
-  : modal_scan r cs = None <-> forall ts, ~ lexes_modal rules [initial_mode] cs ts.
+  : modal_scan r cs = None <-> (forall ts, ~ lexes_modal rules [initial_mode] cs ts).
 Proof.
   setoid_rewrite <- modal_scan_correct. destruct (modal_scan r cs) as [ts | ].
   - split; [discriminate | ]. intros H. exfalso. now apply H with (ts := ts).
@@ -268,7 +268,7 @@ Qed.
 
 Corollary scan_rejects (rules : list Rule) (r : Runtime) (cs : list ascii)
   (PREPARED : prepare rules = Some r)
-  : scan r cs = None <-> forall ts, ~ lexes rules cs ts.
+  : scan r cs = None <-> (forall ts, ~ lexes rules cs ts).
 Proof.
   exact (PlainBackend.scan_rejects (L.map Rules.compile rules) r cs PREPARED).
 Qed.
@@ -343,7 +343,7 @@ Qed.
 
 Corollary scan_rejects (rules : list Rule) (r : Runtime) (cs : list ascii)
   (PREPARED : prepare rules = Some r)
-  : scan r cs = None <-> forall ts, ~ lexes rules cs ts.
+  : scan r cs = None <-> (forall ts, ~ lexes rules cs ts).
 Proof.
   exact (modal_scan_rejects rules r PREPARED cs).
 Qed.

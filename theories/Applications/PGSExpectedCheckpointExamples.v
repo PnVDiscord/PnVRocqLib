@@ -253,7 +253,7 @@ Proof.
 Qed.
 
 Lemma core_items (I : LR0Item.t)
-  : (LR0Item.valid_prefix G ac I <-> I = (5, 1) \/ I = (6, 1)) /\ (LR0Item.valid_prefix G bc I <-> I = (5, 1) \/ I = (6, 1)).
+  : (LR0Item.valid_prefix G ac I <-> (I = (5, 1) \/ I = (6, 1))) /\ (LR0Item.valid_prefix G bc I <-> (I = (5, 1) \/ I = (6, 1))).
 Proof.
   pose proof (LR0Item.goto_word_valid_prefix_iff G ac I grammar_well_formed grammar_productive) as AC.
   pose proof (LR0Item.goto_word_valid_prefix_iff G bc I grammar_well_formed grammar_productive) as BC.
@@ -356,7 +356,7 @@ Proof.
 Qed.
 
 Theorem language_prefix_ac (t : nat)
-  : PGSCheckpointViability.language_prefix G [0; 2; t] <-> t = 3 \/ t = 5.
+  : PGSCheckpointViability.language_prefix G [0; 2; t] <-> (t = 3 \/ t = 5).
 Proof.
   split.
   - intros [z WORD]. rewrite cfg_language_iff in WORD.

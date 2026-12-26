@@ -72,7 +72,7 @@ Definition closes (v : V) : nat -> V -> list V -> bool :=
     end.
 
 Lemma closes_spec (v : V) (n : nat) (v' : V) (vs : list V)
-  : closes v n v' vs = true <-> exists vs', length vs' <= n /\ NoDup vs' /\ (forall v'', L.In v'' vs' -> ~ L.In v'' vs) /\ L.Forall (adjacent G) (L.mk_edge_seq v' (vs' ++ [v])).
+  : closes v n v' vs = true <-> (exists vs', length vs' <= n /\ NoDup vs' /\ (forall v'', L.In v'' vs' -> ~ L.In v'' vs) /\ L.Forall (adjacent G) (L.mk_edge_seq v' (vs' ++ [v]))).
 Proof.
   revert v' vs. induction n as [ | n IH]; intros v' vs; simpl.
   - destruct (L.in_dec V_hasEqDec v (next v')) as [CLOSE | OPEN]; split; [ | reflexivity | discriminate | ].
@@ -393,7 +393,7 @@ Proof.
 Qed.
 
 Lemma run_cons_iff (v : V) (label : Sigma) (word : list Sigma) (v' : V)
-  : run v (label :: word) v' <-> exists v'' : V, edge v label v'' /\ run v'' word v'.
+  : run v (label :: word) v' <-> (exists v'' : V, edge v label v'' /\ run v'' word v').
 Proof.
   split.
   - intros PATH. inv PATH. eexists. split; eassumption.
@@ -409,7 +409,7 @@ Proof.
 Qed.
 
 Lemma run_app_iff (v : V) (word : list Sigma) (word' : list Sigma) (v' : V)
-  : run v (word ++ word') v' <-> exists v'' : V, run v word v'' /\ run v'' word' v'.
+  : run v (word ++ word') v' <-> (exists v'' : V, run v word v'' /\ run v'' word' v').
 Proof.
   split.
   - revert v. induction word as [ | label word IH]; intros v PATH; simpl in PATH.
@@ -584,7 +584,7 @@ Proof.
 Qed.
 
 Lemma weak_run_app_iff (v : V) (word : list Sigma) (word' : list Sigma) (v' : V)
-  : weak_run v (word ++ word') v' <-> exists v'' : V, weak_run v word v'' /\ weak_run v'' word' v'.
+  : weak_run v (word ++ word') v' <-> (exists v'' : V, weak_run v word v'' /\ weak_run v'' word' v').
 Proof.
   split.
   - intros PATH. remember (word ++ word') as word'' eqn: WORD. revert word word' WORD.
@@ -665,7 +665,7 @@ Variant observed_edge (v : V) (label' : option Sigma') (v' : V) : Prop :=
     : observed_edge v label' v'.
 
 Lemma weak_run_iff_run (v : V) (word : list Sigma') (v' : V)
-  : weak_run observed_edge v word v' <-> exists labels : list Sigma, run edge v labels v' /\ L.mapMaybe observe labels = word.
+  : weak_run observed_edge v word v' <-> (exists labels : list Sigma, run edge v labels v' /\ L.mapMaybe observe labels = word).
 Proof.
   split.
   - intros PATH. induction PATH as [v | v v' word v'' EDGE REST IH | v label' v' word v'' EDGE REST IH].
@@ -2358,7 +2358,7 @@ End REACHABLES_BY.
 Theorem ordered_reachables_correct (G : FiniteLabeledDigraph.t V L) (next : V -> list V) (seeds : list V) (v' : V)
   (NEXT : forall v : V, forall v' : V, L.In v (enum_vertices G) -> (L.In v' (next v) <-> (v, v') \in underlying G))
   (SEEDS : forall v : V, L.In v seeds -> L.In v (enum_vertices G))
-  : L.In v' (Worklist.ordered_finite_closure (enum_vertices G) next seeds) <-> exists v : V, L.In v seeds /\ reachable G v v'.
+  : L.In v' (Worklist.ordered_finite_closure (enum_vertices G) next seeds) <-> (exists v : V, L.In v seeds /\ reachable G v v').
 Proof.
   rewrite Worklist.ordered_finite_closure_eq. split.
   - eapply finite_closure_least with (P := fun v' : V => exists v : V, L.In v seeds /\ reachable G v v').
@@ -3955,7 +3955,7 @@ Definition closure (x : A) : list A :=
   FiniteSaturation.run domain expand [x].
 
 Lemma expand_spec (seen : list A) (x : A)
-  : L.In x (expand seen) <-> exists x', L.In x' seen /\ edge x' x.
+  : L.In x (expand seen) <-> (exists x', L.In x' seen /\ edge x' x).
 Proof.
   unfold expand, edge. rewrite L.in_concat. split.
   - intros (xs & MEMBER & EDGE). rewrite L.in_map_iff in MEMBER.
@@ -4082,7 +4082,7 @@ Definition bad : option A :=
   cycle_node domain live_next.
 
 Lemma live_spec (x : A)
-  : live x = true <-> frozen x = true /\ rtc (edge next) initial x.
+  : live x = true <-> (frozen x = true /\ rtc (edge next) initial x).
 Proof.
   unfold live, B.dollar. destruct (frozen x) eqn: FROZEN; simpl.
   - rewrite L.existsb_exists. split.
@@ -4094,7 +4094,7 @@ Proof.
 Qed.
 
 Lemma live_next_spec (x : A) (x' : A)
-  : L.In x' (live_next x) <-> live x = true /\ L.In x' (next x) /\ live x' = true.
+  : L.In x' (live_next x) <-> (live x = true /\ L.In x' (next x) /\ live x' = true).
 Proof.
   unfold live_next, B.dollar. destruct (live x); simpl.
   - rewrite L.filter_In. tauto.
@@ -4122,7 +4122,7 @@ Proof.
 Qed.
 
 Theorem bad_exists_iff
-  : (exists x, bad = Some x) <-> exists x, frozen x = true /\ rtc (edge next) initial x /\ positive_steps (edge live_next) x x.
+  : (exists x, bad = Some x) <-> (exists x, frozen x = true /\ rtc (edge next) initial x /\ positive_steps (edge live_next) x x).
 Proof.
   split.
   - intros (x & FOUND). exists x. now eapply bad_some.
@@ -4195,7 +4195,7 @@ Definition graph : Digraph.FiniteLabeledDigraph.t A unit :=
   {| Digraph.FiniteLabeledDigraph.enum_vertices := domain; Digraph.FiniteLabeledDigraph.labeled_edges := labels; Digraph.FiniteLabeledDigraph.vertex_closed := labels_closed |}.
 
 Lemma graph_edge (x : A) (label : unit) (x' : A)
-  : Digraph.edge graph x label x' <-> L.In x domain /\ edge next x x'.
+  : Digraph.edge graph x label x' <-> (L.In x domain /\ edge next x x').
 Proof.
   unfold Digraph.edge, Digraph.labeled_edges, graph, labels. simpl.
   destruct (L.in_dec A_hasEqDec x domain) as [SOURCE | SOURCE].
@@ -4337,7 +4337,7 @@ Proof.
 Qed.
 
 Lemma reachable_cycle_iff (initial : A) (x : A)
-  : rtc restricted initial x /\ positive_steps restricted x x <-> rtc R initial x /\ positive_steps R x x.
+  : rtc restricted initial x /\ positive_steps restricted x x <-> (rtc R initial x /\ positive_steps R x x).
 Proof.
   split.
   - intros [REACHED LOOP]. split; [now eapply reaches_original | now eapply positive_original].

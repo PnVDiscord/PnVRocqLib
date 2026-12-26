@@ -74,7 +74,7 @@ Definition bot_bodyb (p : frm L) : bool :=
   end.
 
 Lemma bot_bodyb_spec (p : frm L)
-  : bot_bodyb p = true <-> exists x, p = All_frm x (Eqn_frm (Var_trm x) (Var_trm x)).
+  : bot_bodyb p = true <-> (exists x, p = All_frm x (Eqn_frm (Var_trm x) (Var_trm x))).
 Proof.
   split.
   - destruct p as [ | | | | x [ | [y | | ] [z | | ] | | | ]]; try discriminate.
@@ -461,7 +461,7 @@ Section FEASIBILITY.
 Context (P : row -> Prop).
 
 Lemma feasible_app (bs : branches) (bs' : branches)
-  : feasible P (bs ++ bs') <-> feasible P bs \/ feasible P bs'.
+  : feasible P (bs ++ bs') <-> (feasible P bs \/ feasible P bs').
 Proof.
   split.
   - intros [rs IN SAT]. rewrite in_app_iff in IN. destruct IN as [IN | IN].
@@ -471,7 +471,7 @@ Proof.
 Qed.
 
 Lemma feasible_product (bs : branches) (bs' : branches)
-  : feasible P (product bs bs') <-> feasible P bs /\ feasible P bs'.
+  : feasible P (product bs bs') <-> (feasible P bs /\ feasible P bs').
 Proof.
   unfold product. split.
   - intros [rs IN SAT]. rewrite in_flat_map in IN. destruct IN as (rs' & IN & IN').
@@ -489,7 +489,7 @@ Proof.
 Qed.
 
 Lemma feasible_cons (rs : list row) (bs : branches)
-  : feasible P (rs :: bs) <-> Forall P rs \/ feasible P bs.
+  : feasible P (rs :: bs) <-> (Forall P rs \/ feasible P bs).
 Proof.
   split.
   - intros [rs' [<- | IN] SAT]; [now left | ]. right. now exists rs'.
@@ -930,7 +930,7 @@ Proof.
 Qed.
 
 Lemma eliminate_in (i : nat) (rs : list derived) (a : derived)
-  : In a (eliminate i rs) <-> In a rs /\ pivot i a = 0 \/ exists u, exists l, In u rs /\ 0 < pivot i u /\ In l rs /\ pivot i l < 0 /\ cancel i u l = Some a.
+  : In a (eliminate i rs) <-> (In a rs /\ pivot i a = 0 \/ exists u, exists l, In u rs /\ 0 < pivot i u /\ In l rs /\ pivot i l < 0 /\ cancel i u l = Some a).
 Proof.
   unfold eliminate. rewrite in_app_iff, filter_In, Z.eqb_eq, in_flat_map. split.
   - intros [IN | (u & UP & FOUND)]; [now left | ]. right.
@@ -1050,7 +1050,7 @@ Definition solves (vs : list Z) (rs : list derived) : Prop :=
   forall a, In a rs -> holds vs a.(inequality).
 
 Lemma lower_spec (i : nat) (rs : list derived) (vs : list Z) (z : Z)
-  : In z (lower i rs vs) <-> exists a, In a rs /\ pivot i a < 0 /\ z = value vs a.(inequality).
+  : In z (lower i rs vs) <-> (exists a, In a rs /\ pivot i a < 0 /\ z = value vs a.(inequality)).
 Proof.
   unfold lower. rewrite in_map_iff. split.
   - intros (a & <- & IN). rewrite filter_In, Z.ltb_lt in IN. exists a. tauto.
@@ -1058,7 +1058,7 @@ Proof.
 Qed.
 
 Lemma upper_spec (i : nat) (rs : list derived) (vs : list Z) (z : Z)
-  : In z (upper i rs vs) <-> exists a, In a rs /\ 0 < pivot i a /\ z = - value vs a.(inequality).
+  : In z (upper i rs vs) <-> (exists a, In a rs /\ 0 < pivot i a /\ z = - value vs a.(inequality)).
 Proof.
   unfold upper. rewrite in_map_iff. split.
   - intros (a & <- & IN). rewrite filter_In, Z.ltb_lt in IN. exists a. tauto.
@@ -1319,7 +1319,7 @@ Definition refutes (natural : bool) (p : formula) (vs : list Z) : bool :=
   (Nat.eqb (length vs) (length (columns p)) && (negb natural || forallb (Z.leb 0) vs) && negb (evalb (assignment (columns p) vs) p))%bool.
 
 Lemma refutes_spec (natural : bool) (p : formula) (vs : list Z)
-  : refutes natural p vs = true <-> length vs = length (columns p) /\ (natural = true -> Forall (Z.le 0) vs) /\ ~ interpret (assignment (columns p) vs) p.
+  : refutes natural p vs = true <-> (length vs = length (columns p) /\ (natural = true -> Forall (Z.le 0) vs) /\ ~ interpret (assignment (columns p) vs) p).
 Proof.
   unfold refutes. rewrite !andb_true_iff, Nat.eqb_eq, negb_true_iff, <- not_true_iff_false, evalb_spec.
   assert (NONNEG : forallb (Z.leb 0) vs = true <-> Forall (Z.le 0) vs).
@@ -1628,13 +1628,13 @@ Proof.
 Qed.
 
 Theorem column_modulus_spec (rs : list row) (j : nat) (t : Z)
-  : (column_modulus rs j | t) <-> forall r, In r rs -> (factor r | nth j (tl r.(coeff)) 0 * t).
+  : (column_modulus rs j | t) <-> (forall r, In r rs -> (factor r | nth j (tl r.(coeff)) 0 * t)).
 Proof.
   induction rs as [ | r rs IH].
   - split.
     + intros _ r IN. contradiction.
     + intros _. apply Z.divide_1_l.
-  - change ((Z.lcm (period (factor r) (nth j (tl r.(coeff)) 0)) (column_modulus rs j) | t) <-> forall a, In a (r :: rs) -> (factor a | nth j (tl a.(coeff)) 0 * t)).
+  - change ((Z.lcm (period (factor r) (nth j (tl r.(coeff)) 0)) (column_modulus rs j) | t) <-> (forall a, In a (r :: rs) -> (factor a | nth j (tl a.(coeff)) 0 * t))).
     pose proof (factor_spec r) as (POS & _).
     split.
     + intros DIV r' [<- | IN].
@@ -1800,7 +1800,7 @@ Definition child_by (ds : list Z) (rem : list Z) (rs : list row) : list row :=
   project (map (reduce_by ds rem) rs).
 
 Lemma project_in (rs : list row) (a : row)
-  : In a (project rs) <-> (exists r, In r rs /\ head r = 0 /\ a = drop r) \/ (exists r, exists r', In r rs /\ head r = 1 /\ In r' rs /\ head r' = -1 /\ a = pair r r').
+  : In a (project rs) <-> ((exists r, In r rs /\ head r = 0 /\ a = drop r) \/ (exists r, exists r', In r rs /\ head r = 1 /\ In r' rs /\ head r' = -1 /\ a = pair r r')).
 Proof.
   unfold project. rewrite in_app_iff, in_map_iff, in_flat_map. split.
   - intros [(r & <- & IN) | (r & IN & SUM)].
@@ -2162,7 +2162,7 @@ Theorem child_by_solves_iff (n : nat) (rs : list row) (ds : list Z) (rem : list 
   (MODULI : valid_moduli n (normalized rs) ds)
   (LEN : length rem = n)
   (SIZE : length qs = n)
-  : Forall (holds qs) (child_by ds rem (normalized rs)) <-> exists v, Forall (holds (v :: inflate_by ds rem qs)) rs.
+  : Forall (holds qs) (child_by ds rem (normalized rs)) <-> (exists v, Forall (holds (v :: inflate_by ds rem qs)) rs).
 Proof.
   split.
   - intros SOL. obtain (_ & SAT) with WIDTH MODULI LEN SIZE SOL by recover_by_solves.
@@ -2175,7 +2175,7 @@ Corollary child_columns_solves_iff (n : nat) (rs : list row) (rem : list Z) (qs 
   (WIDTH : width (S n) rs)
   (LEN : length rem = n)
   (SIZE : length qs = n)
-  : Forall (holds qs) (child_by (column_moduli n (normalized rs)) rem (normalized rs)) <-> exists v, Forall (holds (v :: inflate_by (column_moduli n (normalized rs)) rem qs)) rs.
+  : Forall (holds qs) (child_by (column_moduli n (normalized rs)) rem (normalized rs)) <-> (exists v, Forall (holds (v :: inflate_by (column_moduli n (normalized rs)) rem qs)) rs).
 Proof.
   apply child_by_solves_iff with (n := n); [exact WIDTH | | exact LEN | exact SIZE].
   apply column_moduli_valid. now apply normalized_width.

@@ -142,7 +142,7 @@ Proof.
 Qed.
 
 Theorem scan_all_rejects (cs : list Sigma)
-  : scan_all cs = None <-> forall tokens : list (Tag * list Sigma), ~ tokenizes cs tokens.
+  : scan_all cs = None <-> (forall tokens : list (Tag * list Sigma), ~ tokenizes cs tokens).
 Proof.
   split.
   - intros ALL tokens TOKENS.

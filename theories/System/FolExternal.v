@@ -410,7 +410,7 @@ Variant instance (Gamma : ctx schema_language) (S : schema Gamma) (M : trm schem
     (EQUAL : Gamma ⊢ M = HOPU.instantiate sigma S.(schema_body) ⦂ ExternalSyntax.frm_type (V := V)).
 
 Lemma instance_iff (Gamma : ctx schema_language) (S : schema Gamma) (M : trm schema_language)
-  : instance Gamma S M <-> exists sigma : HOPU.assignment (L := L_H), exists TYPED : HOPU.assignment_typed sigma, exists N : trm schema_language, S.(schema_condition) sigma /\ HOPU.Instantiates sigma S.(schema_body) N /\ (Gamma ⊢ M = N ⦂ ExternalSyntax.frm_type (V := V)).
+  : instance Gamma S M <-> (exists sigma : HOPU.assignment (L := L_H), exists TYPED : HOPU.assignment_typed sigma, exists N : trm schema_language, S.(schema_condition) sigma /\ HOPU.Instantiates sigma S.(schema_body) N /\ (Gamma ⊢ M = N ⦂ ExternalSyntax.frm_type (V := V))).
 Proof.
   split.
   - intros [sigma TYPED CONDITION EQUAL].
@@ -458,7 +458,7 @@ Qed.
 (** Normalization changes the images used by the specification. The condition
     remains a condition on the original witness. *)
 Lemma instance_normal_assignment_iff (Gamma : ctx schema_language) (S : schema Gamma) (M : trm schema_language)
-  : instance Gamma S M <-> exists sigma : HOPU.assignment (L := L_H), exists TYPED : HOPU.assignment_typed sigma, exists N : trm schema_language, S.(schema_condition) sigma /\ HOPU.Instantiates (normal_assignment sigma TYPED) S.(schema_body) N /\ (Gamma ⊢ M = N ⦂ ExternalSyntax.frm_type (V := V)).
+  : instance Gamma S M <-> (exists sigma : HOPU.assignment (L := L_H), exists TYPED : HOPU.assignment_typed sigma, exists N : trm schema_language, S.(schema_condition) sigma /\ HOPU.Instantiates (normal_assignment sigma TYPED) S.(schema_body) N /\ (Gamma ⊢ M = N ⦂ ExternalSyntax.frm_type (V := V))).
 Proof.
   split.
   - intros [sigma TYPED CONDITION EQUAL].

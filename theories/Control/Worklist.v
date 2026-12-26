@@ -423,7 +423,7 @@ Proof.
 Qed.
 
 Lemma select_nodes_seen (reached : fset nat) (xs : list A) (i : nat)
-  : L.In i (FSet.data (snd (select_nodes reached xs))) <-> exists x, L.In x xs /\ number x = Some i.
+  : L.In i (FSet.data (snd (select_nodes reached xs))) <-> (exists x, L.In x xs /\ number x = Some i).
 Proof.
   revert i. induction xs as [ | x xs IH]; intros i.
   - simpl. split; [contradiction | intros (x & [] & _)].

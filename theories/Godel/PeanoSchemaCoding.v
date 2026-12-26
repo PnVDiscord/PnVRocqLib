@@ -190,7 +190,7 @@ Context (Ss : forall ws : list (ivar' L), ensemble (AxiomSchema.schema ws)).
 Context (R : registry C Ss).
 
 Lemma check_spec (c : nat)
-  : (exists w : nat, check C R.(core_axiomatization).(FolCoding.ax_check) w c = true) <-> exists p : frm L, C.(FolCoding.code_frm) p = c /\ p \in FolTheory.ofTheory (SchemaTheory.theory Ss).
+  : (exists w : nat, check C R.(core_axiomatization).(FolCoding.ax_check) w c = true) <-> (exists p : frm L, C.(FolCoding.code_frm) p = c /\ p \in FolTheory.ofTheory (SchemaTheory.theory Ss)).
 Proof.
   split.
   - intros (w & CHECK). obtain (p & p' & CODE & IN & ALPHA) with CHECK by check_sound.
@@ -279,7 +279,7 @@ Proof.
 Qed.
 
 Lemma function_valid_spec (c : nat)
-  : (c <? 3) = true <-> exists f : arith_function_symbols, function_code f = c.
+  : (c <? 3) = true <-> (exists f : arith_function_symbols, function_code f = c).
 Proof.
   rewrite Nat.ltb_lt. split.
   - intros LT. destruct c as [ | [ | [ | c]]]; try lia.
@@ -290,7 +290,7 @@ Proof.
 Qed.
 
 Lemma constant_valid_spec (c : nat)
-  : (c =? 0) = true <-> exists c' : arith_constant_symbols, constant_code c' = c.
+  : (c =? 0) = true <-> (exists c' : arith_constant_symbols, constant_code c' = c).
 Proof.
   rewrite Nat.eqb_eq. split; intros EQ.
   - exists Zero_sym. symmetry. exact EQ.
@@ -298,7 +298,7 @@ Proof.
 Qed.
 
 Lemma relation_valid_spec (c : nat)
-  : (c =? 0) = true <-> exists R : arith_relation_symbols, relation_code R = c.
+  : (c =? 0) = true <-> (exists R : arith_relation_symbols, relation_code R = c).
 Proof.
   rewrite Nat.eqb_eq. split; intros EQ.
   - exists Lt_sym. symmetry. exact EQ.
@@ -552,7 +552,7 @@ Proof.
 Qed.
 
 Lemma recipe_check_spec (c : nat)
-  : (exists w : nat, recipe_check w c = true) <-> exists p : frm L_arith, syntax.(FolCoding.code_frm) p = c /\ p \in FolTheory.ofTheory (PeanoLanguage.PA inclusion).
+  : (exists w : nat, recipe_check w c = true) <-> (exists p : frm L_arith, syntax.(FolCoding.code_frm) p = c /\ p \in FolTheory.ofTheory (PeanoLanguage.PA inclusion)).
 Proof.
   split.
   - intros (w & CHECK). unfold recipe_check in CHECK.

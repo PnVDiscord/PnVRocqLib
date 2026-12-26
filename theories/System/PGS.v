@@ -902,7 +902,7 @@ Qed.
 
 Theorem build_no_action (P : Parser N T) (q : nat) (t : T_aug T)
   (BUILD : build = inr P)
-  : action_at P q t = None <-> candidates G M q t = [] \/ blocked G t (candidates G M q t).
+  : action_at P q t = None <-> (candidates G M q t = [] \/ blocked G t (candidates G M q t)).
 Proof.
   rewrite build_lookup by exact BUILD. split.
   - intros NONE. obtain (_ & _ & rows & -> & TABLE) with BUILD by build_inr.
@@ -3583,7 +3583,7 @@ Proof.
 Qed.
 
 Lemma suffixes_spec (omega : list Sigma) (omega' : list Sigma)
-  : L.In omega' (suffixes omega) <-> exists alpha, omega = alpha ++ omega'.
+  : L.In omega' (suffixes omega) <-> (exists alpha, omega = alpha ++ omega').
 Proof.
   revert omega'. induction omega as [ | X omega IH]; intros omega'; simpl.
   - split.
@@ -3729,7 +3729,7 @@ Proof.
 Qed.
 
 Theorem head_rules_spec (rho : Pushdown.rule Q BinNums.N)
-  : L.In rho head_rules <-> L.In rho (map (PushdownNumbering.map_rule encode N.of_nat) (parser_pushdown P)) /\ nonpop rho = true.
+  : L.In rho head_rules <-> (L.In rho (map (PushdownNumbering.map_rule encode N.of_nat) (parser_pushdown P)) /\ nonpop rho = true).
 Proof.
   rewrite <- L.filter_In. unfold head_rules, parser_pushdown, B.dollar.
   rewrite !L.map_app, !L.filter_app.
@@ -4123,7 +4123,7 @@ Proof.
 Qed.
 
 Lemma query_spec (head : Q * BinNums.N) (rho : Pushdown.rule Q BinNums.N)
-  : L.In rho (query head) <-> L.In rho (map (PushdownNumbering.map_rule encode N.of_nat) (parser_pushdown P)) /\ Pushdown.rule_source rho = head.
+  : L.In rho (query head) <-> (L.In rho (map (PushdownNumbering.map_rule encode N.of_nat) (parser_pushdown P)) /\ Pushdown.rule_source rho = head).
 Proof.
   split; [eapply query_sound | ]. intros [RULE <-]. rewrite L.in_map_iff in RULE.
   destruct RULE as (rho' & <- & RULE). obtain MEMBER with RULE by query_complete.
@@ -4206,7 +4206,7 @@ Proof.
 Qed.
 
 Lemma actual_codes_spec (q : BinNums.N)
-  : L.In q actual_codes <-> exists control, Controls.declared P control /\ encode control = q.
+  : L.In q actual_codes <-> (exists control, Controls.declared P control /\ encode control = q).
 Proof.
   unfold actual_codes. rewrite FS.in_fromList_eq_iff, L.in_map_iff. split.
   - intros (control & <- & MEMBER). exists (Code.decode_control P control). split.
@@ -4250,7 +4250,7 @@ Proof.
 Qed.
 
 Theorem head_rules_spec (rho : Pushdown.rule BinNums.N BinNums.N)
-  : L.In rho head_rules <-> L.In rho (map (PushdownNumbering.map_rule encode N.of_nat) (parser_pushdown P)) /\ Rules.nonpop rho = true.
+  : L.In rho head_rules <-> (L.In rho (map (PushdownNumbering.map_rule encode N.of_nat) (parser_pushdown P)) /\ Rules.nonpop rho = true).
 Proof.
   eapply Rules.head_rules_spec.
   - intros phase t A omega REDUCTION. eapply decode_encode.
@@ -4300,7 +4300,7 @@ Definition semantic_rules : list (Pushdown.rule BinNums.N BinNums.N) :=
   map (PushdownNumbering.map_rule (Numbering.encode P) N.of_nat) (parser_pushdown P).
 
 Lemma query_spec (head : BinNums.N * BinNums.N) (rho : Pushdown.rule BinNums.N BinNums.N)
-  : L.In rho (query head) <-> L.In rho semantic_rules /\ Pushdown.rule_source rho = head.
+  : L.In rho (query head) <-> (L.In rho semantic_rules /\ Pushdown.rule_source rho = head).
 Proof.
   eapply Query.query_spec.
   - intros control DECLARED. unfold allowed. rewrite FS.in_fromList_eq_iff, Numbering.actual_codes_spec.
@@ -4335,7 +4335,7 @@ Proof.
 Qed.
 
 Corollary inside_pair (control : BinNums.N) (q : BinNums.N)
-  : inside (control, q) = true <-> target control = true /\ symbol q = true.
+  : inside (control, q) = true <-> (target control = true /\ symbol q = true).
 Proof.
   unfold inside, B.dollar. now rewrite <- andb_true_iff.
 Qed.
@@ -4510,7 +4510,7 @@ Proof.
 Qed.
 
 Lemma head_step_iff (head : BinNums.N * BinNums.N) (head' : BinNums.N * BinNums.N)
-  : Pushdown.head_step semantic_rules head head' <-> Pushdown.head_step (Oracle.semantic_rules P) head head' /\ frozen (fst head) = true.
+  : Pushdown.head_step semantic_rules head head' <-> (Pushdown.head_step (Oracle.semantic_rules P) head head' /\ frozen (fst head) = true).
 Proof.
   split.
   - intros STEP. split.
@@ -4526,7 +4526,7 @@ Proof.
 Qed.
 
 Lemma head_rules_spec (rho : Pushdown.rule BinNums.N BinNums.N)
-  : L.In rho head_rules <-> L.In rho semantic_rules /\ Rules.nonpop rho = true.
+  : L.In rho head_rules <-> (L.In rho semantic_rules /\ Rules.nonpop rho = true).
 Proof.
   unfold head_rules, semantic_rules. rewrite !L.filter_In, Numbering.head_rules_spec.
   unfold Oracle.semantic_rules. tauto.
@@ -4700,9 +4700,9 @@ Proof.
 Qed.
 
 Lemma compile_frozen_spec (head : BinNums.N * BinNums.N)
-  : (Runtime.compile P).(Runtime.frozen) head = true <-> Oracle.target P (fst head) = true /\ parser_control_frozen (Numbering.decode P (fst head)) = true.
+  : (Runtime.compile P).(Runtime.frozen) head = true <-> (Oracle.target P (fst head) = true /\ parser_control_frozen (Numbering.decode P (fst head)) = true).
 Proof.
-  change (FS.mem (fst head) (FS.fromList (filter (fun control => parser_control_frozen (Numbering.decode P control)) (map (Numbering.number P) (FSet.data (Controls.controls P))))) = true <-> Oracle.target P (fst head) = true /\ parser_control_frozen (Numbering.decode P (fst head)) = true).
+  change (FS.mem (fst head) (FS.fromList (filter (fun control => parser_control_frozen (Numbering.decode P control)) (map (Numbering.number P) (FSet.data (Controls.controls P))))) = true <-> (Oracle.target P (fst head) = true /\ parser_control_frozen (Numbering.decode P (fst head)) = true)).
   unfold Oracle.target, Oracle.allowed, Numbering.actual_codes, B.dollar.
   rewrite !FS.mem_eq_spec, !FS.in_fromList_eq_iff, L.filter_In. reflexivity.
 Qed.
@@ -4732,10 +4732,10 @@ Hypothesis ORACLE : forall head, data.(Runtime.oracle) head = Oracle.oracle P he
 Hypothesis INSIDE : forall head, FS.mem (fst head) data.(Runtime.controls) && FS.mem (snd head) data.(Runtime.states) = Oracle.inside P head.
 Hypothesis TARGET : forall control, FS.mem control data.(Runtime.controls) = Oracle.target P control.
 Hypothesis INITIAL : data.(Runtime.initial) = (Numbering.encode P PdsChoose, N.of_nat P.(start_state)).
-Hypothesis FROZEN : forall head, data.(Runtime.frozen) head = true <-> Oracle.target P (fst head) = true /\ parser_control_frozen (Numbering.decode P (fst head)) = true.
+Hypothesis FROZEN : forall head, data.(Runtime.frozen) head = true <-> (Oracle.target P (fst head) = true /\ parser_control_frozen (Numbering.decode P (fst head)) = true).
 
 Corollary head_rules_spec (rho : Pushdown.rule BinNums.N BinNums.N)
-  : L.In rho data.(Runtime.rules) <-> L.In rho (Oracle.semantic_rules P) /\ match rho with Pushdown.Pop _ _ _ => False | _ => True end.
+  : L.In rho data.(Runtime.rules) <-> (L.In rho (Oracle.semantic_rules P) /\ match rho with Pushdown.Pop _ _ _ => False | _ => True end).
 Proof.
   rewrite RULES, Numbering.head_rules_spec. unfold Oracle.semantic_rules. destruct rho; simpl; intuition congruence.
 Qed.
@@ -4940,7 +4940,7 @@ Hypothesis RULES : data.(Runtime.rules) = Numbering.head_rules P.
 Hypothesis ORACLE : forall head, data.(Runtime.oracle) head = Oracle.oracle P head.
 Hypothesis INSIDE : forall head, FS.mem (fst head) data.(Runtime.controls) && FS.mem (snd head) data.(Runtime.states) = Oracle.inside P head.
 Hypothesis TARGET : forall control, FS.mem control data.(Runtime.controls) = Oracle.target P control.
-Hypothesis FROZEN : forall head, data.(Runtime.frozen) head = true <-> Oracle.target P (fst head) = true /\ parser_control_frozen (Numbering.decode P (fst head)) = true.
+Hypothesis FROZEN : forall head, data.(Runtime.frozen) head = true <-> (Oracle.target P (fst head) = true /\ parser_control_frozen (Numbering.decode P (fst head)) = true).
 
 Definition semantic_rules : list (Pushdown.rule BinNums.N BinNums.N) :=
   filter (fun rho => data.(Runtime.frozen) (Pushdown.rule_source rho)) (Oracle.semantic_rules P).
@@ -4957,7 +4957,7 @@ Proof.
 Qed.
 
 Lemma head_rules_spec (rho : Pushdown.rule BinNums.N BinNums.N)
-  : L.In rho (head_rules data) <-> L.In rho semantic_rules /\ match rho with Pushdown.Pop _ _ _ => False | _ => True end.
+  : L.In rho (head_rules data) <-> (L.In rho semantic_rules /\ match rho with Pushdown.Pop _ _ _ => False | _ => True end).
 Proof.
   unfold head_rules, semantic_rules. rewrite !L.filter_In, RULES, Numbering.head_rules_spec.
   unfold Oracle.semantic_rules. destruct rho; simpl; intuition congruence.
@@ -5003,7 +5003,7 @@ Proof.
 Qed.
 
 Lemma restricted_head_step (head : BinNums.N * BinNums.N) (head' : BinNums.N * BinNums.N)
-  : Pushdown.head_step semantic_rules head head' <-> Pushdown.head_step (Oracle.semantic_rules P) head head' /\ Facts.frozen P (fst head) = true.
+  : Pushdown.head_step semantic_rules head head' <-> (Pushdown.head_step (Oracle.semantic_rules P) head head' /\ Facts.frozen P (fst head) = true).
 Proof.
   rewrite <- Facts.head_step_iff. split.
   - intros STEP. eapply PushdownNumbering.head_step_incl; [ | exact STEP].
@@ -5077,7 +5077,7 @@ Hypothesis ORACLE : forall head, data.(Runtime.oracle) head = Oracle.oracle P he
 Hypothesis INSIDE : forall head, FS.mem (fst head) data.(Runtime.controls) && FS.mem (snd head) data.(Runtime.states) = Oracle.inside P head.
 Hypothesis TARGET : forall control, FS.mem control data.(Runtime.controls) = Oracle.target P control.
 Hypothesis INITIAL : data.(Runtime.initial) = (Numbering.encode P PdsChoose, N.of_nat P.(start_state)).
-Hypothesis FROZEN : forall head, data.(Runtime.frozen) head = true <-> Oracle.target P (fst head) = true /\ parser_control_frozen (Numbering.decode P (fst head)) = true.
+Hypothesis FROZEN : forall head, data.(Runtime.frozen) head = true <-> (Oracle.target P (fst head) = true /\ parser_control_frozen (Numbering.decode P (fst head)) = true).
 
 Lemma check_some (head : parser_control N T * nat)
   (FOUND : check = Some head)
@@ -5313,7 +5313,7 @@ Inductive micro_diverges_on (x : list T) : parser_control N T * list nat -> Prop
     : micro_diverges_on x (PdsPop phase t A omega, stack).
 
 Lemma micro_diverges_on_iff (state : parser_control N T * list nat)
-  : micro_diverges state <-> exists x, micro_diverges_on x state.
+  : micro_diverges state <-> (exists x, micro_diverges_on x state).
 Proof.
   split.
   - intros INFINITE. destruct INFINITE; exists x; econs; eassumption.
@@ -6298,7 +6298,7 @@ Definition diagnose_termination (P : Parser N T) : initial_termination P + { cer
   end.
 
 Theorem negative_certificate_iff (P : Parser N T)
-  : (exists cert, Negative.check P cert = true) <-> exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
+  : (exists cert, Negative.check P cert = true) <-> (exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x)).
 Proof.
   split.
   - intros (cert & CHECK). exists (Negative.input P cert). now apply Negative.check_sound.
@@ -6313,7 +6313,7 @@ Definition diagnose_termination_compressed (P : Parser N T) : initial_terminatio
   end.
 
 Theorem compressed_negative_certificate_iff (P : Parser N T)
-  : (exists cert, Negative.Compressed.check P cert = true) <-> exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
+  : (exists cert, Negative.Compressed.check P cert = true) <-> (exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x)).
 Proof.
   split.
   - intros (cert & CHECK). exists (SharedWord.contents (Negative.Compressed.input P cert)). now apply Negative.Compressed.check_sound.
@@ -6322,7 +6322,7 @@ Proof.
 Qed.
 
 Theorem bounded_negative_certificate_iff (P : Parser N T)
-  : (exists cert, Negative.Compressed.check P cert = true /\ PushdownCertificateGen.records cert.(Negative.Compressed.paths) <= PushdownCertificateGen.record_bound (parser_pushdown P) (PdsChoose, P.(start_state)) cert.(Negative.Compressed.head)) <-> exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
+  : (exists cert, Negative.Compressed.check P cert = true /\ PushdownCertificateGen.records cert.(Negative.Compressed.paths) <= PushdownCertificateGen.record_bound (parser_pushdown P) (PdsChoose, P.(start_state)) cert.(Negative.Compressed.head)) <-> (exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x)).
 Proof.
   split.
   - intros (cert & CHECK & _). exists (SharedWord.contents (Negative.Compressed.input P cert)). now apply Negative.Compressed.check_sound.
@@ -6360,7 +6360,7 @@ Proof.
 Qed.
 
 Theorem generate_initial_certificate_failure_iff (P : Parser N T)
-  : generate_initial_certificate P = None <-> exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
+  : generate_initial_certificate P = None <-> (exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x)).
 Proof.
   split; [eapply generate_initial_certificate_failure | ].
   intros (x & INFINITE). destruct (generate_initial_certificate P) as [NORMAL | ] eqn: GENERATED; [ | reflexivity].
@@ -6395,14 +6395,14 @@ Proof.
 Qed.
 
 Theorem prepare_failure_iff (P : Parser N T)
-  : prepare P = None <-> exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
+  : prepare P = None <-> (exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x)).
 Proof.
   rewrite <- generate_initial_certificate_failure_iff. unfold prepare.
   destruct (generate_initial_certificate P); simpl; split; congruence.
 Qed.
 
 Theorem prepare_failure_not_sn_iff (P : Parser N T)
-  : prepare P = None <-> exists x, ~ SN.sn (SN.step_relation (run_step P)) (run_initial P x).
+  : prepare P = None <-> (exists x, ~ SN.sn (SN.step_relation (run_step P)) (run_initial P x)).
 Proof.
   split.
   - rewrite prepare_failure_iff. intros (x & INFINITE). exists x. intros NORMAL.
@@ -6955,7 +6955,7 @@ Proof.
 Qed.
 
 Theorem build_prepared_spec
-  : (exists prepared, build_prepared G = inr prepared) <-> exists P, build G = inr P /\ initial_termination P.
+  : (exists prepared, build_prepared G = inr prepared) <-> (exists P, build G = inr P /\ initial_termination P).
 Proof.
   split.
   - intros (prepared & BUILT). exists prepared.(prepared_table). split.

@@ -177,7 +177,7 @@ Definition run_string (source : string) : Failure + result :=
   run_ast (list_ascii_of_string source).
 
 Theorem run_ast_correct (cs : list ascii) (v : result)
-  : run_ast cs = inr v <-> exists tau : tree, Tokens.run cs = inr tau /\ eval_root tau = Some v.
+  : run_ast cs = inr v <-> (exists tau : tree, Tokens.run cs = inr tau /\ eval_root tau = Some v).
 Proof.
   split.
   - unfold run_ast. destruct (Tokens.run cs) as [error | tau]; [discriminate | ].
@@ -187,7 +187,7 @@ Proof.
 Qed.
 
 Theorem run_ast_selected (cs : list ascii) (v : result)
-  : run_ast cs = inr v <-> exists tau : tree, Core.selected_source_parse_tree cs (erase tau) /\ source_tokens cs (tokens tau) /\ eval_root tau = Some v.
+  : run_ast cs = inr v <-> (exists tau : tree, Core.selected_source_parse_tree cs (erase tau) /\ source_tokens cs (tokens tau) /\ eval_root tau = Some v).
 Proof.
   rewrite run_ast_correct. split; intros (tau & REST); exists tau.
   - rewrite Tokens.run_selected_iff in REST. tauto.
@@ -239,7 +239,7 @@ Proof.
 Qed.
 
 Corollary run_ast_total_correct (cs : list ascii) (v : result)
-  : run_ast_total cs = inr v <-> exists tau : tree, Core.selected_source_parse_tree cs (erase tau) /\ source_tokens cs (tokens tau) /\ eval_root tau = Some v.
+  : run_ast_total cs = inr v <-> (exists tau : tree, Core.selected_source_parse_tree cs (erase tau) /\ source_tokens cs (tokens tau) /\ eval_root tau = Some v).
 Proof.
   rewrite <- run_ast_selected, run_ast_total_spec. destruct (run_ast_total cs); simpl; split; congruence.
 Qed.

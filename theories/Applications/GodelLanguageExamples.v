@@ -112,7 +112,7 @@ Proof.
 Qed.
 
 Lemma function_valid_spec (c : nat)
-  : (c <? 4) = true <-> exists f : arith_function_symbols + unit, function_code f = c.
+  : (c <? 4) = true <-> (exists f : arith_function_symbols + unit, function_code f = c).
 Proof.
   rewrite Nat.ltb_lt. split.
   - intros LT. destruct c as [ | [ | [ | [ | c]]]]; try lia.
@@ -124,7 +124,7 @@ Proof.
 Qed.
 
 Lemma constant_valid_spec (c : nat)
-  : (c <? 2) = true <-> exists c' : arith_constant_symbols + unit, constant_code c' = c.
+  : (c <? 2) = true <-> (exists c' : arith_constant_symbols + unit, constant_code c' = c).
 Proof.
   rewrite Nat.ltb_lt. split.
   - intros LT. destruct c as [ | [ | c]]; try lia.
@@ -134,7 +134,7 @@ Proof.
 Qed.
 
 Lemma relation_valid_spec (c : nat)
-  : (c <? 2) = true <-> exists R : arith_relation_symbols + unit, relation_code R = c.
+  : (c <? 2) = true <-> (exists R : arith_relation_symbols + unit, relation_code R = c).
 Proof.
   rewrite Nat.ltb_lt. split.
   - intros LT. destruct c as [ | [ | c]]; try lia.

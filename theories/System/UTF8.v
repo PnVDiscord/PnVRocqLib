@@ -237,7 +237,7 @@ Proof.
 Qed.
 
 Theorem utf8_decode_iff (bs : list ascii) (cps : list nat)
-  : utf8_decode bs = Some cps <-> L.Forall scalar_value cps /\ utf8_encode cps = bs.
+  : utf8_decode bs = Some cps <-> (L.Forall scalar_value cps /\ utf8_encode cps = bs).
 Proof.
   split.
   - unfold utf8_decode. destruct (read_all bs (SN.strict_suffix_hasSN bs)) as [xs | ]; [ | discriminate]. simpl.
@@ -256,7 +256,7 @@ Definition byte_interval (base : N) (lo : N) (hi : N) : regex ascii :=
 
 Lemma byte_interval_spec (base : N) (lo : N) (hi : N) (bs : list ascii)
   (FIT : hi < 256 - base)
-  : Re.in_regex eq bs (byte_interval base lo hi) <-> exists c, lo <= c <= hi /\ bs = [ascii_of_N (base + c)].
+  : Re.in_regex eq bs (byte_interval base lo hi) <-> (exists c, lo <= c <= hi /\ bs = [ascii_of_N (base + c)]).
 Proof.
   unfold byte_interval. rewrite XRe.chars_spec. split.
   - intros (b & -> & IN). rewrite L.filter_In, Bool.andb_true_iff, !N.leb_le in IN.
@@ -273,8 +273,8 @@ Context (lead : N).
 
 Lemma block_spec (n : nat) (e : regex ascii) (q : N) (q' : N) (lo : N) (hi : N) (bs : list ascii)
   (HI : hi < 64)
-  (PREFIX : forall xs, Re.in_regex eq xs e <-> exists c, q <= c <= q' /\ xs = digits lead n c)
-  : Re.in_regex eq bs (Re.Append e (byte_interval 128 lo hi)) <-> exists c, q <= c / 64 <= q' /\ lo <= c mod 64 <= hi /\ bs = digits lead (S n) c.
+  (PREFIX : forall xs, Re.in_regex eq xs e <-> (exists c, q <= c <= q' /\ xs = digits lead n c))
+  : Re.in_regex eq bs (Re.Append e (byte_interval 128 lo hi)) <-> (exists c, q <= c / 64 <= q' /\ lo <= c mod 64 <= hi /\ bs = digits lead (S n) c).
 Proof.
   rewrite in_regex_append. split.
   - intros (xs & ys & -> & HEAD & LAST). rewrite PREFIX in HEAD. rewrite byte_interval_spec in LAST by lia.
@@ -311,7 +311,7 @@ Fixpoint digits_range (n : nat) (lo : N) (hi : N) {struct n} : regex ascii :=
 Lemma digits_range_spec (n : nat) (lo : N) (hi : N) (bs : list ascii)
   (LOW : lo < bound lead n)
   (HIGH : hi < bound lead n)
-  : Re.in_regex eq bs (digits_range n lo hi) <-> exists c, lo <= c <= hi /\ bs = digits lead n c.
+  : Re.in_regex eq bs (digits_range n lo hi) <-> (exists c, lo <= c <= hi /\ bs = digits lead n c).
 Proof.
   revert lo hi LOW HIGH bs. induction n as [ | n IH]; intros lo hi LOW HIGH bs.
   - exact (byte_interval_spec lead lo hi bs HIGH).
@@ -330,7 +330,7 @@ Proof.
     + rewrite N.eqb_neq in SAME.
       rewrite !in_regex_union, block_spec with (PREFIX := IH _ _ LOW' LOW') by lia.
       rewrite block_spec with (PREFIX := IH _ _ HIGH' HIGH') by exact REM'.
-      assert (MIDDLE : forall xs, Re.in_regex eq xs (digits_range n (lo / 64 + 1) (hi / 64 - 1)) <-> exists c, lo / 64 + 1 <= c <= hi / 64 - 1 /\ xs = digits lead n c).
+      assert (MIDDLE : forall xs, Re.in_regex eq xs (digits_range n (lo / 64 + 1) (hi / 64 - 1)) <-> (exists c, lo / 64 + 1 <= c <= hi / 64 - 1 /\ xs = digits lead n c)).
       { intros xs. apply IH; width_bound. }
       rewrite block_spec with (PREFIX := MIDDLE) by lia. split.
       * intros [(c & QUOT & DIGIT & ->) | [(c & QUOT & DIGIT & ->) | (c & QUOT & DIGIT & ->)]]; exists c; split; try reflexivity; pose proof (split64 c); width_bound.
@@ -352,7 +352,7 @@ Definition segment (lead : N) (n : nat) (a : N) (b : N) (lo : N) (hi : N) : rege
 Lemma segment_spec (lead : N) (n : nat) (a : N) (b : N) (lo : N) (hi : N) (bs : list ascii)
   (FIT : b < bound lead n)
   (CODE : forall c, a <= c <= b -> digits lead n c = encode_scalar c)
-  : Re.in_regex eq bs (segment lead n a b lo hi) <-> exists c, lo <= c <= hi /\ a <= c <= b /\ bs = encode_scalar c.
+  : Re.in_regex eq bs (segment lead n a b lo hi) <-> (exists c, lo <= c <= hi /\ a <= c <= b /\ bs = encode_scalar c).
 Proof.
   unfold segment. destruct (N.max lo a <=? N.min hi b) eqn: RANGE.
   - rewrite N.leb_le in RANGE. rewrite digits_range_spec by lia. split.
@@ -373,7 +373,7 @@ Definition range (lo : N) (hi : N) : regex ascii :=
   Re.Union one (Re.Union two (Re.Union lower (Re.Union upper four))).
 
 Lemma range_spec (lo : N) (hi : N) (bs : list ascii)
-  : Re.in_regex eq bs (range lo hi) <-> exists c, scalar c /\ lo <= c <= hi /\ bs = encode_scalar c.
+  : Re.in_regex eq bs (range lo hi) <-> (exists c, scalar c /\ lo <= c <= hi /\ bs = encode_scalar c).
 Proof.
   unfold range. rewrite !in_regex_union.
   rewrite !segment_spec; try reflexivity.
@@ -404,7 +404,7 @@ Proof.
 Qed.
 
 Theorem utf8_range_correct (lo : nat) (hi : nat) (bs : list ascii)
-  : Re.in_regex eq bs (utf8_range lo hi) <-> exists c, scalar_value c /\ (lo <= c <= hi)%nat /\ bs = utf8_encode [c].
+  : Re.in_regex eq bs (utf8_range lo hi) <-> (exists c, scalar_value c /\ (lo <= c <= hi)%nat /\ bs = utf8_encode [c]).
 Proof.
   unfold utf8_range. rewrite range_spec. split.
   - intros (c & VALID & BOUNDS & ->). exists (N.to_nat c). unfold scalar_value.
@@ -461,8 +461,8 @@ Proof.
 Qed.
 
 Lemma star_image (e : t) (bs : list ascii)
-  (SPEC : forall xs, Re.in_regex eq xs (compile e) <-> exists cps, matches e cps /\ xs = utf8_encode cps)
-  : Re.in_regex eq bs (Re.Star (compile e)) <-> exists cps, matches (Star e) cps /\ bs = utf8_encode cps.
+  (SPEC : forall xs, Re.in_regex eq xs (compile e) <-> (exists cps, matches e cps /\ xs = utf8_encode cps))
+  : Re.in_regex eq bs (Re.Star (compile e)) <-> (exists cps, matches (Star e) cps /\ bs = utf8_encode cps).
 Proof.
   rewrite in_regex_star. split.
   - intros (xss & -> & ALL). induction ALL as [ | xs xss IN ALL IH].
@@ -480,7 +480,7 @@ Proof.
 Qed.
 
 Theorem compile_correct (e : t) (bs : list ascii)
-  : Re.in_regex eq bs (compile e) <-> exists cps, matches e cps /\ bs = utf8_encode cps.
+  : Re.in_regex eq bs (compile e) <-> (exists cps, matches e cps /\ bs = utf8_encode cps).
 Proof.
   revert bs. induction e; intros bs; simpl compile; simpl matches.
   - rewrite in_regex_null. split; [contradiction | ]. intros (cps & BAD & _). contradiction.

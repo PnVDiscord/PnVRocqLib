@@ -56,8 +56,8 @@ Record syntax (L : language) : Type :=
   ; is_frm_code : nat -> bool
   ; is_trm_code_isPR : isPR1 (fun c => Nat.b2n (is_trm_code c))
   ; is_frm_code_isPR : isPR1 (fun c => Nat.b2n (is_frm_code c))
-  ; is_trm_code_spec : forall c : nat, is_trm_code c = true <-> exists t : trm L, code_trm t = c
-  ; is_frm_code_spec : forall c : nat, is_frm_code c = true <-> exists p : frm L, code_frm p = c
+  ; is_trm_code_spec : forall c : nat, is_trm_code c = true <-> (exists t : trm L, code_trm t = c)
+  ; is_frm_code_spec : forall c : nat, is_frm_code c = true <-> (exists p : frm L, code_frm p = c)
   ; code_is_free : nat -> nat -> nat
   ; code_is_free_isPR : isPR2 code_is_free
   ; code_is_free_spec : forall x : ivar, forall p : frm L, code_is_free x (code_frm p) = Nat.b2n (is_free_in_frm x p)
@@ -69,8 +69,8 @@ Record syntax (L : language) : Type :=
   ; relation_valid_isPR : isPR1 (fun c => Nat.b2n (relation_valid c))
   ; function_arity_isPR : isPR1 function_arity
   ; relation_arity_isPR : isPR1 relation_arity
-  ; function_valid_spec : forall c : nat, function_valid c = true <-> exists f : L.(function_symbols), code_function f = c
-  ; relation_valid_spec : forall c : nat, relation_valid c = true <-> exists R : L.(relation_symbols), code_relation R = c
+  ; function_valid_spec : forall c : nat, function_valid c = true <-> (exists f : L.(function_symbols), code_function f = c)
+  ; relation_valid_spec : forall c : nat, relation_valid c = true <-> (exists R : L.(relation_symbols), code_relation R = c)
   ; function_arity_spec : forall f : L.(function_symbols), function_arity (code_function f) = L.(function_arity_table) f
   ; relation_arity_spec : forall R : L.(relation_symbols), relation_arity (code_relation R) = L.(relation_arity_table) R
   ; subst_check : nat -> nat -> nat -> nat -> nat -> bool

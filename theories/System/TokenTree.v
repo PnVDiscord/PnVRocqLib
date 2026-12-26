@@ -200,7 +200,7 @@ Proof.
 Qed.
 
 Lemma decorate_iff (key : Payload -> T) (tau : raw_parse_tree N T) (input : list Payload) (tau' : t N Payload)
-  : decorate key tau input = Some tau' <-> erase key tau' = tau /\ tokens tau' = input.
+  : decorate key tau input = Some tau' <-> (erase key tau' = tau /\ tokens tau' = input).
 Proof.
   split.
   - intros DECORATED. now eapply decorate_sound.

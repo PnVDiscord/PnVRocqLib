@@ -118,7 +118,7 @@ Definition subst_incl (s : subst L) (Gamma : list (frm L)) (Gamma' : list (frm L
   L.forallb (fun p => B.isSome (subst_incl_witness s Gamma' p)) Gamma.
 
 Lemma subst_incl_spec' (s : subst L) (Gamma : list (frm L)) (Gamma' : list (frm L))
-  : subst_incl s Gamma Gamma' = true <-> forall p, L.In p Gamma -> exists p', L.In p' Gamma' /\ subst_frm s p = subst_frm nil_subst p'.
+  : subst_incl s Gamma Gamma' = true <-> (forall p, L.In p Gamma -> exists p', L.In p' Gamma' /\ subst_frm s p = subst_frm nil_subst p').
 Proof.
   unfold subst_incl. rewrite L.forallb_forall. split.
   - intros FOUND p IN. obtain SOME with IN by FOUND.
@@ -2292,7 +2292,7 @@ Proof.
 Qed.
 
 Corollary _lt_next_pair (n : nat) (x : ivar)
-  : x < 2 * S n <-> n + n = x \/ S (n + n) = x \/ x < 2 * n.
+  : x < 2 * S n <-> (n + n = x \/ S (n + n) = x \/ x < 2 * n).
 Proof.
   lia.
 Qed.
@@ -2309,7 +2309,7 @@ Proof.
 Qed.
 
 Lemma _eqns_imp_fvs (n : nat) (phi : frm L) (x : ivar)
-  : L.In x (fvs_frm (eqns_imp phi n)) <-> x < 2 * n \/ L.In x (fvs_frm phi).
+  : L.In x (fvs_frm (eqns_imp phi n)) <-> (x < 2 * n \/ L.In x (fvs_frm phi)).
 Proof.
   induction n as [ | n IH].
   - simpl. intuition lia.

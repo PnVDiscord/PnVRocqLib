@@ -722,7 +722,7 @@ Proof.
 Qed.
 
 Lemma ind_instance_in_iff (ws : list ivar) (q : frm L_arith)
-  : AxiomSchema.instance_of ws (ind_schema_in ws) q <-> exists p : frm L_arith, (forall z : ivar, is_free_in_frm z p = true -> In z ws \/ z = ind_var ws) /\ q ≡ Ind_frm (ind_var ws) p.
+  : AxiomSchema.instance_of ws (ind_schema_in ws) q <-> (exists p : frm L_arith, (forall z : ivar, is_free_in_frm z p = true -> In z ws \/ z = ind_var ws) /\ q ≡ Ind_frm (ind_var ws) p).
 Proof.
   split; [apply ind_instance_in_elim | ]. intros (p & SCOPE & ALPHA).
   eapply AxiomSchema.instance_of_alpha with (p' := Ind_frm (ind_var ws) p).

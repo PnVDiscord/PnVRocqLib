@@ -1512,7 +1512,7 @@ Proof.
 Qed.
 
 Lemma _metas_instantiate_closed (sigma : assignment) (M : trm extended_language)
-  : forall X : meta, In X (metas (_instantiate_closed sigma M)) <-> exists X' : meta, In X' (metas M) /\ In X (metas (sigma X')).
+  : forall X : meta, In X (metas (_instantiate_closed sigma M)) <-> (exists X' : meta, In X' (metas M) /\ In X (metas (sigma X'))).
 Proof.
   induction M as [x | M IH M' IH' | x A M IH | [c | X']]; intros X; simpl.
   - firstorder.
@@ -1576,7 +1576,7 @@ Proof.
 Qed.
 
 Lemma _solves_closed_cons (sigma : assignment) (E : equation (L := extended_language)) (Es : problem)
-  : solves sigma (E :: Es) <-> (E.(equation_context) ⊢ _instantiate_closed sigma E.(equation_lhs) = _instantiate_closed sigma E.(equation_rhs) ⦂ E.(equation_type)) /\ solves sigma Es.
+  : solves sigma (E :: Es) <-> ((E.(equation_context) ⊢ _instantiate_closed sigma E.(equation_lhs) = _instantiate_closed sigma E.(equation_rhs) ⦂ E.(equation_type)) /\ solves sigma Es).
 Proof.
   unfold solves. simpl. split.
   - intros SOLVES. split.
@@ -1588,7 +1588,7 @@ Proof.
 Qed.
 
 Corollary solves_app (sigma : assignment) (Es : problem) (Es' : problem)
-  : solves sigma (Es ++ Es') <-> solves sigma Es /\ solves sigma Es'.
+  : solves sigma (Es ++ Es') <-> (solves sigma Es /\ solves sigma Es').
 Proof.
   unfold solves. split.
   - intros SOLVES. split.
@@ -1943,7 +1943,7 @@ Proof.
 Qed.
 
 Lemma _eta_variable_find_spec (Gamma : ctx L) (xs : list name) (M : trm L) (x : name)
-  : L.find (fun x' : name => convertibleb Gamma M (Var_trm x')) xs = Some x <-> L.In x xs /\ convertible Gamma M (Var_trm x).
+  : L.find (fun x' : name => convertibleb Gamma M (Var_trm x')) xs = Some x <-> (L.In x xs /\ convertible Gamma M (Var_trm x)).
 Proof.
   split.
   - intros FOUND. obtain (IN & EQUAL) with FOUND by find_some.
@@ -2029,7 +2029,7 @@ Proof.
 Qed.
 
 Lemma eta_variable_spec (Gamma : ctx L) (xs : list name) (M : trm L) (x : name)
-  : eta_variable Gamma xs M = Some x <-> L.In x xs /\ convertible Gamma M (Var_trm x).
+  : eta_variable Gamma xs M = Some x <-> (L.In x xs /\ convertible Gamma M (Var_trm x)).
 Proof.
   rewrite _eta_variable_find.
   now rewrite <- _eta_variable_find_spec.
@@ -3748,7 +3748,7 @@ Defined.
 
 Lemma abstract_names_free (Gamma : ctx extended_language) (xs : list name) (M : trm extended_language) (M' : trm extended_language)
   (ABSTRACT : abstract_names Gamma xs M = Some M')
-  : forall x : name, is_free_in x M' = true <-> ~ In x xs /\ is_free_in x M = true.
+  : forall x : name, is_free_in x M' = true <-> (~ In x xs /\ is_free_in x M = true).
 Proof.
   unfold abstract_names in ABSTRACT.
   destruct (lookup_context Gamma xs) as [Psi | ] eqn: FOUND; [ | discriminate].
@@ -3860,7 +3860,7 @@ Proof.
 Qed.
 
 Corollary initial_state_support (Es : problem) (X : meta)
-  : In X (initial_state Es).(active_metas) <-> In X (problem_metas Es) \/ In X (problem_metas (initial_state Es).(pending_equations)).
+  : In X (initial_state Es).(active_metas) <-> (In X (problem_metas Es) \/ In X (problem_metas (initial_state Es).(pending_equations))).
 Proof.
   unfold initial_state. simpl. rewrite nodup_In, in_app_iff. reflexivity.
 Qed.
@@ -3901,7 +3901,7 @@ Proof.
 Qed.
 
 Lemma apps_free (M : trm L) (Ms : list (trm L)) (x : name)
-  : is_free_in x (apps M Ms) = true <-> is_free_in x M = true \/ exists M' : trm L, In M' Ms /\ is_free_in x M' = true.
+  : is_free_in x (apps M Ms) = true <-> (is_free_in x M = true \/ exists M' : trm L, In M' Ms /\ is_free_in x M' = true).
 Proof.
   revert M. induction Ms as [ | M' Ms IH]; intros M; simpl.
   - firstorder.
@@ -4484,7 +4484,7 @@ Qed.
 
 Lemma solves_iff_instantiate (sigma : assignment) (Es : problem)
   (TYPED : assignment_typed sigma)
-  : solves sigma Es <-> forall E : eqn, In E Es -> E.(equation_context) ⊢ instantiate sigma E.(equation_lhs) = instantiate sigma E.(equation_rhs) ⦂ E.(equation_type).
+  : solves sigma Es <-> (forall E : eqn, In E Es -> E.(equation_context) ⊢ instantiate sigma E.(equation_lhs) = instantiate sigma E.(equation_rhs) ⦂ E.(equation_type)).
 Proof.
   split; intros SOLVES E IN.
   - eapply equality_transitive.
@@ -4499,7 +4499,7 @@ Qed.
 
 Lemma solves_cons (sigma : assignment) (E : eqn) (Es : problem)
   (TYPED : assignment_typed sigma)
-  : solves sigma (E :: Es) <-> (E.(equation_context) ⊢ instantiate sigma E.(equation_lhs) = instantiate sigma E.(equation_rhs) ⦂ E.(equation_type)) /\ solves sigma Es.
+  : solves sigma (E :: Es) <-> ((E.(equation_context) ⊢ instantiate sigma E.(equation_lhs) = instantiate sigma E.(equation_rhs) ⦂ E.(equation_type)) /\ solves sigma Es).
 Proof.
   rewrite solves_iff_instantiate with (TYPED := TYPED). split.
   - intros SOLVES. split.

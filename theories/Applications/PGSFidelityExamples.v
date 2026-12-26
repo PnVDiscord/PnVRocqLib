@@ -317,7 +317,7 @@ Qed.
 
 Theorem prepared_language_iff (prepared : PGS.PreparedParser nat nat) (x : list nat)
   (BUILT : PGS.build_prepared G = inr prepared)
-  : (exists tau, PGS.run prepared x = inr tau) <-> x = [0; 2; 3] \/ x = [1; 2; 4].
+  : (exists tau, PGS.run prepared x = inr tau) <-> (x = [0; 2; 3] \/ x = [1; 2; 4]).
 Proof.
   split.
   - intros (tau & RUN). rewrite prepared_tree_iff with (BUILT := BUILT) in RUN.
@@ -397,7 +397,7 @@ Qed.
 
 Corollary mismatch_iff (P : PGS.Parser nat nat) (P' : PGS.Parser nat nat) (cell : nat * T_aug nat)
   (READY : compare_tables G = Ready P P')
-  : ActionFidelity.check_mismatch P P' (LR1.core_map G) cell = true <-> cell = cell_ac \/ cell = cell_bc.
+  : ActionFidelity.check_mismatch P P' (LR1.core_map G) cell = true <-> (cell = cell_ac \/ cell = cell_bc).
 Proof.
   rewrite <- diagnose_mismatches with (READY := READY), exact_mismatches. simpl. intuition congruence.
 Qed.

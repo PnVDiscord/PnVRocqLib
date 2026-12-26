@@ -1573,7 +1573,7 @@ Proof.
 Qed.
 
 Lemma instance_of_external_iff (xs : list (ivar' L)) (p : schema xs) (p' : InternalSyntax.frm L)
-  : instance_of xs p p' <-> exists M : trm schema_language, exists TYPING : Typing (schema_context xs) M frm_type, exists p'' : InternalSyntax.frm L, ExternalSchema.instance (schema_context xs) p M /\ materialise (semantic_normalise (schema_context xs) M frm_type TYPING) = Some p'' /\ InternalSyntax.alpha_equiv p'' p'.
+  : instance_of xs p p' <-> (exists M : trm schema_language, exists TYPING : Typing (schema_context xs) M frm_type, exists p'' : InternalSyntax.frm L, ExternalSchema.instance (schema_context xs) p M /\ materialise (semantic_normalise (schema_context xs) M frm_type TYPING) = Some p'' /\ InternalSyntax.alpha_equiv p'' p').
 Proof.
   split.
   - intros [sigma TYPED p'' CONDITION RESULT ALPHA].
@@ -1601,7 +1601,7 @@ Proof.
 Qed.
 
 Lemma instance_of_iff (xs : list (ivar' L)) (S : schema xs) (p : InternalSyntax.frm L)
-  : instance_of xs S p <-> exists sigma : HOPU.assignment (L := L_H), exists TYPED : HOPU.assignment_typed sigma, exists N : trm schema_language, exists INSTANCE : HOPU.Instantiates sigma S.(schema_body) N, exists p' : InternalSyntax.frm L, S.(schema_condition) sigma /\ materialise (semantic_normalise (schema_context xs) N frm_type (HOPU.Instantiates_typing sigma (schema_context xs) S.(schema_body) N frm_type TYPED S.(schema_typing) INSTANCE)) = Some p' /\ InternalSyntax.alpha_equiv p' p.
+  : instance_of xs S p <-> (exists sigma : HOPU.assignment (L := L_H), exists TYPED : HOPU.assignment_typed sigma, exists N : trm schema_language, exists INSTANCE : HOPU.Instantiates sigma S.(schema_body) N, exists p' : InternalSyntax.frm L, S.(schema_condition) sigma /\ materialise (semantic_normalise (schema_context xs) N frm_type (HOPU.Instantiates_typing sigma (schema_context xs) S.(schema_body) N frm_type TYPED S.(schema_typing) INSTANCE)) = Some p' /\ InternalSyntax.alpha_equiv p' p).
 Proof.
   split.
   - intros [sigma TYPED p' CONDITION RESULT ALPHA].
@@ -1963,7 +1963,7 @@ Definition check_instance_result (xs : list (ivar' L)) (S : schema xs) (theta : 
   end.
 
 Lemma check_instance_result_spec (xs : list (ivar' L)) (S : schema xs) (theta : HOPU.finite_assignment (L := L_H)) (p : InternalSyntax.frm L)
-  : check_instance_result xs S theta p = true <-> exists TYPED : HOPU.finite_assignment_typed theta, exists p' : InternalSyntax.frm L, instantiate_schema xs S (HOPU.assignment_of_list theta) (HOPU.assignment_of_list_typed theta TYPED) = Some p' /\ InternalSyntax.alpha_equiv p' p.
+  : check_instance_result xs S theta p = true <-> (exists TYPED : HOPU.finite_assignment_typed theta, exists p' : InternalSyntax.frm L, instantiate_schema xs S (HOPU.assignment_of_list theta) (HOPU.assignment_of_list_typed theta TYPED) = Some p' /\ InternalSyntax.alpha_equiv p' p).
 Proof.
   unfold check_instance_result. destruct (Bool.bool_dec (assignment_typedb theta) true) as [CHECK | CHECK].
   - set (TYPED := checked_assignment_typing theta CHECK).
@@ -2518,7 +2518,7 @@ Qed.
 Lemma instance_of_iff_found (xs : list (ivar' L)) (S : schema xs) (AUTO : automatic_condition xs S) (p : InternalSyntax.frm L)
   (COVERS : FolViewer.covers (FolViewer.variable_context xs) (InternalSyntax.fvs_frm p))
   (ANCHORED : matching_anchoredb xs S = true)
-  : instance_of xs S p <-> exists theta : HOPU.finite_assignment (L := L_H), find_instance xs S AUTO.(automatic_checker) p COVERS = instance_found theta.
+  : instance_of xs S p <-> (exists theta : HOPU.finite_assignment (L := L_H), find_instance xs S AUTO.(automatic_checker) p COVERS = instance_found theta).
 Proof.
   split.
   - intros INSTANCE. eapply find_instance_complete; [exact ANCHORED | exact INSTANCE].
@@ -2967,7 +2967,7 @@ Proof.
 Qed.
 
 Lemma close_ivars_free (ws : list ivar) (p : frm L) (z : ivar)
-  : is_free_in_frm z (close_ivars p ws) = true <-> ~ In z ws /\ is_free_in_frm z p = true.
+  : is_free_in_frm z (close_ivars p ws) = true <-> (~ In z ws /\ is_free_in_frm z p = true).
 Proof.
   induction ws as [ | x ws IH]; simpl.
   - tauto.

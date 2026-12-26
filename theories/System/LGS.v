@@ -57,7 +57,7 @@ Qed.
 
 Theorem build_accepts (cs : list Sigma) (i : nat)
   (COMPLETE : forall c, L.In c alphabet)
-  : DFA.accepts build cs (S i) <-> (exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e).
+  : DFA.accepts build cs (S i) <-> ((exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e)).
 Proof.
   rewrite build_accepts_powerset by exact COMPLETE.
   now rewrite <- DFA.powerset_thompson_rules_accepts.
@@ -76,7 +76,7 @@ Qed.
 
 Theorem build_output (cs : list Sigma) (i : nat)
   (COMPLETE : forall c, L.In c alphabet)
-  : DFA.output build (DFA.run build cs build.(DFA.start_state)) = Some (S i) <-> (exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e).
+  : DFA.output build (DFA.run build cs build.(DFA.start_state)) = Some (S i) <-> ((exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e)).
 Proof.
   obtain [_ _ _ _ _ FUNCTIONAL] with COMPLETE by build_isPartialDFA.
   rewrite <- DFA.accepts_output_functional by exact FUNCTIONAL.
@@ -84,7 +84,7 @@ Proof.
 Qed.
 
 Lemma prepare_Some (M : DFA.t nat Sigma)
-  : prepare = Some M <-> M = build /\ DFA.output M M.(DFA.start_state) = None.
+  : prepare = Some M <-> (M = build /\ DFA.output M M.(DFA.start_state) = None).
 Proof.
   unfold prepare.
   destruct (DFA.output build build.(DFA.start_state)) as [tag | ] eqn: OUTPUT; split.
@@ -128,7 +128,7 @@ Qed.
 
 Theorem build_accepts_exists (cs : list Sigma)
   (COMPLETE : forall c, L.In c alphabet)
-  : (exists tag, DFA.accepts build cs tag) <-> exists e, L.In e rules /\ Re.in_regex eq cs e.
+  : (exists tag, DFA.accepts build cs tag) <-> (exists e, L.In e rules /\ Re.in_regex eq cs e).
 Proof.
   split.
   - intros ([ | i] & ACCEPT).
@@ -156,7 +156,7 @@ Qed.
 
 Theorem prepare_None
   (COMPLETE : forall c, L.In c alphabet)
-  : prepare = None <-> exists e, L.In e rules /\ Re.in_regex eq [] e.
+  : prepare = None <-> (exists e, L.In e rules /\ Re.in_regex eq [] e).
 Proof.
   obtain [_ _ _ _ _ FUNCTIONAL] with COMPLETE by build_isPartialDFA.
   unfold prepare.
@@ -193,7 +193,7 @@ Qed.
 Theorem prepare_accepts (M : DFA.t nat Sigma) (cs : list Sigma) (i : nat)
   (COMPLETE : forall c, L.In c alphabet)
   (PREPARED : prepare = Some M)
-  : DFA.accepts M cs (S i) <-> (exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e).
+  : DFA.accepts M cs (S i) <-> ((exists e, L.nth_error rules i = Some e /\ Re.in_regex eq cs e) /\ (forall j, j < i -> forall e, L.nth_error rules j = Some e -> ~ Re.in_regex eq cs e)).
 Proof.
   rewrite prepare_Some in PREPARED.
   destruct PREPARED as [-> _].
@@ -435,7 +435,7 @@ Qed.
 
 Theorem scan_one_None (cs : list Sigma)
   (PARTIAL : DFA.isPartialDFA M 0)
-  : scan_one cs = None <-> forall word, forall suffix, forall tag, cs = word ++ suffix -> ~ DFA.accepts M word tag.
+  : scan_one cs = None <-> (forall word, forall suffix, forall tag, cs = word ++ suffix -> ~ DFA.accepts M word tag).
 Proof.
   pose proof (scan_from_spec M.(DFA.start_state) cs PARTIAL) as SPEC.
   unfold scan_one.
@@ -577,7 +577,7 @@ Qed.
 
 Theorem scan_all_None (cs : list Sigma)
   (PARTIAL : DFA.isPartialDFA M 0)
-  : scan_all cs = None <-> forall tokens, ~ tokenizes cs tokens.
+  : scan_all cs = None <-> (forall tokens, ~ tokenizes cs tokens).
 Proof.
   split.
   - intros SCAN tokens TOKENS.
@@ -796,7 +796,7 @@ Proof.
 Qed.
 
 Theorem scan_one_rejects (cs : list Sigma)
-  : scan_one M cs = None <-> forall word, forall suffix, forall e, cs = word ++ suffix -> L.In e rules -> ~ Re.in_regex eq word e.
+  : scan_one M cs = None <-> (forall word, forall suffix, forall e, cs = word ++ suffix -> L.In e rules -> ~ Re.in_regex eq word e).
 Proof.
   obtain PARTIAL with COMPLETE PREPARED by prepare_isPartialDFA.
   rewrite scan_one_None by exact PARTIAL.
@@ -845,7 +845,7 @@ Proof.
 Qed.
 
 Corollary scan_all_rejects (cs : list Sigma)
-  : scan_all M cs = None <-> forall tokens, ~ lexes rules cs tokens.
+  : scan_all M cs = None <-> (forall tokens, ~ lexes rules cs tokens).
 Proof.
   obtain PARTIAL with COMPLETE PREPARED by prepare_isPartialDFA.
   rewrite scan_all_None by exact PARTIAL.
@@ -853,7 +853,7 @@ Proof.
 Qed.
 
 Theorem scan_until_correct (cs : list Sigma) (tokens : list (nat * list Sigma)) (rest : list Sigma)
-  : scan_until M cs = (tokens, rest) <-> lexes_until rules cs tokens rest /\ (rest = [] \/ stuck rules rest).
+  : scan_until M cs = (tokens, rest) <-> (lexes_until rules cs tokens rest /\ (rest = [] \/ stuck rules rest)).
 Proof.
   unfold scan_until. split.
   - revert tokens rest. induction (SN.strict_suffix_hasSN cs) as [cs _ IH]. intros tokens rest.
@@ -1054,7 +1054,7 @@ Qed.
 
 Theorem split_from_using_None (q : Q) (cs : list Sigma) (flags : list bool)
   (FLAGS : flags_valid cs flags)
-  : split_from_using q cs flags = None <-> forall head, forall context, cs = head ++ context -> ACCEPT (L.fold_left NEXT head q) = true -> CONTEXT context = true -> False.
+  : split_from_using q cs flags = None <-> (forall head, forall context, cs = head ++ context -> ACCEPT (L.fold_left NEXT head q) = true -> CONTEXT context = true -> False).
 Proof.
   pose proof (split_from_using_correct q cs flags FLAGS) as CORRECT.
   destruct (split_from_using q cs flags) as [[head context] | ]; split.
@@ -1074,7 +1074,7 @@ Proof.
 Qed.
 
 Theorem split_word_using_None (q : Q) (cs : list Sigma)
-  : split_word_using q cs = None <-> forall head, forall context, cs = head ++ context -> ACCEPT (L.fold_left NEXT head q) = true -> ACCEPT' (L.fold_left NEXT' (L.rev context) start') = true -> False.
+  : split_word_using q cs = None <-> (forall head, forall context, cs = head ++ context -> ACCEPT (L.fold_left NEXT head q) = true -> ACCEPT' (L.fold_left NEXT' (L.rev context) start') = true -> False).
 Proof.
   eapply split_from_using_None.
   intros head context ->. eapply suffix_flags_using_nth.
@@ -1150,7 +1150,7 @@ Definition full_regex {Sigma : Type} (rule : Rule Sigma) : regex Sigma :=
   maybe rule.(body) (Re.Append rule.(body)) rule.(right_context).
 
 Lemma full_regex_spec {Sigma : Type} (rule : Rule Sigma) (cs : list Sigma)
-  : Re.in_regex eq cs (full_regex rule) <-> exists word, exists context, cs = word ++ context /\ Re.in_regex eq word rule.(body) /\ Re.in_regex eq context (context_regex rule).
+  : Re.in_regex eq cs (full_regex rule) <-> (exists word, exists context, cs = word ++ context /\ Re.in_regex eq word rule.(body) /\ Re.in_regex eq context (context_regex rule)).
 Proof.
   destruct rule as [e [e' | ]]; simpl; split.
   - intros MATCH. inv MATCH. now exists s1, s2.
@@ -1201,7 +1201,7 @@ Definition prepare (rules : list (Rule Sigma)) : option (Table Sigma) :=
   if check_rules rules then Some (build_data rules) else None.
 
 Lemma prepare_Some (rules : list (Rule Sigma)) (data : Table Sigma)
-  : prepare rules = Some data <-> data = build_data rules /\ valid_rules rules.
+  : prepare rules = Some data <-> (data = build_data rules /\ valid_rules rules).
 Proof.
   unfold prepare. destruct (check_rules rules) eqn: CHECK; split.
   - intros EQ. injection EQ as <-. split; [reflexivity | now rewrite <- check_rules_spec].
@@ -1211,7 +1211,7 @@ Proof.
 Qed.
 
 Theorem prepare_None (rules : list (Rule Sigma))
-  : prepare rules = None <-> exists rule, L.In rule rules /\ Re.in_regex eq [] rule.(body).
+  : prepare rules = None <-> (exists rule, L.In rule rules /\ Re.in_regex eq [] rule.(body)).
 Proof.
   unfold prepare. destruct (check_rules rules) eqn: CHECK; split.
   - discriminate.
@@ -1455,7 +1455,7 @@ Definition prepare_runtime {Sigma : Type} {Sigma_hasEqDec : hasEqDec Sigma} (alp
   option_map (compile_runtime encode) (prepare alphabet rules).
 
 Corollary prepare_runtime_None {Sigma : Type} {Sigma_hasEqDec : hasEqDec Sigma} (alphabet : list Sigma) (encode : Sigma -> BinNums.N) (rules : list (Rule Sigma))
-  : prepare_runtime alphabet encode rules = None <-> exists rule, L.In rule rules /\ Re.in_regex eq [] rule.(body).
+  : prepare_runtime alphabet encode rules = None <-> (exists rule, L.In rule rules /\ Re.in_regex eq [] rule.(body)).
 Proof.
   unfold prepare_runtime. rewrite <- prepare_None with (alphabet := alphabet).
   destruct (prepare alphabet rules); simpl; split; congruence.
@@ -1681,7 +1681,7 @@ Proof.
 Qed.
 
 Theorem scan_one_rejects (cs : list Sigma)
-  : scan_one (build_data alphabet rules) cs = None <-> forall tag, forall word, forall suffix, ~ maximal_munch rules cs tag word suffix.
+  : scan_one (build_data alphabet rules) cs = None <-> (forall tag, forall word, forall suffix, ~ maximal_munch rules cs tag word suffix).
 Proof.
   split.
   - intros SCAN tag word suffix MATCH. rewrite <- scan_one_correct in MATCH. congruence.
@@ -1712,7 +1712,7 @@ Proof.
 Qed.
 
 Theorem scan_all_rejects (cs : list Sigma)
-  : scan_all (build_data alphabet rules) cs = None <-> forall tokens, ~ lexes rules cs tokens.
+  : scan_all (build_data alphabet rules) cs = None <-> (forall tokens, ~ lexes rules cs tokens).
 Proof.
   unfold scan_all. rewrite Scan.scan_all_rejects. now setoid_rewrite tokenizes_lexes.
 Qed.
@@ -1755,7 +1755,7 @@ Proof.
 Qed.
 
 Theorem prepared_rejects (cs : list Sigma)
-  : scan_all data cs = None <-> forall tokens, ~ lexes rules cs tokens.
+  : scan_all data cs = None <-> (forall tokens, ~ lexes rules cs tokens).
 Proof.
   rewrite prepare_Some in PREPARED. destruct PREPARED as [-> VALID].
   now eapply scan_all_rejects.
@@ -1786,7 +1786,7 @@ Theorem prepare_runtime_rejects {Sigma : Type} {Sigma_hasEqDec : hasEqDec Sigma}
   (COMPLETE : forall c, L.In c alphabet)
   (INJECTIVE : forall c, forall c', encode c = encode c' -> c = c')
   (PREPARED : prepare_runtime alphabet encode rules = Some runtime)
-  : scan_runtime encode runtime cs = None <-> forall tokens, ~ lexes rules cs tokens.
+  : scan_runtime encode runtime cs = None <-> (forall tokens, ~ lexes rules cs tokens).
 Proof.
   unfold prepare_runtime in PREPARED.
   destruct (prepare alphabet rules) as [data | ] eqn: GENERATED; [ | discriminate].
@@ -1804,7 +1804,7 @@ Qed.
 
 Corollary prepare_ascii_rejects (rules : list (Rule ascii)) (runtime : RuntimeTable) (cs : list ascii)
   (PREPARED : prepare_ascii rules = Some runtime)
-  : scan_ascii runtime cs = None <-> forall tokens, ~ lexes rules cs tokens.
+  : scan_ascii runtime cs = None <-> (forall tokens, ~ lexes rules cs tokens).
 Proof.
   eapply prepare_runtime_rejects; [eapply LGS.ascii_alphabet_complete | eapply LGS.ascii_encode_injective | exact PREPARED].
 Qed.
@@ -1868,7 +1868,7 @@ End PLAIN_COMPATIBILITY.
 Theorem scan_one_rejects_matches {Sigma : Type} {Sigma_hasEqDec : hasEqDec Sigma} (alphabet : list Sigma) (rules : list (Rule Sigma)) (cs : list Sigma)
   (COMPLETE : forall c, L.In c alphabet)
   (VALID : valid_rules rules)
-  : scan_one (build_data alphabet rules) cs = None <-> forall rule, forall word, forall context, forall suffix, L.In rule rules -> cs = word ++ context ++ suffix -> Re.in_regex eq word rule.(body) -> Re.in_regex eq context (context_regex rule) -> False.
+  : scan_one (build_data alphabet rules) cs = None <-> (forall rule, forall word, forall context, forall suffix, L.In rule rules -> cs = word ++ context ++ suffix -> Re.in_regex eq word rule.(body) -> Re.in_regex eq context (context_regex rule) -> False).
 Proof.
   pose proof (whole_prepared alphabet rules COMPLETE VALID) as PREPARED.
   assert (WHOLE_REJECT : scan_one (build_data alphabet rules) cs = None <-> LGS.scan_one (DFA.table_to_dfa (build_data alphabet rules).(whole)) cs = None).

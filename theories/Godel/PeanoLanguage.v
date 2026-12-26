@@ -291,7 +291,7 @@ Proof.
 Defined.
 
 Lemma ax_check_spec (c : nat)
-  : (exists w : nat, ax_check w c = true) <-> exists p : frm L, C.(FolCoding.code_frm) p = c /\ p \in FolTheory.ofTheory (PA E).
+  : (exists w : nat, ax_check w c = true) <-> (exists p : frm L, C.(FolCoding.code_frm) p = c /\ p \in FolTheory.ofTheory (PA E)).
 Proof.
   unfold ax_check. split.
   - intros [w CHECK]. rewrite orb_true_iff in CHECK. destruct CHECK as [CHECK | CHECK].
@@ -562,7 +562,7 @@ Proof.
 Qed.
 
 Lemma rec_check_spec (c : nat)
-  : (exists w : nat, rec_check w c = true) <-> exists p : frm L, C.(FolCoding.code_frm) p = c /\ p \in FolTheory.ofTheory PA_rec.
+  : (exists w : nat, rec_check w c = true) <-> (exists p : frm L, C.(FolCoding.code_frm) p = c /\ p \in FolTheory.ofTheory PA_rec).
 Proof.
   split.
   - intros [w CHECK]. unfold rec_check in CHECK. destruct (tag_of w =? 0).

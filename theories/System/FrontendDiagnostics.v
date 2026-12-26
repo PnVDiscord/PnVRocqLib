@@ -213,7 +213,7 @@ Qed.
 #[local] Opaque LGS.build LGS.build_data LGS.prepare.
 
 Theorem lexical_failure_at_iff (prepared : Core.Generator.PreparedFrontend) (cs : list ascii) (offset : nat)
-  : run_located prepared cs = inl (LexicalFailureAt offset) <-> exists lexemes, exists rest, LGS.lexes_until rules cs lexemes rest /\ LGS.stuck rules rest /\ offset = length cs - length rest.
+  : run_located prepared cs = inl (LexicalFailureAt offset) <-> (exists lexemes, exists rest, LGS.lexes_until rules cs lexemes rest /\ LGS.stuck rules rest /\ offset = length cs - length rest).
 Proof.
   pose proof (@LGS.scan_until_correct ascii LGS.ascii_hasEqDec LGS.ascii_alphabet rules prepared.(Core.Generator.lexer) LGS.ascii_alphabet_complete prepared.(Core.Generator.lexer_generated)) as CORRECT.
   unfold run_located, finish. split.
@@ -230,7 +230,7 @@ Proof.
 Qed.
 
 Theorem classification_failure_at_iff (prepared : Core.Generator.PreparedFrontend) (cs : list ascii) (p : position) (lexeme : Core.Generator.Lexeme)
-  : run_located prepared cs = inl (ClassificationFailureAt p lexeme) <-> exists before, exists after, LGS.lexes rules cs (before ++ lexeme :: after) /\ p = mkPosition (length before) (length (L.concat (L.map snd before))) /\ classify lexeme = None /\ L.Forall (fun entry => (classify entry ≠ None)%type) before.
+  : run_located prepared cs = inl (ClassificationFailureAt p lexeme) <-> (exists before, exists after, LGS.lexes rules cs (before ++ lexeme :: after) /\ p = mkPosition (length before) (length (L.concat (L.map snd before))) /\ classify lexeme = None /\ L.Forall (fun entry => (classify entry ≠ None)%type) before).
 Proof.
   unfold run_located, finish. split.
   - destruct (LGS.scan_until prepared.(Core.Generator.lexer) cs) as [lexemes [ | c rest]] eqn: SCAN; [ | discriminate].
@@ -341,7 +341,7 @@ Proof.
 Qed.
 
 Corollary classification_failure_at_iff (cs : list ascii) (p : position) (lexeme : Core.Generator.Lexeme)
-  : run_located cs = inl (ClassificationFailureAt p lexeme) <-> exists before, exists after, LGS.lexes rules cs (before ++ lexeme :: after) /\ p = mkPosition (length before) (length (L.concat (L.map snd before))) /\ classify lexeme = None /\ L.Forall (fun entry => (classify entry ≠ None)%type) before.
+  : run_located cs = inl (ClassificationFailureAt p lexeme) <-> (exists before, exists after, LGS.lexes rules cs (before ++ lexeme :: after) /\ p = mkPosition (length before) (length (L.concat (L.map snd before))) /\ classify lexeme = None /\ L.Forall (fun entry => (classify entry ≠ None)%type) before).
 Proof.
   rewrite run_located_spec. apply Source.classification_failure_at_iff.
 Qed.

@@ -284,7 +284,7 @@ Qed.
 
 (** The augmented grammar numbers A -> c and B -> c as rules 5 and 6. *)
 Lemma core_items (I : LR0Item.t)
-  : (LR0Item.valid_prefix G ac I <-> I = (5, 1) \/ I = (6, 1)) /\ (LR0Item.valid_prefix G bc I <-> I = (5, 1) \/ I = (6, 1)).
+  : (LR0Item.valid_prefix G ac I <-> (I = (5, 1) \/ I = (6, 1))) /\ (LR0Item.valid_prefix G bc I <-> (I = (5, 1) \/ I = (6, 1))).
 Proof.
   pose proof (LR0Item.goto_word_valid_prefix_iff G ac I grammar_well_formed grammar_productive) as AC.
   pose proof (LR0Item.goto_word_valid_prefix_iff G bc I grammar_well_formed grammar_productive) as BC.
@@ -344,7 +344,7 @@ Lemma merged_candidate_actions (gamma : list Sigma) (t : T_aug nat) (a : grammar
   (CANDIDATE : grammar_candidate G gamma t a)
   : a = redA \/ a = redB.
 Proof.
-  assert (ITEMS : forall I, LR0Item.valid_prefix G gamma I <-> I = (5, 1) \/ I = (6, 1)).
+  assert (ITEMS : forall I, LR0Item.valid_prefix G gamma I <-> (I = (5, 1) \/ I = (6, 1))).
   { intros I. destruct PREFIX as [-> | ->]; [exact (proj1 (core_items I)) | exact (proj2 (core_items I))]. }
   destruct CANDIDATE as [I ITEM NEXT | A omega alpha z RULE SOURCE ALPHA TERMINALS CORE CONTEXT].
   - rewrite ITEMS in ITEM. destruct ITEM as [-> | ->]; discriminate.
@@ -540,7 +540,7 @@ Qed.
 
 Theorem prepared_language_iff (prepared : PGS.PreparedParser nat nat) (x : list nat)
   (BUILT : PGS.build_prepared G = inr prepared)
-  : (exists tau, PGS.run prepared x = inr tau) <-> x = [0; 2; 3] \/ x = [1; 2; 4].
+  : (exists tau, PGS.run prepared x = inr tau) <-> (x = [0; 2; 3] \/ x = [1; 2; 4]).
 Proof.
   split.
   - intros (tau & RUN). rewrite build_prepared_priority_iff with (BUILT := BUILT) in RUN.
@@ -556,7 +556,7 @@ Proof.
 Qed.
 
 Theorem merged_language_iff (x : list nat)
-  : x \in priority_language G <-> x = [0; 2; 3] \/ x = [1; 2; 4].
+  : x \in priority_language G <-> (x = [0; 2; 3] \/ x = [1; 2; 4]).
 Proof.
   destruct prepared_cfg_language_incomplete as (prepared & _ & BUILT & _).
   pose proof (build_prepared_priority_language_iff G prepared x BUILT) as LANGUAGE.
@@ -564,7 +564,7 @@ Proof.
 Qed.
 
 Example lost_words_iff (x : list nat)
-  : x \in exact_priority_language G /\ ~ x \in priority_language G <-> x = [0; 2; 4] \/ x = [1; 2; 3].
+  : x \in exact_priority_language G /\ ~ x \in priority_language G <-> (x = [0; 2; 4] \/ x = [1; 2; 3]).
 Proof.
   rewrite exact_language_iff, merged_language_iff. simpl. intuition congruence.
 Qed.
@@ -734,7 +734,7 @@ Qed.
 
 (** The example exercises the preservation theorem on a generated parser. *)
 Example exact_parser
-  : exists prepared, PGS.build_prepared G = inr prepared /\ forall x, forall tau, PGS.run prepared x = inr tau <-> parse_tree G x tau /\ ~ exact_tree_priority_violation G [] EOF tau.
+  : exists prepared, PGS.build_prepared G = inr prepared /\ forall x, forall tau, PGS.run prepared x = inr tau <-> (parse_tree G x tau /\ ~ exact_tree_priority_violation G [] EOF tau).
 Proof.
   assert (BUILT : match PGS.build_prepared G with inl _ => False | inr _ => True end) by now vm_compute.
   destruct (PGS.build_prepared G) as [error | prepared] eqn: BUILD; [contradiction | ].

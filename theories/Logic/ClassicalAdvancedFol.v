@@ -2436,7 +2436,7 @@ Proof.
 Defined.
 
 Theorem extension_over_parameters_iff (M : StructureOf L) (C : Type@{Set_u}) (names : C -> M.(domain_of_discourse)) (Gamma : ensemble (frm (augmented_language L C)))
-  : realized_in_extension (expand M names) Gamma <-> exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary M N h /\ satisfies_frms (expand N (fun c => h (names c))) eta Gamma.
+  : realized_in_extension (expand M names) Gamma <-> (exists N : StructureOf L, exists h : M.(domain_of_discourse) -> N.(domain_of_discourse), exists eta : ivar -> N.(domain_of_discourse), isElementary M N h /\ satisfies_frms (expand N (fun c => h (names c))) eta Gamma).
 Proof.
   split.
   - intros [N h eta ELEMENTARY SAT]. exists (reduct N), h, eta. split.
@@ -2759,7 +2759,7 @@ Definition hull : ensemble M.(domain_of_discourse) :=
   E.image hull_eval E.full.
 
 Lemma hull_in (d : M.(domain_of_discourse))
-  : d \in hull <-> exists t, d = hull_eval t.
+  : d \in hull <-> (exists t, d = hull_eval t).
 Proof.
   unfold hull. rewrite E.in_image_iff. split.
   - intros (t & EQ & _). now exists t.
@@ -2877,7 +2877,7 @@ Proof.
   assert (A'_LE : Cardinality.ofType { d : M.(domain_of_discourse) | d \in A' } =< kappa).
   { transitivity (Cardinality.ofType ({ d : M.(domain_of_discourse) | d \in A } + K)).
     - apply Cardinal2.Cardinality_ofType_image_le with (f := seed). intros d.
-      change (d \in A' <-> exists a, d = seed a). unfold A'. rewrite E.in_image_iff. split.
+      change (d \in A' <-> (exists a, d = seed a)). unfold A'. rewrite E.in_image_iff. split.
       + intros (a & SAME & _). now exists a.
       + intros (a & SAME). exists a. split; [exact SAME | econs].
     - rewrite <- EQ. apply sum_le_infinite; [ | now rewrite EQ | reflexivity].

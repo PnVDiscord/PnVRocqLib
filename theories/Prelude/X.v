@@ -203,7 +203,7 @@ Proof.
 Qed.
 
 Lemma in_combine_seq_from {A : Type} (xs : list A) (start : nat) (i : nat) (x : A)
-  : L.In (i, x) (L.combine (L.seq start (length xs)) xs) <-> exists j, i = start + j /\ L.nth_error xs j = Some x.
+  : L.In (i, x) (L.combine (L.seq start (length xs)) xs) <-> (exists j, i = start + j /\ L.nth_error xs j = Some x).
 Proof.
   revert start i. induction xs as [ | x' xs IH]; simpl; i.
   - split.
@@ -384,7 +384,7 @@ Definition dedup (xs : list A) : list A :=
 Lemma in_dedup_iff (x : A) (xs : list A)
   : L.In x (dedup xs) <-> L.In x xs.
 Proof.
-  assert (FOLD : forall kept, L.In x (L.fold_left (fun kept => fun y => if L.existsb (Prelude.eqb y) kept then kept else y :: kept) xs kept) <-> L.In x kept \/ L.In x xs).
+  assert (FOLD : forall kept, L.In x (L.fold_left (fun kept => fun y => if L.existsb (Prelude.eqb y) kept then kept else y :: kept) xs kept) <-> (L.In x kept \/ L.In x xs)).
   { induction xs as [ | y ys IH]; intros kept; simpl.
     - tauto.
     - rewrite IH. destruct (L.existsb (Prelude.eqb y) kept) eqn: FOUND.
@@ -496,7 +496,7 @@ Proof.
 Qed.
 
 Lemma mapi_from_spec {A : Type} {B : Type} (f : nat -> A -> B) (start : nat) (xs : list A) (y : B)
-  : L.In y (L.mapi_from f start xs) <-> exists i, exists x, L.nth_error xs i = Some x /\ f (start + i) x = y.
+  : L.In y (L.mapi_from f start xs) <-> (exists i, exists x, L.nth_error xs i = Some x /\ f (start + i) x = y).
 Proof.
   revert start. induction xs as [ | x xs IH]; simpl; i.
   - split.
@@ -1949,7 +1949,7 @@ Definition fresh (seen : list A) (x : A) : bool :=
     false.
 
 Lemma fresh_spec (seen : list A) (x : A)
-  : fresh seen x = true <-> L.In x universe /\ ~ L.In x seen.
+  : fresh seen x = true <-> (L.In x universe /\ ~ L.In x seen).
 Proof.
   unfold fresh. destruct (L.in_dec A_hasEqDec x seen), (L.in_dec A_hasEqDec x universe); simpl; intuition discriminate.
 Qed.
@@ -2158,7 +2158,7 @@ Definition contains (rows : list (A * list A')) (x : A) (y : A') : Prop :=
   L.In y (L.concat (L.map snd (L.filter (fun row => Prelude.eqb (fst row) x) rows))).
 
 Lemma contains_cons (x : A) (ys : list A') (rows : list (A * list A')) (x' : A) (y : A')
-  : contains ((x, ys) :: rows) x' y <-> (x = x' /\ L.In y ys) \/ contains rows x' y.
+  : contains ((x, ys) :: rows) x' y <-> ((x = x' /\ L.In y ys) \/ contains rows x' y).
 Proof.
   unfold contains. simpl. destruct (Prelude.eqb x x') eqn: EQ; simpl.
   - rewrite eqb_eq in EQ. subst x'. rewrite L.in_app_iff. tauto.
@@ -2318,7 +2318,7 @@ Definition contains (rows : list (A * cells)) (x : A) : A' -> A'' -> Prop :=
   FiniteRowsSN.contains (L.concat (map snd (filter (fun row => Prelude.eqb (fst row) x) rows))).
 
 Lemma contains_cons (x : A) (row : cells) (rows : list (A * cells)) (x' : A) (y : A') (z : A'')
-  : contains ((x, row) :: rows) x' y z <-> (x = x' /\ FiniteRowsSN.contains row y z) \/ contains rows x' y z.
+  : contains ((x, row) :: rows) x' y z <-> ((x = x' /\ FiniteRowsSN.contains row y z) \/ contains rows x' y z).
 Proof.
   unfold contains. simpl. destruct (Prelude.eqb x x') eqn: EQ; simpl.
   - rewrite eqb_eq in EQ. subst x'. unfold FiniteRowsSN.contains.

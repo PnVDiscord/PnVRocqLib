@@ -920,7 +920,7 @@ Definition env_var_fresh (y : ivar) (Delta : env L) : bool :=
   List.forallb (fun phi => negb (is_free_in_frm y phi)) (env_formulae Delta).
 
 Lemma env_ctx_iff (Gamma : ensemble (frm L)) (Delta : env L) (phi : frm L)
-  : phi \in env_ctx Gamma Delta <-> phi \in Gamma \/ List.In phi (env_formulae Delta).
+  : phi \in env_ctx Gamma Delta <-> (phi \in Gamma \/ List.In phi (env_formulae Delta)).
 Proof.
   induction Delta as [ | Delta IH h psi]; simpl.
   - tauto.
@@ -976,7 +976,7 @@ Proof.
 Qed.
 
 Lemma env_fresh_iff (Gamma : ensemble (frm L)) (Delta : env L) (y : ivar)
-  : is_not_free_in_frms y (env_ctx Gamma Delta) <-> is_not_free_in_frms y Gamma /\ env_var_fresh y Delta = true.
+  : is_not_free_in_frms y (env_ctx Gamma Delta) <-> (is_not_free_in_frms y Gamma /\ env_var_fresh y Delta = true).
 Proof.
   unfold env_var_fresh. rewrite List.forallb_forall. split.
   - intros FRESH. split.
@@ -988,7 +988,7 @@ Proof.
 Qed.
 
 Lemma satisfies_env_ctx_iff (S : isStructureOf L) (rho : ivar -> S.(domain_of_discourse)) (Gamma : ensemble (frm L)) (Delta : env L)
-  : satisfies_frms S rho (env_ctx Gamma Delta) <-> satisfies_frms S rho Gamma /\ List.Forall (satisfies_frm S rho) (env_formulae Delta).
+  : satisfies_frms S rho (env_ctx Gamma Delta) <-> (satisfies_frms S rho Gamma /\ List.Forall (satisfies_frm S rho) (env_formulae Delta)).
 Proof.
   rewrite List.Forall_forall. split.
   - intros SAT. split; intros phi IN; apply SAT; rewrite env_ctx_iff; auto.

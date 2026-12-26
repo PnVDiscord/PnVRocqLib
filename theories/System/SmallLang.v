@@ -207,9 +207,9 @@ Proof.
 Qed.
 
 Lemma holds_con (rho : state) (phi : frm L_Z) (psi : frm L_Z)
-  : holds rho (Con_frm phi psi) <-> holds rho phi /\ holds rho psi.
+  : holds rho (Con_frm phi psi) <-> (holds rho phi /\ holds rho psi).
 Proof.
-  change (~ (holds rho phi -> ~ holds rho psi) <-> holds rho phi /\ holds rho psi).
+  change (~ (holds rho phi -> ~ holds rho psi) <-> (holds rho phi /\ holds rho psi)).
   split.
   - intros NEG. split; apply holds_stable; tauto.
   - tauto.
@@ -611,19 +611,19 @@ Proof.
 Qed.
 
 Corollary vc_in_seq (A : acmd) (A' : acmd) (Q : frm L_Z) (phi : frm L_Z)
-  : List.In phi (vc (ASeq A A') Q) <-> List.In phi (vc A (awp A' Q)) \/ List.In phi (vc A' Q).
+  : List.In phi (vc (ASeq A A') Q) <-> (List.In phi (vc A (awp A' Q)) \/ List.In phi (vc A' Q)).
 Proof.
   simpl. apply List.in_app_iff.
 Qed.
 
 Corollary vc_in_if (b : bexp) (A : acmd) (A' : acmd) (Q : frm L_Z) (phi : frm L_Z)
-  : List.In phi (vc (AIf b A A') Q) <-> List.In phi (vc A Q) \/ List.In phi (vc A' Q).
+  : List.In phi (vc (AIf b A A') Q) <-> (List.In phi (vc A Q) \/ List.In phi (vc A' Q)).
 Proof.
   simpl. apply List.in_app_iff.
 Qed.
 
 Corollary vc_in_while (b : bexp) (I : frm L_Z) (A : acmd) (Q : frm L_Z) (phi : frm L_Z)
-  : List.In phi (vc (AWhile b I A) Q) <-> Imp_frm (Con_frm I (tr_bexp b)) (awp A I) = phi \/ Imp_frm (Con_frm I (Neg_frm (tr_bexp b))) Q = phi \/ List.In phi (vc A I).
+  : List.In phi (vc (AWhile b I A) Q) <-> (Imp_frm (Con_frm I (tr_bexp b)) (awp A I) = phi \/ Imp_frm (Con_frm I (Neg_frm (tr_bexp b))) Q = phi \/ List.In phi (vc A I)).
 Proof.
   reflexivity.
 Qed.
@@ -698,7 +698,7 @@ Definition Unsat (phi : frm L_Z) : Prop :=
   forall rho, ~ holds rho phi.
 
 Lemma vcgen_iff (P : frm L_Z) (A : acmd) (Q : frm L_Z)
-  : Unsat (Neg_frm (vcgen P A Q)) <-> vc_ok A Q /\ FolTheory.ofTheory T_Z ⊢ Imp_frm P (awp A Q).
+  : Unsat (Neg_frm (vcgen P A Q)) <-> (vc_ok A Q /\ FolTheory.ofTheory T_Z ⊢ Imp_frm P (awp A Q)).
 Proof.
   unfold vc_ok, vcgen. rewrite <- proves_foldCon_iff, !T_Z_proves_iff.
   split.
@@ -748,13 +748,13 @@ Definition exists_block (phi : frm L_Z) : list ivar -> frm L_Z :=
   List.fold_right Exs_frm phi.
 
 Lemma holds_all_block (rho : state) (phi : frm L_Z) (xs : list ivar)
-  : holds rho (close_ivars phi xs) <-> forall ns : list Z, List.length ns = List.length xs -> holds (write xs ns rho) phi.
+  : holds rho (close_ivars phi xs) <-> (forall ns : list Z, List.length ns = List.length xs -> holds (write xs ns rho) phi).
 Proof.
   revert rho. induction xs as [ | x xs IH]; intros rho.
   - split.
     + intros SAT [ | n ns] EQ; [exact SAT | discriminate].
     + intros ALL. exact (ALL [] eq_refl).
-  - change ((forall d, holds (update x d rho) (close_ivars phi xs)) <-> forall ns, List.length ns = List.length (x :: xs) -> holds (write (x :: xs) ns rho) phi).
+  - change ((forall d, holds (update x d rho) (close_ivars phi xs)) <-> (forall ns, List.length ns = List.length (x :: xs) -> holds (write (x :: xs) ns rho) phi)).
     split.
     + intros ALL [ | n ns] EQ; [discriminate | ]. simpl. injection EQ as EQ.
       pose proof (ALL n) as STEP. rewrite IH in STEP. now apply STEP.
@@ -906,7 +906,7 @@ Lemma beta_template_spec (rho : state)
   : holds rho beta_template <-> rho 3%nat = (rho 0%nat mod (1 + (rho 2%nat + 1) * rho 1%nat))%Z.
 Proof.
   unfold beta_template. rewrite !holds_con, holds_exs, <- remainder_spec by nia.
-  assert (CON : forall phi : frm L_Z, forall psi : frm L_Z, (exists q, holds (update 4 q rho) (Con_frm phi psi)) <-> exists q, holds (update 4 q rho) phi /\ holds (update 4 q rho) psi).
+  assert (CON : forall phi : frm L_Z, forall psi : frm L_Z, (exists q, holds (update 4 q rho) (Con_frm phi psi)) <-> (exists q, holds (update 4 q rho) phi /\ holds (update 4 q rho) psi)).
   { intros phi psi. split; intros (q & EQ); exists q; [now rewrite holds_con in EQ | now rewrite holds_con]. }
   rewrite CON. reflexivity.
 Qed.
@@ -935,9 +935,9 @@ Lemma cell_template_spec (rho : state) (t : nat)
   (T : rho 2 = Z.of_nat t)
   : holds rho cell_template <-> rho 3 = (digit (rho 0%nat) (rho 1%nat) t - digit (rho 0%nat) (rho 1%nat) (S t))%Z.
 Proof.
-  assert (STEP : forall a : Z, forall a' : Z, holds (update 5 a' (update 4 a rho)) (Con_frm (beta_Z (Var_trm 0) (Var_trm 1) (Var_trm 2) (Var_trm 4)) (Con_frm (beta_Z (Var_trm 0) (Var_trm 1) (ZAdd (Var_trm 2) (ZLit 1%Z)) (Var_trm 5)) (Eqn_frm (Var_trm 3) (ZSub (Var_trm 4) (Var_trm 5))))) <-> a = digit (rho 0) (rho 1) t /\ a' = digit (rho 0) (rho 1) (S t) /\ rho 3 = (a - a')%Z).
+  assert (STEP : forall a : Z, forall a' : Z, holds (update 5 a' (update 4 a rho)) (Con_frm (beta_Z (Var_trm 0) (Var_trm 1) (Var_trm 2) (Var_trm 4)) (Con_frm (beta_Z (Var_trm 0) (Var_trm 1) (ZAdd (Var_trm 2) (ZLit 1%Z)) (Var_trm 5)) (Eqn_frm (Var_trm 3) (ZSub (Var_trm 4) (Var_trm 5))))) <-> (a = digit (rho 0) (rho 1) t /\ a' = digit (rho 0) (rho 1) (S t) /\ rho 3 = (a - a')%Z)).
   { intros a a'. rewrite !holds_con, !beta_Z_spec.
-    - change (a = digit (rho 0) (rho 1) (Z.to_nat (rho 2)) /\ a' = digit (rho 0) (rho 1) (Z.to_nat (rho 2%nat + 1)) /\ rho 3 = (a - a')%Z <-> a = digit (rho 0) (rho 1) t /\ a' = digit (rho 0) (rho 1) (S t) /\ rho 3 = (a - a')%Z).
+    - change (a = digit (rho 0) (rho 1) (Z.to_nat (rho 2)) /\ a' = digit (rho 0) (rho 1) (Z.to_nat (rho 2%nat + 1)) /\ rho 3 = (a - a')%Z <-> (a = digit (rho 0) (rho 1) t /\ a' = digit (rho 0) (rho 1) (S t) /\ rho 3 = (a - a')%Z)).
       rewrite T, Z2Nat.inj_add, !Nat2Z.id by lia. now rewrite PeanoNat.Nat.add_1_r.
     - exact M.
     - exact N.
@@ -1196,7 +1196,7 @@ Proof.
       rewrite read_agree. intros x IN. apply EQ'. now right; right; right.
     - now apply fresh_read.
   }
-  assert (BOTH : forall eta : state, eta m = rho m -> eta n = rho n -> eta i = rho i -> holds eta (Con_frm (row (Var_trm m) (Var_trm n) (Var_trm i) rs) (row (Var_trm m) (Var_trm n) (ZAdd (Var_trm i) (ZLit 1%Z)) rs')) <-> read rs eta = decode (rho m) (rho n) j l /\ read rs' eta = decode (rho m) (rho n) (S j) l).
+  assert (BOTH : forall eta : state, eta m = rho m -> eta n = rho n -> eta i = rho i -> holds eta (Con_frm (row (Var_trm m) (Var_trm n) (Var_trm i) rs) (row (Var_trm m) (Var_trm n) (ZAdd (Var_trm i) (ZLit 1%Z)) rs')) <-> (read rs eta = decode (rho m) (rho n) j l /\ read rs' eta = decode (rho m) (rho n) (S j) l)).
   { intros eta EM EN EI. rewrite holds_con, row_spec with (i := j), row_spec with (i := S j).
     - change (value eta (Var_trm m)) with (eta m). change (value eta (Var_trm n)) with (eta n).
       now rewrite EM, EN, LEN, LEN'.
@@ -1234,7 +1234,7 @@ Lemma steps_spec (rho : state) (k : ivar) (len : nat)
   (M : (0 <= rho (S k))%Z)
   (N : (0 <= rho (S (S k)))%Z)
   (K : rho k = Z.of_nat len)
-  : holds rho (steps k) <-> forall i, i < len -> adjacent (rho (S k)) (rho (S (S k))) i.
+  : holds rho (steps k) <-> (forall i, i < len -> adjacent (rho (S k)) (rho (S (S k))) i).
 Proof.
   unfold steps. set (i := S (S (S k))). set (m := S k). set (n := S m).
   assert (EQ : forall z, update i z rho i = z /\ update i z rho m = rho m /\ update i z rho n = rho n /\ update i z rho k = rho k).
@@ -1268,7 +1268,7 @@ Lemma loop_checks_spec (k : ivar) (us : list ivar) (vs : list ivar) (rho : state
   (EN : rho (S (S k)) = n)
   (M : (0 <= m)%Z)
   (N : (0 <= n)%Z)
-  : holds rho (loop_checks k us vs) <-> read us rho = decode m n 0 l /\ read vs rho = decode m n len l /\ ~ holds rho (guard xs b vs) /\ forall i, i < len -> adjacent m n i.
+  : holds rho (loop_checks k us vs) <-> (read us rho = decode m n 0 l /\ read vs rho = decode m n len l /\ ~ holds rho (guard xs b vs) /\ forall i, i < len -> adjacent m n i).
 Proof.
   subst m n. unfold loop_checks. rewrite !holds_con, holds_neg, steps_spec with (len := len) by assumption.
   rewrite row_spec with (i := 0), row_spec with (i := len) by easy.
@@ -1384,7 +1384,7 @@ Proof.
   set (k := S (maxs used)). set (meta := fresh used 3).
   assert (PRESERVE : forall ns, read us (write meta ns rho) = read us rho /\ read vs (write meta ns rho) = read vs rho).
   { intros ns. split; apply read_outside; intros x IN; apply fresh_outside; unfold used, trace_vars; destruct kp; rewrite !List.in_app_iff; tauto. }
-  assert (TIME : forall ns, forall phi, holds (write meta ns rho) (time_check kp k phi) <-> (match kp with Some z => rho z = write meta ns rho k | None => True end) /\ holds (write meta ns rho) phi).
+  assert (TIME : forall ns, forall phi, holds (write meta ns rho) (time_check kp k phi) <-> ((match kp with Some z => rho z = write meta ns rho k | None => True end) /\ holds (write meta ns rho) phi)).
   { intros ns phi. destruct kp as [z | ]; [ | simpl time_check; tauto].
     unfold time_check. rewrite holds_con. change (holds _ (Eqn_frm _ _)) with (write meta ns rho k = write meta ns rho z).
     assert (IN : List.In z used) by now unfold used, trace_vars; rewrite !List.in_app_iff; simpl; tauto.
@@ -1856,7 +1856,7 @@ Proof.
 Qed.
 
 Theorem hoare_iff_exists_annotation (P : frm L_Z) (C : cmd) (Q : frm L_Z)
-  : hoare P C Q <-> exists A : acmd, erase A = C /\ vc_ok A Q /\ FolTheory.ofTheory T_Z ⊢ Imp_frm P (awp A Q).
+  : hoare P C Q <-> (exists A : acmd, erase A = C /\ vc_ok A Q /\ FolTheory.ofTheory T_Z ⊢ Imp_frm P (awp A Q)).
 Proof.
   split.
   - intros DER. pose proof (annotate_spec C Q) as (ERASE & OK & _).

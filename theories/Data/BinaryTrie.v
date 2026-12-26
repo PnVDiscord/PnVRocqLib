@@ -406,7 +406,7 @@ Proof.
 Qed.
 
 Lemma mem_add (key : N) (values : t) (key' : N)
-  : mem key' (add key values) = true <-> key' = key \/ mem key' values = true.
+  : mem key' (add key values) = true <-> (key' = key \/ mem key' values = true).
 Proof.
   rewrite !mem_lookup. unfold add. destruct (N.eq_dec key' key) as [-> | NE].
   - rewrite NMap.lookup_insert_eq. tauto.
@@ -428,13 +428,13 @@ Proof.
 Qed.
 
 Corollary in_add_iff (key : N) (values : t) (key' : N)
-  : L.In key' (elements (add key values)) <-> key' = key \/ L.In key' (elements values).
+  : L.In key' (elements (add key values)) <-> (key' = key \/ L.In key' (elements values)).
 Proof.
   rewrite <- !mem_spec. now rewrite <- mem_add.
 Qed.
 
 Lemma mem_remove (key : N) (values : t) (key' : N)
-  : mem key' (remove key values) = true <-> mem key' values = true /\ key' ≠ key.
+  : mem key' (remove key values) = true <-> (mem key' values = true /\ key' ≠ key).
 Proof.
   rewrite !mem_lookup. unfold remove. destruct (N.eq_dec key' key) as [-> | NE].
   - rewrite NMap.lookup_remove_eq. split; [discriminate | tauto].
@@ -442,13 +442,13 @@ Proof.
 Qed.
 
 Corollary in_remove_iff (key : N) (values : t) (key' : N)
-  : L.In key' (elements (remove key values)) <-> L.In key' (elements values) /\ key' ≠ key.
+  : L.In key' (elements (remove key values)) <-> (L.In key' (elements values) /\ key' ≠ key).
 Proof.
   rewrite <- !mem_spec. now rewrite <- mem_remove.
 Qed.
 
 Lemma fold_left_add_spec (keys : list N) (values : t) (key : N)
-  : L.In key (elements (L.fold_left (fun values' => fun key' => add key' values') keys values)) <-> L.In key keys \/ L.In key (elements values).
+  : L.In key (elements (L.fold_left (fun values' => fun key' => add key' values') keys values)) <-> (L.In key keys \/ L.In key (elements values)).
 Proof.
   revert values. induction keys as [ | key' keys IH]; intros values; simpl; [tauto | ].
   rewrite IH, in_add_iff. intuition congruence.
@@ -600,7 +600,7 @@ Proof.
 Qed.
 
 Lemma mem_add (key : N * N) (values : t) (key' : N * N)
-  : mem key' (add key values) = true <-> key' = key \/ mem key' values = true.
+  : mem key' (add key values) = true <-> (key' = key \/ mem key' values = true).
 Proof.
   rewrite !mem_lookup. unfold add. destruct (pair_hasEqdec N.eq_dec N.eq_dec key' key) as [-> | NE].
   - rewrite HMap.lookup_insert_eq. tauto.
@@ -622,13 +622,13 @@ Proof.
 Qed.
 
 Corollary in_add_iff (key : N * N) (values : t) (key' : N * N)
-  : L.In key' (elements (add key values)) <-> key' = key \/ L.In key' (elements values).
+  : L.In key' (elements (add key values)) <-> (key' = key \/ L.In key' (elements values)).
 Proof.
   rewrite <- !mem_spec. now rewrite <- mem_add.
 Qed.
 
 Lemma mem_remove (key : N * N) (values : t) (key' : N * N)
-  : mem key' (remove key values) = true <-> mem key' values = true /\ key' ≠ key.
+  : mem key' (remove key values) = true <-> (mem key' values = true /\ key' ≠ key).
 Proof.
   rewrite !mem_lookup. unfold remove. destruct (pair_hasEqdec N.eq_dec N.eq_dec key' key) as [-> | NE].
   - rewrite HMap.lookup_remove_eq. split; [discriminate | tauto].
@@ -636,13 +636,13 @@ Proof.
 Qed.
 
 Corollary in_remove_iff (key : N * N) (values : t) (key' : N * N)
-  : L.In key' (elements (remove key values)) <-> L.In key' (elements values) /\ key' ≠ key.
+  : L.In key' (elements (remove key values)) <-> (L.In key' (elements values) /\ key' ≠ key).
 Proof.
   rewrite <- !mem_spec. now rewrite <- mem_remove.
 Qed.
 
 Lemma fold_left_add_spec (keys : list (N * N)) (values : t) (key : N * N)
-  : L.In key (elements (L.fold_left (fun values' => fun key' => add key' values') keys values)) <-> L.In key keys \/ L.In key (elements values).
+  : L.In key (elements (L.fold_left (fun values' => fun key' => add key' values') keys values)) <-> (L.In key keys \/ L.In key (elements values)).
 Proof.
   revert values. induction keys as [ | key' keys IH]; intros values; simpl; [tauto | ].
   rewrite IH, in_add_iff. intuition congruence.
@@ -661,7 +661,7 @@ Proof.
 Qed.
 
 Corollary in_add_eq_iff (key : N * N) (values : t) (key' : N * N)
-  : L.In key' (elements (add key values)) <-> key = key' \/ L.In key' (elements values).
+  : L.In key' (elements (add key values)) <-> (key = key' \/ L.In key' (elements values)).
 Proof.
   rewrite in_add_iff. intuition congruence.
 Qed.
@@ -676,7 +676,7 @@ Definition filter (p : N * N -> bool) (values : t) : t :=
   from_list (L.filter p (elements values)).
 
 Corollary in_filter_eq_iff (p : N * N -> bool) (values : t) (key : N * N)
-  : L.In key (elements (filter p values)) <-> L.In key (elements values) /\ p key = true.
+  : L.In key (elements (filter p values)) <-> (L.In key (elements values) /\ p key = true).
 Proof.
   unfold filter. rewrite from_list_spec. now rewrite <- L.filter_In.
 Qed.

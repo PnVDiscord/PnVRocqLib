@@ -1297,7 +1297,7 @@ Proof.
 Qed.
 
 Corollary replay_selected (x : list (Token.t T)) (tau : tree)
-  : Stream.complete (Stream.replay x) = inr tau <-> AdvancedPGS.selected_parse_tree grammar (L.map Token.kind x) (TokenTree.erase Token.kind tau) /\ TokenTree.tokens tau = x.
+  : Stream.complete (Stream.replay x) = inr tau <-> (AdvancedPGS.selected_parse_tree grammar (L.map Token.kind x) (TokenTree.erase Token.kind tau) /\ TokenTree.tokens tau = x).
 Proof.
   rewrite Stream.complete_replay, Tokens.parser_correct, Tokens.Core.parser_selected_iff. reflexivity.
 Qed.
@@ -1305,7 +1305,7 @@ Qed.
 (** Classification and parsing of a given lexeme list from the initial
     state, as performed after lexing. *)
 Lemma result_fold_iff (lexemes : list (nat * list ascii)) (tau : tree)
-  : Stream.result (Some (L.fold_left (Stream.consume classify_at) lexemes (Some (Stream.replay [])))) = inr tau <-> classified tau [] lexemes /\ AdvancedPGS.selected_parse_tree grammar (L.map Token.kind (TokenTree.tokens tau)) (TokenTree.erase Token.kind tau).
+  : Stream.result (Some (L.fold_left (Stream.consume classify_at) lexemes (Some (Stream.replay [])))) = inr tau <-> (classified tau [] lexemes /\ AdvancedPGS.selected_parse_tree grammar (L.map Token.kind (TokenTree.tokens tau)) (TokenTree.erase Token.kind tau)).
 Proof.
   rewrite <- consumed_iff. split.
   - destruct (L.fold_left _ _ _) as [s | ] eqn: OK; [ | discriminate].

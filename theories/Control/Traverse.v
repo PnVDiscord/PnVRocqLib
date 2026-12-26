@@ -26,7 +26,7 @@ Proof.
 Qed.
 
 Lemma traverse_concat_option_none_iff {A : Type} {A' : Type} (f : A -> option (list A')) (xs : list A)
-  : traverse_concat f xs = None <-> exists x : A, L.In x xs /\ f x = None.
+  : traverse_concat f xs = None <-> (exists x : A, L.In x xs /\ f x = None).
 Proof.
   induction xs as [ | x xs IH]; simpl.
   - split; [discriminate | ]. intros (x & IN & FAILURE). contradiction.

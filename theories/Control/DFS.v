@@ -167,7 +167,7 @@ Qed.
 
 Variant valid (st : state) : Prop :=
   | valid_intro
-    (COLORS : forall x, member x st.(seen) <-> member x st.(black) \/ L.In x st.(active))
+    (COLORS : forall x, member x st.(seen) <-> (member x st.(black) \/ L.In x st.(active)))
     (BLACK : forall x, member x st.(black) -> SN.sn edge x)
     (FRAMES : frames st.(black) st.(active) st.(pending))
     (PATH : path st.(active)).
@@ -453,7 +453,7 @@ Definition bad : option A :=
   cycle nodes (live_next_of live) nodes.
 
 Lemma live_set_spec (x : A)
-  : L.In x (HSet.elements live_set) <-> frozen x = true /\ rtc edge initial x.
+  : L.In x (HSet.elements live_set) <-> (frozen x = true /\ rtc edge initial x).
 Proof.
   unfold live_set. rewrite HSet.in_filter_eq_iff.
   rewrite reachable_spec.
@@ -465,7 +465,7 @@ Proof.
 Qed.
 
 Lemma live_next_spec (x : A) (x' : A)
-  : L.In x' (live_next x) <-> L.In x (HSet.elements live_set) /\ edge x x' /\ L.In x' (HSet.elements live_set).
+  : L.In x' (live_next x) <-> (L.In x (HSet.elements live_set) /\ edge x x' /\ L.In x' (HSet.elements live_set)).
 Proof.
   unfold live_next, live_next_of. destruct (HSet.mem x live_set) eqn: LIVE.
   - rewrite HSet.mem_eq_spec in LIVE. rewrite L.filter_In, HSet.mem_eq_spec. tauto.
@@ -667,7 +667,7 @@ Definition predecessors (rows : list (V * list Edge)) : list Row -> list Edge :=
   L.flat_map (fun row : Row => maybe [] id (L.lookup (fst row) rows)).
 
 Lemma incoming_add (e : Edge) (rows : list (V * list Edge)) (v : V) (e' : Edge)
-  : L.In e' (maybe [] id (L.lookup v (add_incoming e rows))) <-> (v = snd e /\ e' = e) \/ L.In e' (maybe [] id (L.lookup v rows)).
+  : L.In e' (maybe [] id (L.lookup v (add_incoming e rows))) <-> ((v = snd e /\ e' = e) \/ L.In e' (maybe [] id (L.lookup v rows))).
 Proof.
   induction rows as [ | [w es] rows IH]; simpl.
   - destruct (B.decide (v = snd e)); simpl; intuition congruence.
@@ -677,14 +677,14 @@ Proof.
 Qed.
 
 Lemma incoming_spec (v : V) (e : Edge)
-  : L.In e (maybe [] id (L.lookup v incoming)) <-> L.In e edges /\ snd e = v.
+  : L.In e (maybe [] id (L.lookup v incoming)) <-> (L.In e edges /\ snd e = v).
 Proof.
   unfold incoming. induction edges as [ | e' edges' IH]; [simpl; tauto | ].
   cbn [L.fold_right]. rewrite incoming_add, IH. simpl. intuition congruence.
 Qed.
 
 Lemma predecessors_spec (front : list Row) (e : Edge)
-  : L.In e (predecessors incoming front) <-> L.In e edges /\ L.In (snd e) (map fst front).
+  : L.In e (predecessors incoming front) <-> (L.In e edges /\ L.In (snd e) (map fst front)).
 Proof.
   unfold predecessors. rewrite L.in_flat_map, L.in_map_iff. split.
   - intros ([v labels] & IN & EDGE). rewrite incoming_spec in EDGE. destruct EDGE as [EDGE ->].
@@ -711,7 +711,7 @@ Definition extend (front : list Row) : list Edge -> list Row -> list Row :=
   end.
 
 Lemma extend_keys (front : list Row) (todo : list Edge) (seen : list Row) (v : V)
-  : L.In v (map fst (extend front todo seen)) <-> L.In v (map fst seen) \/ exists label, exists v', L.In ((v, label), v') todo /\ L.In v' (map fst front).
+  : L.In v (map fst (extend front todo seen)) <-> (L.In v (map fst seen) \/ exists label, exists v', L.In ((v, label), v') todo /\ L.In v' (map fst front)).
 Proof.
   revert seen. induction todo as [ | [[x label] y] todo IH]; intros seen; simpl.
   - split; [now left | ]. intros [IN | (? & ? & BAD & _)]; tauto.
@@ -737,7 +737,7 @@ Proof.
 Qed.
 
 Lemma predecessor_keys (front : list Row) (seen : list Row) (v : V)
-  : L.In v (map fst (extend front (predecessors incoming front) seen)) <-> L.In v (map fst seen) \/ exists label, exists v', L.In ((v, label), v') edges /\ L.In v' (map fst front).
+  : L.In v (map fst (extend front (predecessors incoming front) seen)) <-> (L.In v (map fst seen) \/ exists label, exists v', L.In ((v, label), v') edges /\ L.In v' (map fst front)).
 Proof.
   rewrite extend_keys. split.
   - intros [IN | (label & v' & IN & FRONT)]; [now left | ]. right. exists label, v'.

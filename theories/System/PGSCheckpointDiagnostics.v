@@ -130,7 +130,7 @@ Qed.
 
 Lemma priority_evaluation (P : PGS.Parser N T) (x : list T)
   (BUILD : PGS.build G = inr P)
-  : x \in AdvancedPGS.priority_language G <-> exists tau, SN.evaluates (PGS.run_step P) (PGS.run_initial P x) (inr tau).
+  : x \in AdvancedPGS.priority_language G <-> (exists tau, SN.evaluates (PGS.run_step P) (PGS.run_initial P x) (inr tau)).
 Proof.
   split.
   - intros [tau TREE SAFE]. exists tau. rewrite PGS.parsing_run_spec.

@@ -622,7 +622,7 @@ Proof.
 Qed.
 
 Lemma in_regex_star {Sigma : Type} (e : regex Sigma) (cs : list Sigma)
-  : Re.in_regex eq cs (Re.Star e) <-> exists xss, cs = L.concat xss /\ L.Forall (fun xs => Re.in_regex eq xs e) xss.
+  : Re.in_regex eq cs (Re.Star e) <-> (exists xss, cs = L.concat xss /\ L.Forall (fun xs => Re.in_regex eq xs e) xss).
 Proof.
   split.
   - intros IN. remember (Re.Star e) as e' eqn: EQ. induction IN; inv EQ.
@@ -632,7 +632,7 @@ Proof.
 Qed.
 
 Lemma in_regex_union {Sigma : Type} (e : regex Sigma) (e' : regex Sigma) (cs : list Sigma)
-  : Re.in_regex eq cs (Re.Union e e') <-> Re.in_regex eq cs e \/ Re.in_regex eq cs e'.
+  : Re.in_regex eq cs (Re.Union e e') <-> (Re.in_regex eq cs e \/ Re.in_regex eq cs e').
 Proof.
   split.
   - intros IN. inv IN; auto.
@@ -640,7 +640,7 @@ Proof.
 Qed.
 
 Lemma in_regex_append {Sigma : Type} (e : regex Sigma) (e' : regex Sigma) (cs : list Sigma)
-  : Re.in_regex eq cs (Re.Append e e') <-> exists cs', exists cs'', cs = cs' ++ cs'' /\ Re.in_regex eq cs' e /\ Re.in_regex eq cs'' e'.
+  : Re.in_regex eq cs (Re.Append e e') <-> (exists cs', exists cs'', cs = cs' ++ cs'' /\ Re.in_regex eq cs' e /\ Re.in_regex eq cs'' e').
 Proof.
   split.
   - intros IN. inv IN. eauto.
@@ -648,7 +648,7 @@ Proof.
 Qed.
 
 Lemma in_regex_star_unfold {Sigma : Type} (e : regex Sigma) (cs : list Sigma)
-  : Re.in_regex eq cs (Re.Star e) <-> cs = [] \/ exists cs', exists cs'', cs = cs' ++ cs'' /\ Re.in_regex eq cs' e /\ Re.in_regex eq cs'' (Re.Star e).
+  : Re.in_regex eq cs (Re.Star e) <-> (cs = [] \/ exists cs', exists cs'', cs = cs' ++ cs'' /\ Re.in_regex eq cs' e /\ Re.in_regex eq cs'' (Re.Star e)).
 Proof.
   split.
   - intros IN. inv IN.
@@ -1020,7 +1020,7 @@ Proof.
 Qed.
 
 Lemma in_regex_rename (e : regex Sigma) (cs : list Sigma')
-  : in_regex eq cs (rename e) <-> exists cs', in_regex eq cs' e /\ L.map f cs' = cs.
+  : in_regex eq cs (rename e) <-> (exists cs', in_regex eq cs' e /\ L.map f cs' = cs).
 Proof.
   split; [ | now intros (cs' & IN & <-); apply in_regex_map].
   intros IN. remember (rename e) as r eqn: EQ. revert e EQ.
@@ -1150,7 +1150,7 @@ Proof.
 Qed.
 
 Theorem empty_regex_spec {Sigma : Type} (e : regex Sigma)
-  : empty_regex e = true <-> forall cs : list Sigma, ~ Re.in_regex eq cs e.
+  : empty_regex e = true <-> (forall cs : list Sigma, ~ Re.in_regex eq cs e).
 Proof.
   split.
   - intros EMPTY cs. now apply empty_regex_sound.
@@ -1237,13 +1237,13 @@ Proof.
 Qed.
 
 Lemma _union_regex_list_spec (es : list (regex Sigma)) (cs : list Sigma)
-  : Re.in_regex eq cs (_union_regex_list es) <-> exists e, L.In e es /\ Re.in_regex eq cs e.
+  : Re.in_regex eq cs (_union_regex_list es) <-> (exists e, L.In e es /\ Re.in_regex eq cs e).
 Proof.
   induction es as [ | e es IH].
   - simpl. rewrite in_regex_null. firstorder.
   - destruct es as [ | e' es].
     + symmetry. now rewrite <- _regex_list_language_singleton.
-    + change (Re.in_regex eq cs (Re.Union e (_union_regex_list (e' :: es))) <-> exists e'', (e = e'' \/ L.In e'' (e' :: es)) /\ Re.in_regex eq cs e'').
+    + change (Re.in_regex eq cs (Re.Union e (_union_regex_list (e' :: es))) <-> (exists e'', (e = e'' \/ L.In e'' (e' :: es)) /\ Re.in_regex eq cs e'')).
       rewrite in_regex_union, IH. split.
       * intros [MATCH | (e'' & IN & MATCH)].
         { exists e. split; [now left | exact MATCH]. }
@@ -1289,7 +1289,7 @@ Fixpoint _regex_distinct (es : list (regex Sigma)) (seen : list (regex Sigma)) :
   end.
 
 Lemma _regex_distinct_spec (es : list (regex Sigma)) (seen : list (regex Sigma)) (e : regex Sigma)
-  : L.In e (_regex_distinct es seen) <-> L.In e es /\ ~ L.In e seen.
+  : L.In e (_regex_distinct es seen) <-> (L.In e es /\ ~ L.In e seen).
 Proof.
   revert seen. induction es as [ | e' es IH]; intros seen; simpl; [tauto | ].
   destruct (L.in_dec regex_hasEqDec e' seen) as [IN | NOT_IN]; simpl; rewrite IH; simpl.
@@ -1333,7 +1333,7 @@ Definition _union_regex_trim (es : list (regex Sigma)) : list (regex Sigma) :=
   if L.existsb nullable_regex es' then es' else es.
 
 Lemma _union_regex_trim_spec (es : list (regex Sigma)) (cs : list Sigma)
-  : (exists e, L.In e (_union_regex_trim es) /\ Re.in_regex eq cs e) <-> exists e, L.In e es /\ Re.in_regex eq cs e.
+  : (exists e, L.In e (_union_regex_trim es) /\ Re.in_regex eq cs e) <-> (exists e, L.In e es /\ Re.in_regex eq cs e).
 Proof.
   unfold _union_regex_trim. destruct (L.existsb nullable_regex (L.filter _regex_not_empty es)) eqn: NULLABLE; [ | reflexivity].
   rewrite L.existsb_exists in NULLABLE. destruct NULLABLE as (e' & MEMBER & NULLABLE).
@@ -1595,11 +1595,11 @@ Definition chars (xs : list Sigma) : regex Sigma :=
   L.fold_right Re.Union Re.Null (L.map Re.Char xs).
 
 Lemma chars_spec (xs : list Sigma) (cs : list Sigma)
-  : Re.in_regex eq cs (chars xs) <-> exists c, cs = [c] /\ L.In c xs.
+  : Re.in_regex eq cs (chars xs) <-> (exists c, cs = [c] /\ L.In c xs).
 Proof.
   induction xs as [ | c xs IH].
   - rewrite in_regex_null. split; [contradiction | intros (c & _ & [])].
-  - change (Re.in_regex eq cs (Re.Union (Re.Char c) (chars xs)) <-> exists c', cs = [c'] /\ L.In c' (c :: xs)).
+  - change (Re.in_regex eq cs (Re.Union (Re.Char c) (chars xs)) <-> (exists c', cs = [c'] /\ L.In c' (c :: xs))).
     rewrite in_regex_union, in_regex_char, IH. split.
     + intros [-> | (c' & -> & IN)].
       * exists c. now split; [ | left].

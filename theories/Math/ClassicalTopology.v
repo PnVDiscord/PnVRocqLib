@@ -456,7 +456,7 @@ Proof.
     rewrite EQ. apply empty_isCompact.
   - assert (EQ : E.fromList (x :: xs) == E.union (E.singleton x) (E.fromList xs)).
     { intros y. rewrite E.in_union_iff, E.in_singleton_iff.
-      change (x = y \/ L.In y xs <-> y = x \/ L.In y xs). intuition congruence. }
+      change (x = y \/ L.In y xs <-> (y = x \/ L.In y xs)). intuition congruence. }
     rewrite EQ. apply union_isCompact; [apply singleton_isCompact | exact IH].
 Qed.
 
@@ -635,7 +635,7 @@ Proof.
 Qed.
 
 Theorem compact_iff_finite_intersection_property {A : Type} {TOPOLOGY : topology A}
-  : @isCompactSpace A TOPOLOGY <-> forall Cs : ensemble (ensemble A), (forall C, C \in Cs -> isClosed C) -> hasFiniteIntersectionProperty Cs -> exists x, x \in E.intersections Cs.
+  : @isCompactSpace A TOPOLOGY <-> (forall Cs : ensemble (ensemble A), (forall C, C \in Cs -> isClosed C) -> hasFiniteIntersectionProperty Cs -> exists x, x \in E.intersections Cs).
 Proof.
   split.
   - intros COMPACT Cs CLOSED FIP. now apply compact_finite_intersection_property.
@@ -740,7 +740,7 @@ Proof.
     rewrite EQ. apply full_isClopen.
   - assert (EQ : E.intersections (E.fromList (U :: Us)) == E.intersection U (E.intersections (E.fromList Us))).
     { intros x. rewrite E.in_intersections_iff, E.in_intersection_iff, E.in_intersections_iff.
-      change ((forall V, U = V \/ L.In V Us -> x \in V) <-> x \in U /\ (forall V, L.In V Us -> x \in V)).
+      change ((forall V, U = V \/ L.In V Us -> x \in V) <-> (x \in U /\ (forall V, L.In V Us -> x \in V))).
       split.
       - intros ALL. split; [apply ALL; now left | intros V IN; apply ALL; now right].
       - intros [IN ALL] V [<- | MEMBER]; auto. }

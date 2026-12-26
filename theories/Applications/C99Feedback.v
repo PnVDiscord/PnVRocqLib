@@ -376,7 +376,7 @@ Qed.
 
 Lemma classified_token (ctx : Ctx) (lexeme : nat * list ascii) (x : list (Token.t C99Input.T))
   (CLASSIFY : classify_token ctx lexeme = Some x)
-  : x = [] \/ exists token, x = [token] /\ (Token.kind token = 0 \/ Token.kind token = 25 -> (Token.kind token = 25 <-> visible (Token.lexeme token) (identifier_scopes ctx) /\ ordinary_position ctx = false)).
+  : x = [] \/ exists token, x = [token] /\ (Token.kind token = 0 \/ Token.kind token = 25 -> (Token.kind token = 25 <-> (visible (Token.lexeme token) (identifier_scopes ctx) /\ ordinary_position ctx = false))).
 Proof.
   pose proof (simple_classification lexeme) as SIMPLE. unfold classify_token, classify_in, classify_identifier in CLASSIFY.
   destruct (C99Lexical.classify lexeme) as [[ | t [ | t' x']] | ]; try discriminate.
@@ -396,7 +396,7 @@ Lemma classified_visible (tau : tree) (x : list (Token.t C99Input.T)) (lexemes :
   (LATER : L.length x <= k)
   (INDEX : L.nth_error (TokenTree.tokens tau) k = Some token)
   (IDENTIFIER : Token.kind token = 0 \/ Token.kind token = 25)
-  : Token.kind token = 25 <-> visible (Token.lexeme token) (identifier_scopes (fetch_context tau k)) /\ ordinary_position (fetch_context tau k) = false.
+  : Token.kind token = 25 <-> (visible (Token.lexeme token) (identifier_scopes (fetch_context tau k)) /\ ordinary_position (fetch_context tau k) = false).
 Proof.
   induction CLASSIFIED as [x ALL | x y lexeme lexemes ctx <- CLASSIFY REST IH].
   - rewrite ALL in INDEX. rewrite <- L.nth_error_None in LATER. congruence.
@@ -414,7 +414,7 @@ Theorem c99_visible_typedefs (cs : list ascii) (tau : tree) (k : nat) (token : T
   (RUN : run_feedback cs = inr tau)
   (INDEX : L.nth_error (TokenTree.tokens tau) k = Some token)
   (IDENTIFIER : Token.kind token = 0 \/ Token.kind token = 25)
-  : Token.kind token = 25 <-> visible (Token.lexeme token) (identifier_scopes (fetch_context tau k)) /\ ordinary_position (fetch_context tau k) = false.
+  : Token.kind token = 25 <-> (visible (Token.lexeme token) (identifier_scopes (fetch_context tau k)) /\ ordinary_position (fetch_context tau k) = false).
 Proof.
   rewrite run_feedback_correct in RUN. destruct RUN as [lexemes _ CONTEXT SELECTED].
   rewrite postorder_classified_iff in CONTEXT by exact SELECTED.
@@ -426,7 +426,7 @@ Corollary postorder_visible_typedefs (cs : list ascii) (tau : tree) (k : nat) (t
   (FETCH : postorder_context tau k ctx)
   (INDEX : L.nth_error (TokenTree.tokens tau) k = Some token)
   (IDENTIFIER : Token.kind token = 0 \/ Token.kind token = 25)
-  : Token.kind token = 25 <-> visible (Token.lexeme token) (identifier_scopes ctx) /\ ordinary_position ctx = false.
+  : Token.kind token = 25 <-> (visible (Token.lexeme token) (identifier_scopes ctx) /\ ordinary_position ctx = false).
 Proof.
   pose proof RUN as CONSISTENT. rewrite run_feedback_correct in CONSISTENT. destruct CONSISTENT as [_ _ _ SELECTED].
   rewrite postorder_context_iff in FETCH by exact SELECTED. subst ctx. exact (c99_visible_typedefs cs tau k token RUN INDEX IDENTIFIER).

@@ -22,7 +22,7 @@ Record symbols (A : Type) (arity : A -> nat) : Type :=
   { symbol_code : A -> nat
   ; symbol_code_inj : forall a : A, forall a' : A, symbol_code a = symbol_code a' -> a = a'
   ; symbol_valid : nat -> bool
-  ; symbol_valid_spec : forall c : nat, symbol_valid c = true <-> exists a : A, symbol_code a = c
+  ; symbol_valid_spec : forall c : nat, symbol_valid c = true <-> (exists a : A, symbol_code a = c)
   ; symbol_valid_isPR : isPR1 (fun c => Nat.b2n (symbol_valid c))
   ; symbol_arity : nat -> nat
   ; symbol_arity_spec : forall a : A, symbol_arity (symbol_code a) = arity a
@@ -573,7 +573,7 @@ Proof.
 Defined.
 
 Lemma is_trm_code_spec (c : nat)
-  : is_trm_code c = true <-> exists t : trm L, code_trm s t = c.
+  : is_trm_code c = true <-> (exists t : trm L, code_trm s t = c).
 Proof.
   unfold is_trm_code. rewrite Nat.ltb_lt. split.
   - exact (proj1 (syntax_value_sound c)).
@@ -739,7 +739,7 @@ Proof.
 Qed.
 
 Lemma is_frm_code_spec (c : nat)
-  : is_frm_code c = true <-> exists p : frm L, code_frm s p = c.
+  : is_frm_code c = true <-> (exists p : frm L, code_frm s p = c).
 Proof.
   unfold is_frm_code. rewrite Nat.ltb_lt. split.
   - apply formula_value_sound.

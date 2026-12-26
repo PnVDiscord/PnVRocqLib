@@ -787,7 +787,7 @@ Qed.
 
 Lemma accessible_anchor_flexible_iff (Gamma : ctx extended_language) (X : meta) (X' : meta) (M : trm extended_language) (Ms : list (trm extended_language))
   (SPINE : spine M = (@Con_trm extended_language (flexible X'), Ms))
-  : accessible_anchor Gamma X M <-> X = X' /\ anchor_spine Gamma X' Ms.
+  : accessible_anchor Gamma X M <-> (X = X' /\ anchor_spine Gamma X' Ms).
 Proof.
   rewrite <- accessible_metas_spec.
   rewrite accessible_metas_flexible with (X := X') (Ms := Ms) by exact SPINE.
@@ -802,7 +802,7 @@ Qed.
 
 Lemma accessible_anchor_rigid_app_iff (Gamma : ctx extended_language) (X : meta) (M : trm extended_language) (M' : trm extended_language)
   (RIGID : rigid_atomb (App_trm M M') = true)
-  : accessible_anchor Gamma X (App_trm M M') <-> accessible_anchor Gamma X M \/ accessible_anchor Gamma X M'.
+  : accessible_anchor Gamma X (App_trm M M') <-> (accessible_anchor Gamma X M \/ accessible_anchor Gamma X M').
 Proof.
   rewrite <- !accessible_metas_spec.
   rewrite accessible_metas_rigid_app by exact RIGID. now rewrite <- in_app_iff.
@@ -3331,7 +3331,7 @@ Definition binding_support : finite_assignment -> list meta :=
   flat_map (fun binding => metas (snd binding)).
 
 Lemma snapshot_support (Xs : list meta) (sigma : assignment) (X : meta)
-  : In X (binding_support (snapshot Xs sigma)) <-> exists X', In X' Xs /\ In X (metas (sigma X')).
+  : In X (binding_support (snapshot Xs sigma)) <-> (exists X', In X' Xs /\ In X (metas (sigma X'))).
 Proof.
   unfold binding_support, snapshot. rewrite in_flat_map. split.
   - intros (binding & IN & SUPPORT). rewrite in_map_iff in IN.
@@ -3535,7 +3535,7 @@ Definition new_metas (s : session) (Es : problem) : list meta :=
 
 Lemma new_metas_spec (s : session) (Es : problem) (X : meta)
   (VALID : valid s)
-  : In X (new_metas s Es) <-> In X (problem_metas Es) /\ ~ In X (map fst s.(bindings)).
+  : In X (new_metas s Es) <-> (In X (problem_metas Es) /\ ~ In X (map fst s.(bindings))).
 Proof.
   unfold new_metas. rewrite nodup_In, filter_In.
   split; intros (IN & NOT_IN); split; [exact IN | | exact IN | ].
@@ -3683,7 +3683,7 @@ Definition assignment_support (sigma : assignment) : list meta -> list meta :=
   flat_map (fun X => metas (sigma X)).
 
 Corollary assignment_support_spec (sigma : assignment) (Xs : list meta) (X : meta)
-  : In X (assignment_support sigma Xs) <-> exists X', In X' Xs /\ In X (metas (sigma X')).
+  : In X (assignment_support sigma Xs) <-> (exists X', In X' Xs /\ In X (metas (sigma X'))).
 Proof.
   unfold assignment_support. now rewrite <- in_flat_map.
 Qed.
@@ -3904,7 +3904,7 @@ Definition collision (s : session) (Es : problem) : bool :=
 
 Lemma collision_spec (s : session) (Es : problem)
   (VALID : valid s)
-  : collision s Es = true <-> exists X, In X (problem_metas Es) /\ ~ In X (map fst s.(bindings)) /\ In X (support s).
+  : collision s Es = true <-> (exists X, In X (problem_metas Es) /\ ~ In X (map fst s.(bindings)) /\ In X (support s)).
 Proof.
   unfold collision. destruct (L.null (support s)) eqn: EMPTY.
   { rewrite L.null_spec in EMPTY. rewrite EMPTY. split; [discriminate | ].
@@ -4576,7 +4576,7 @@ Fixpoint eval_merge_tree (t : merge_tree) : answer :=
   end.
 
 Lemma merge_tree_node_solved (t : merge_tree) (t' : merge_tree) (s : session)
-  : eval_merge_tree (merge_node t t') = solved s <-> exists left, exists right, eval_merge_tree t = solved left /\ eval_merge_tree t' = solved right /\ merge left right = solved s.
+  : eval_merge_tree (merge_node t t') = solved s <-> (exists left, exists right, eval_merge_tree t = solved left /\ eval_merge_tree t' = solved right /\ merge left right = solved s).
 Proof.
   cbn [eval_merge_tree]. split.
   - destruct (eval_merge_tree t) as [left | reason]; [ | discriminate].
@@ -5021,7 +5021,7 @@ Qed.
 
 Theorem merge_tree_success_supported (t : merge_tree)
   (PATTERN : Forall pattern_session (HOPUSession.merge_tree_leaves t))
-  : (exists s, HOPUSession.eval_merge_tree t = HOPUSession.solved s) <-> exists sigma, exists _ : assignment_typed sigma, solves sigma (HOPUSession.merge_tree_constraints t).
+  : (exists s, HOPUSession.eval_merge_tree t = HOPUSession.solved s) <-> (exists sigma, exists _ : assignment_typed sigma, solves sigma (HOPUSession.merge_tree_constraints t)).
 Proof.
   split.
   - intros (s & RUN). obtain [VALID _ _] with PATTERN RUN by eval_merge_tree_pattern_session.
@@ -5045,7 +5045,7 @@ Qed.
 Theorem merge_tree_success_permutation (t : merge_tree) (t' : merge_tree)
   (PATTERN : Forall pattern_session (HOPUSession.merge_tree_leaves t))
   (PERM : Permutation (HOPUSession.merge_tree_leaves t) (HOPUSession.merge_tree_leaves t'))
-  : (exists s, HOPUSession.eval_merge_tree t = HOPUSession.solved s) <-> exists s', HOPUSession.eval_merge_tree t' = HOPUSession.solved s'.
+  : (exists s, HOPUSession.eval_merge_tree t = HOPUSession.solved s) <-> (exists s', HOPUSession.eval_merge_tree t' = HOPUSession.solved s').
 Proof.
   assert (PATTERN' : Forall pattern_session (HOPUSession.merge_tree_leaves t')) by now rewrite <- PERM.
   rewrite merge_tree_success_supported with (PATTERN := PATTERN), merge_tree_success_supported with (PATTERN := PATTERN').
@@ -5059,7 +5059,7 @@ Corollary merge_success_assoc_pattern (s : session) (s' : session) (s'' : sessio
   (SESSION : pattern_session s)
   (SESSION' : pattern_session s')
   (PATTERN : Forall equation_pattern s''.(HOPUSessionCore.constraints))
-  : (exists prefix, exists result, HOPUSession.merge s s' = HOPUSession.solved prefix /\ HOPUSession.merge prefix s'' = HOPUSession.solved result) <-> exists suffix, exists result', HOPUSession.merge s' s'' = HOPUSession.solved suffix /\ HOPUSession.merge s suffix = HOPUSession.solved result'.
+  : (exists prefix, exists result, HOPUSession.merge s s' = HOPUSession.solved prefix /\ HOPUSession.merge prefix s'' = HOPUSession.solved result) <-> (exists suffix, exists result', HOPUSession.merge s' s'' = HOPUSession.solved suffix /\ HOPUSession.merge s suffix = HOPUSession.solved result').
 Proof.
   destruct SESSION' as [VALID' IMAGES' PATTERN']. split.
   - intros (prefix & result & PREFIX & LEFT). destruct SESSION as [VALID IMAGES _].

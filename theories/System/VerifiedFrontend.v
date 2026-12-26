@@ -22,7 +22,7 @@ Parameter prepare : list Rule -> option Runtime.
 Parameter scan : Runtime -> list ascii -> option (list (nat * list ascii)).
 Parameter lexes : list Rule -> list ascii -> list (nat * list ascii) -> Prop.
 Parameter scan_correct : forall rules : list Rule, forall r : Runtime, forall cs : list ascii, forall ts : list (nat * list ascii), prepare rules = Some r -> (scan r cs = Some ts <-> lexes rules cs ts).
-Parameter scan_rejects : forall rules : list Rule, forall r : Runtime, forall cs : list ascii, prepare rules = Some r -> (scan r cs = None <-> forall ts : list (nat * list ascii), ~ lexes rules cs ts).
+Parameter scan_rejects : forall rules : list Rule, forall r : Runtime, forall cs : list ascii, prepare rules = Some r -> (scan r cs = None <-> (forall ts : list (nat * list ascii), ~ lexes rules cs ts)).
 Parameter lexes_consumes : forall rules : list Rule, forall cs : list ascii, forall ts : list (nat * list ascii), lexes rules cs ts -> L.concat (L.map snd ts) = cs.
 Parameter lexes_functional : forall rules : list Rule, forall cs : list ascii, forall ts : list (nat * list ascii), forall ts' : list (nat * list ascii), lexes rules cs ts -> lexes rules cs ts' -> ts = ts'.
 
@@ -99,7 +99,7 @@ Qed.
 
 Corollary scan_rejects (rules : list Rule) (r : Runtime) (cs : list ascii)
   (PREPARED : prepare rules = Some r)
-  : scan r cs = None <-> forall ts, ~ lexes rules cs ts.
+  : scan r cs = None <-> (forall ts, ~ lexes rules cs ts).
 Proof.
   exact (@LGS.scan_all_rejects ascii LGS.ascii_hasEqDec LGS.ascii_alphabet rules r LGS.ascii_alphabet_complete PREPARED cs).
 Qed.
@@ -350,7 +350,7 @@ Proof.
 Qed.
 
 Corollary lex_rejects (prepared : PreparedFrontend) (cs : list ascii)
-  : Backend.scan prepared.(lexer) cs = None <-> forall lexemes : list Lexeme, ~ Backend.lexes Rules.rules cs lexemes.
+  : Backend.scan prepared.(lexer) cs = None <-> (forall lexemes : list Lexeme, ~ Backend.lexes Rules.rules cs lexemes).
 Proof.
   exact (Backend.scan_rejects Rules.rules prepared.(lexer) cs prepared.(lexer_generated)).
 Qed.
@@ -599,7 +599,7 @@ Proof.
 Qed.
 
 Corollary lexer_rejects (cs : list ascii)
-  : lexer cs = None <-> forall lexemes : list Lexeme, ~ Backend.lexes Rules.rules cs lexemes.
+  : lexer cs = None <-> (forall lexemes : list Lexeme, ~ Backend.lexes Rules.rules cs lexemes).
 Proof.
   rewrite lexer_equiv. exact (Generator.lex_rejects prepared_frontend cs).
 Qed.
@@ -1049,7 +1049,7 @@ Proof.
 Qed.
 
 Theorem parser_correct (x : list token) (tau : tree)
-  : parser x = inr tau <-> Core.parser (terminals x) = inr (erase tau) /\ tokens tau = x.
+  : parser x = inr tau <-> (Core.parser (terminals x) = inr (erase tau) /\ tokens tau = x).
 Proof.
   split.
   - intros RUN. split.
@@ -1068,20 +1068,20 @@ Proof.
 Qed.
 
 Corollary parser_selected_iff (x : list token) (tau : tree)
-  : parser x = inr tau <-> AdvancedPGS.selected_parse_tree grammar (terminals x) (erase tau) /\ tokens tau = x.
+  : parser x = inr tau <-> (AdvancedPGS.selected_parse_tree grammar (terminals x) (erase tau) /\ tokens tau = x).
 Proof.
   rewrite parser_correct, Core.parser_selected_iff. reflexivity.
 Qed.
 
 Corollary parser_parse_tree_iff (x : list token) (tau : tree)
   (UNIQUE : PGS.conflict_free grammar (LALR1.construct grammar))
-  : parser x = inr tau <-> parse_tree grammar (terminals x) (erase tau) /\ tokens tau = x.
+  : parser x = inr tau <-> (parse_tree grammar (terminals x) (erase tau) /\ tokens tau = x).
 Proof.
   rewrite parser_correct, Core.parser_parse_tree_iff by exact UNIQUE. reflexivity.
 Qed.
 
 Theorem run_correct (cs : list ascii) (tau : tree)
-  : run cs = inr tau <-> Core.run cs = inr (erase tau) /\ tokenize cs = inr (tokens tau).
+  : run cs = inr tau <-> (Core.run cs = inr (erase tau) /\ tokenize cs = inr (tokens tau)).
 Proof.
   split.
   - intros RUN. split.
@@ -1100,14 +1100,14 @@ Proof.
 Qed.
 
 Corollary run_selected_iff (cs : list ascii) (tau : tree)
-  : run cs = inr tau <-> Core.selected_source_parse_tree cs (erase tau) /\ source_tokens cs (tokens tau).
+  : run cs = inr tau <-> (Core.selected_source_parse_tree cs (erase tau) /\ source_tokens cs (tokens tau)).
 Proof.
   rewrite run_correct, Core.run_selected_iff, tokenize_correct. reflexivity.
 Qed.
 
 Corollary run_parse_tree_iff (cs : list ascii) (tau : tree)
   (UNIQUE : PGS.conflict_free grammar (LALR1.construct grammar))
-  : run cs = inr tau <-> Core.source_parse_tree cs (erase tau) /\ source_tokens cs (tokens tau).
+  : run cs = inr tau <-> (Core.source_parse_tree cs (erase tau) /\ source_tokens cs (tokens tau)).
 Proof.
   rewrite run_correct, Core.run_parse_tree_iff, tokenize_correct by exact UNIQUE. reflexivity.
 Qed.

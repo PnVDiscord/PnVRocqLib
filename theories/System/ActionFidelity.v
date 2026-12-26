@@ -85,7 +85,7 @@ Proof.
 Qed.
 
 Theorem mismatch_check_spec (q : nat) (t : T_aug T)
-  : check_mismatch (q, t) = true <-> L.In q (parser_states P) /\ ~ agrees q t.
+  : check_mismatch (q, t) = true <-> (L.In q (parser_states P) /\ ~ agrees q t).
 Proof.
   unfold check_mismatch. simpl fst. rewrite Bool.andb_true_iff, L.existsb_exists, Bool.negb_true_iff, <- Bool.not_true_iff_false, same_action_spec.
   split.
@@ -102,7 +102,7 @@ Proof.
 Qed.
 
 Theorem action_check_failure_witness
-  : check_action_fidelity = false <-> exists cell, check_mismatch cell = true.
+  : check_action_fidelity = false <-> (exists cell, check_mismatch cell = true).
 Proof.
   unfold check_action_fidelity. rewrite <- Bool.not_true_iff_false, L.forallb_forall.
   split.
@@ -681,7 +681,7 @@ Proof.
 Qed.
 
 Theorem compare_tables_spec (P : PGS.Parser N T) (P' : PGS.Parser N T)
-  : compare_tables = Ready P P' <-> PGS.build_LR1 G = inr P /\ PGS.build G = inr P' /\ ActionFidelity.structural P P' (LR1.core_map G).
+  : compare_tables = Ready P P' <-> (PGS.build_LR1 G = inr P /\ PGS.build G = inr P' /\ ActionFidelity.structural P P' (LR1.core_map G)).
 Proof.
   rewrite compare_tables_eq, <- ActionFidelity.check_structure_spec.
   unfold compare_with, compare_checked, PGS.build_LR1, PGS.build, PGS.build_using.
@@ -826,7 +826,7 @@ Qed.
 
 Theorem check_path_spec (P : PGS.Parser N T) (P' : PGS.Parser N T) (gamma : list Sigma) (cell : nat * T_aug T)
   (READY : compare_tables = Ready P P')
-  : check_path gamma cell = true <-> L.In cell (map ActionFidelity.cell_id (snd diagnose)) /\ LR0.reaches (LR1.machine G) (fst cell) gamma (LR1.machine G).(LR0.start_state).
+  : check_path gamma cell = true <-> (L.In cell (map ActionFidelity.cell_id (snd diagnose)) /\ LR0.reaches (LR1.machine G) (fst cell) gamma (LR1.machine G).(LR0.start_state)).
 Proof.
   assert (BUILD : PGS.build_LR1 G = inr P).
   { rewrite compare_tables_spec in READY. tauto. }

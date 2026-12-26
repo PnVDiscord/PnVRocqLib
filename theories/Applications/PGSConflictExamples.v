@@ -78,7 +78,7 @@ Proof.
 Qed.
 
 Theorem parse_tree_exact (x : list nat) (tau : raw_parse_tree nat nat)
-  : parse_tree G x tau <-> (x = [0; 0] /\ tau = tau_aa) \/ (x = [0; 1] /\ tau = tau_ab).
+  : parse_tree G x tau <-> ((x = [0; 0] /\ tau = tau_aa) \/ (x = [0; 1] /\ tau = tau_ab)).
 Proof.
   split.
   - intros [VALID ROOT YIELD]. destruct tau as [t | A taus]; [discriminate | ].
@@ -101,7 +101,7 @@ Proof.
 Qed.
 
 Theorem language_exact (x : list nat)
-  : x \in language G <-> x = [0; 0] \/ x = [0; 1].
+  : x \in language G <-> (x = [0; 0] \/ x = [0; 1]).
 Proof.
   rewrite <- parse_tree_language_iff by exact grammar_well_formed.
   split.

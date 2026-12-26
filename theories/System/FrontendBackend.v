@@ -31,7 +31,7 @@ Qed.
 
 Corollary scan_rejects (rules : list Rule) (runtime : Runtime) (cs : list ascii)
   (PREPARED : prepare rules = Some runtime)
-  : scan runtime cs = None <-> forall ts, ~ lexes rules cs ts.
+  : scan runtime cs = None <-> (forall ts, ~ lexes rules cs ts).
 Proof.
   exact (LGS2.prepare_ascii_rejects rules runtime cs PREPARED).
 Qed.

@@ -1094,7 +1094,7 @@ Proof.
 Qed.
 
 Corollary forest_valid_app (taus : raw_parse_forest N T) (taus' : raw_parse_forest N T)
-  : forest_valid (taus ++ taus') <-> forest_valid taus /\ forest_valid taus'.
+  : forest_valid (taus ++ taus') <-> (forest_valid taus /\ forest_valid taus').
 Proof.
   rewrite !forest_valid_forall, L.Forall_app. reflexivity.
 Qed.

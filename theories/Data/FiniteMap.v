@@ -1092,7 +1092,7 @@ Proof.
 Qed.
 
 Lemma codes_spec (q : BinNums.N)
-  : L.In q codes <-> exists x, L.In x items /\ encode x = q.
+  : L.In q codes <-> (exists x, L.In x items /\ encode x = q).
 Proof.
   unfold codes. rewrite FS.in_fromList_eq_iff, L.in_map_iff.
   split.

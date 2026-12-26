@@ -64,7 +64,7 @@ Proof.
 Qed.
 
 Lemma comment_spec (cs : list ascii)
-  : XRe.matches comment cs <-> exists xs, clean xs /\ cs = ["/"; "*"] ++ xs ++ ["*"; "/"].
+  : XRe.matches comment cs <-> (exists xs, clean xs /\ cs = ["/"; "*"] ++ xs ++ ["*"; "/"]).
 Proof.
   split.
   - intros (open & rest & -> & START & xs & close & -> & MATCH & END').
@@ -76,13 +76,13 @@ Proof.
 Qed.
 
 Corollary characters_spec (codes : list nat) (xs : list ascii)
-  : Re.in_regex eq xs (C99Lexical.characters codes) <-> exists c, xs = [c] /\ L.In c (L.map ascii_of_nat codes).
+  : Re.in_regex eq xs (C99Lexical.characters codes) <-> (exists c, xs = [c] /\ L.In c (L.map ascii_of_nat codes)).
 Proof.
   apply XRe.chars_spec.
 Qed.
 
 Lemma except_spec (codes : list nat) (xs : list ascii)
-  : Re.in_regex eq xs (C99Lexical.except codes) <-> exists c, xs = [c] /\ ~ L.In (nat_of_ascii c) codes.
+  : Re.in_regex eq xs (C99Lexical.except codes) <-> (exists c, xs = [c] /\ ~ L.In (nat_of_ascii c) codes).
 Proof.
   unfold C99Lexical.except. rewrite characters_spec. split.
   - intros (c & -> & IN). rewrite L.in_map_iff in IN. destruct IN as (n & <- & IN).
@@ -128,7 +128,7 @@ Proof.
 Qed.
 
 Lemma plus_stars (cs : list ascii)
-  : Re.in_regex eq cs (C99Lexical.plus (Re.Char "*")) <-> L.Forall (eq "*") cs /\ cs ≠ [].
+  : Re.in_regex eq cs (C99Lexical.plus (Re.Char "*")) <-> (L.Forall (eq "*") cs /\ cs ≠ []).
 Proof.
   unfold C99Lexical.plus. rewrite in_regex_append. split.
   - intros (xs & ys & -> & IN & STARS). rewrite in_regex_char in IN. subst xs.
@@ -138,7 +138,7 @@ Proof.
 Qed.
 
 Lemma piece_spec (cs : list ascii)
-  : Re.in_regex eq cs piece <-> exists xs, exists c, cs = xs ++ [c] /\ L.Forall (eq "*") xs /\ c ≠ "*" /\ (xs ≠ [] -> c ≠ "/").
+  : Re.in_regex eq cs piece <-> (exists xs, exists c, cs = xs ++ [c] /\ L.Forall (eq "*") xs /\ c ≠ "*" /\ (xs ≠ [] -> c ≠ "/")).
 Proof.
   unfold piece. rewrite in_regex_union, except_spec, in_regex_append. split.
   - intros [(c & -> & NO) | (xs & ys & -> & IN & LAST)].
@@ -193,7 +193,7 @@ Proof.
 Qed.
 
 Lemma last_star (cs : list ascii)
-  : Re.in_regex eq cs (C99Lexical.plus (Re.Char "*")) <-> exists xs, cs = xs ++ ["*"] /\ L.Forall (eq "*") xs.
+  : Re.in_regex eq cs (C99Lexical.plus (Re.Char "*")) <-> (exists xs, cs = xs ++ ["*"] /\ L.Forall (eq "*") xs).
 Proof.
   rewrite plus_stars. split.
   - intros (ALL & NE). destruct cs as [ | c xs _] using L.rev_ind; [contradiction | ].
@@ -204,7 +204,7 @@ Proof.
 Qed.
 
 Lemma body_spec (cs : list ascii)
-  : clean cs <-> exists xs, exists ys, cs = xs ++ ys /\ Re.in_regex eq xs (Re.Star piece) /\ L.Forall (eq "*") ys.
+  : clean cs <-> (exists xs, exists ys, cs = xs ++ ys /\ Re.in_regex eq xs (Re.Star piece) /\ L.Forall (eq "*") ys).
 Proof.
   split.
   - induction cs as [ | c cs IH] using L.rev_ind; intros CLEAN.

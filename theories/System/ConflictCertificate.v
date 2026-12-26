@@ -308,7 +308,7 @@ Definition same_coreb (gamma : list Sigma) (gamma' : list Sigma) : bool :=
 (** The checker compares the computed item sets for every grammar.
     Identifying these sets with valid prefixes requires productivity. *)
 Lemma same_coreb_items (gamma : list Sigma) (gamma' : list Sigma)
-  : same_coreb gamma gamma' = true <-> forall I, L.In I (L.fold_left (LR0Item.goto G) gamma (LR0Item.initial G)) <-> L.In I (L.fold_left (LR0Item.goto G) gamma' (LR0Item.initial G)).
+  : same_coreb gamma gamma' = true <-> (forall I, L.In I (L.fold_left (LR0Item.goto G) gamma (LR0Item.initial G)) <-> L.In I (L.fold_left (LR0Item.goto G) gamma' (LR0Item.initial G))).
 Proof.
   unfold same_coreb. rewrite Bool.andb_true_iff, !L.all_membersb_spec, !L.Forall_forall.
   split.

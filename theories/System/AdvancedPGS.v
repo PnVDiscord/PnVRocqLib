@@ -85,7 +85,7 @@ Proof.
 Qed.
 
 Theorem grammar_candidate_iff_same_core_exact (gamma : list Sigma) (t : T_aug T) (a : grammar_action)
-  : grammar_candidate gamma t a <-> exists gamma', same_core gamma gamma' /\ exact_candidate gamma' t a.
+  : grammar_candidate gamma t a <-> (exists gamma', same_core gamma gamma' /\ exact_candidate gamma' t a).
 Proof.
   split.
   - intros [I PREFIX NEXT | A omega alpha z RULE SOURCE ALPHA TERMINALS CORE CONTEXT].
@@ -101,7 +101,7 @@ Definition core_stable : Prop :=
   forall gamma, forall gamma', same_core gamma gamma' -> forall t, forall A, forall omega, lr1_reduction G gamma t A omega <-> lr1_reduction G gamma' t A omega.
 
 Theorem core_stable_iff_candidates
-  : core_stable <-> forall gamma, forall t, forall a, grammar_candidate gamma t a <-> exact_candidate gamma t a.
+  : core_stable <-> (forall gamma, forall t, forall a, grammar_candidate gamma t a <-> exact_candidate gamma t a).
 Proof.
   split.
   - intros STABLE gamma t a. split; [ | apply exact_candidate_incl].
@@ -330,7 +330,7 @@ Theorem grammar_candidate_spec (q : nat) (gamma : list Sigma) (t : T_aug T) (a :
   (GOOD : isCFG G)
   (PRODUCTIVE : isAllProductive G)
   (PATH : LR0.reaches M q gamma M.(LR0.start_state))
-  : grammar_candidate G gamma t a <-> exists a', PGS.candidate G (LALR1.construct G) q t a' /\ erase_action a' = a.
+  : grammar_candidate G gamma t a <-> (exists a', PGS.candidate G (LALR1.construct G) q t a' /\ erase_action a' = a).
 Proof.
   split.
   - intros CANDIDATE. exists (concrete_action q t a). split.
@@ -511,7 +511,7 @@ Qed.
 Lemma policy_correspondence (M : LALR1.LALR1Automaton G nat) (C : grammar_action N T -> Prop) (q : nat) (t : T_aug T)
   (SOUND : forall a, PGS.candidate G M q t a -> C (erase_action a))
   (COMPLETE : forall a, C a -> exists a', PGS.candidate G M q t a' /\ erase_action a' = a)
-  : forall a, (C a /\ (forall a', C a' -> a' ≠ a -> grammar_outranks G t a a')) <-> exists a', PGS.wins G t (PGS.candidates G M q t) a' /\ erase_action a' = a.
+  : forall a, (C a /\ (forall a', C a' -> a' ≠ a -> grammar_outranks G t a a')) <-> (exists a', PGS.wins G t (PGS.candidates G M q t) a' /\ erase_action a' = a).
 Proof.
   intros a. split.
   - intros [CANDIDATE DOMINANT]. obtain (a' & CANDIDATE' & SAME) with CANDIDATE by COMPLETE.
@@ -536,7 +536,7 @@ Qed.
 Lemma grammar_wins_correspondence (M : LALR1.LALR1Automaton G nat) (gamma : list (N_aug N + T_aug T)) (q : nat) (t : T_aug T)
   (SOUND : forall a, PGS.candidate G M q t a -> grammar_candidate G gamma t (erase_action a))
   (COMPLETE : forall a, grammar_candidate G gamma t a -> exists a', PGS.candidate G M q t a' /\ erase_action a' = a)
-  : forall a, grammar_wins G gamma t a <-> exists a', PGS.wins G t (PGS.candidates G M q t) a' /\ erase_action a' = a.
+  : forall a, grammar_wins G gamma t a <-> (exists a', PGS.wins G t (PGS.candidates G M q t) a' /\ erase_action a' = a).
 Proof.
   intros a. rewrite <- policy_correspondence with (C := grammar_candidate G gamma t) by assumption.
   split; intros [IN DOM]; now econs.
@@ -555,7 +555,7 @@ Context (BUILD : PGS.build G = inr P).
 
 Lemma grammar_selection_table (q : nat) (stack : Stack) (t : T_aug T) (a : grammar_action N T)
   (STACK : grammar_stack q stack)
-  : grammar_wins G (forest_roots (PGS.stack_forest stack)) t a <-> exists a', PGS.action_at P q t = Some a' /\ erase_action a' = a.
+  : grammar_wins G (forest_roots (PGS.stack_forest stack)) t a <-> (exists a', PGS.action_at P q t = Some a' /\ erase_action a' = a).
 Proof.
   obtain (GOOD & PRODUCTIVE & _) with BUILD by PGS.build_inr.
   obtain PATH with GOOD STACK by PGS.grammar_stack_path.
@@ -742,7 +742,7 @@ Qed.
 Lemma grammar_shift_outranks_reduce (t : T_aug T) (A : N_aug N) (omega : list Sigma) (p : nat) (p' : nat) (assoc : CFG.assoc)
   (TOKEN : (G_aug G).(CFG.terminal_priority) t = Some (p, assoc))
   (RULE : (G_aug G).(CFG.production_priority) (A, omega) = Some p')
-  : grammar_outranks G t GrammarShift (GrammarReduce A omega) <-> p' < p \/ p' = p /\ assoc = CFG.RightAssoc.
+  : grammar_outranks G t GrammarShift (GrammarReduce A omega) <-> (p' < p \/ p' = p /\ assoc = CFG.RightAssoc).
 Proof.
   rewrite grammar_outranks_rank. unfold grammar_rank. rewrite TOKEN, RULE.
   destruct assoc; simpl; split.
@@ -758,7 +758,7 @@ Qed.
 Lemma grammar_reduce_outranks_shift (t : T_aug T) (A : N_aug N) (omega : list Sigma) (p : nat) (p' : nat) (assoc : CFG.assoc)
   (TOKEN : (G_aug G).(CFG.terminal_priority) t = Some (p, assoc))
   (RULE : (G_aug G).(CFG.production_priority) (A, omega) = Some p')
-  : grammar_outranks G t (GrammarReduce A omega) GrammarShift <-> p < p' \/ p = p' /\ assoc = CFG.LeftAssoc.
+  : grammar_outranks G t (GrammarReduce A omega) GrammarShift <-> (p < p' \/ p = p' /\ assoc = CFG.LeftAssoc).
 Proof.
   rewrite grammar_outranks_rank. unfold grammar_rank. rewrite TOKEN, RULE.
   destruct assoc; simpl; split.
@@ -803,7 +803,7 @@ with forest_priority_ind' := Induction for forest_priority Sort Prop.
 Combined Scheme tree_forest_priority_ind from tree_priority_ind', forest_priority_ind'.
 
 Lemma forest_priority_cons_iff (alpha : list Sigma) (t : T_aug T) (tau : raw_parse_tree N T) (taus : raw_parse_forest N T)
-  : forest_priority alpha t (tau :: taus) <-> tree_priority alpha (List.hd t (yield taus)) tau /\ forest_priority (alpha ++ [tree_root tau]) t taus.
+  : forest_priority alpha t (tau :: taus) <-> (tree_priority alpha (List.hd t (yield taus)) tau /\ forest_priority (alpha ++ [tree_root tau]) t taus).
 Proof.
   split.
   - intros FOREST. inv FOREST. now split.
@@ -811,7 +811,7 @@ Proof.
 Qed.
 
 Lemma forest_priority_app (alpha : list Sigma) (t : T_aug T) (taus : raw_parse_forest N T) (taus' : raw_parse_forest N T)
-  : forest_priority alpha t (taus ++ taus') <-> forest_priority alpha (List.hd t (yield taus')) taus /\ forest_priority (alpha ++ forest_roots taus) t taus'.
+  : forest_priority alpha t (taus ++ taus') <-> (forest_priority alpha (List.hd t (yield taus')) taus /\ forest_priority (alpha ++ forest_roots taus) t taus').
 Proof.
   revert alpha. induction taus as [ | tau taus IH]; intros alpha.
   - simpl. rewrite L.app_nil_r. split.
@@ -865,7 +865,7 @@ Proof.
 Defined.
 
 Theorem grammar_wins_iff_no_priority_violation (alpha : list Sigma) (t : T_aug T) (a : grammar_action N T)
-  : grammar_wins G alpha t a <-> grammar_candidate G alpha t a /\ ~ priority_violation alpha t a.
+  : grammar_wins G alpha t a <-> (grammar_candidate G alpha t a /\ ~ priority_violation alpha t a).
 Proof.
   split.
   - intros [CANDIDATE DOMINANT]. split; [exact CANDIDATE | ].
@@ -1047,7 +1047,7 @@ Definition merge_preserves_winners : Prop :=
   forall gamma, forall gamma', same_core G gamma gamma' -> forall t, forall a, forall a', exact_wins gamma t a -> exact_candidate G gamma' t a' -> a' ≠ a -> grammar_outranks G t a a'.
 
 Theorem merge_preserves_winners_iff
-  : merge_preserves_winners <-> forall gamma, forall t, forall a, exact_wins gamma t a -> grammar_wins G gamma t a.
+  : merge_preserves_winners <-> (forall gamma, forall t, forall a, exact_wins gamma t a -> grammar_wins G gamma t a).
 Proof.
   split.
   - intros PRESERVE gamma t a WIN. econs.
@@ -1107,7 +1107,7 @@ Proof.
 Qed.
 
 Lemma exact_wins_iff_no_violation (gamma : list Sigma) (t : T_aug T) (a : grammar_action N T)
-  : exact_wins gamma t a <-> exact_candidate G gamma t a /\ ~ exact_priority_violation gamma t a.
+  : exact_wins gamma t a <-> (exact_candidate G gamma t a /\ ~ exact_priority_violation gamma t a).
 Proof.
   split.
   - intros [EXACT DOMINANT]. split; [exact EXACT | ].
@@ -1486,7 +1486,7 @@ Proof.
 Qed.
 
 Theorem selected_parse_tree_iff_tree_priority (x : list T) (tau : raw_parse_tree N T)
-  : selected_parse_tree G x tau <-> yield tau = map of_T x /\ tree_priority (grammar_wins G) [] EOF tau /\ grammar_wins G [tree_root tau] EOF GrammarShift.
+  : selected_parse_tree G x tau <-> (yield tau = map of_T x /\ tree_priority (grammar_wins G) [] EOF tau /\ grammar_wins G [tree_root tau] EOF GrammarShift).
 Proof.
   split; [apply selected_parse_tree_priority | ]. intros (YIELD & TREE & ACCEPT).
   pose proof tree_forest_priority_replay as [REPLAY _].
@@ -1728,7 +1728,7 @@ Qed.
 Theorem parse_tree_selected_iff_no_violation (x : list T) (tau : raw_parse_tree N T)
   (GOOD : isCFG G)
   (TREE : parse_tree G x tau)
-  : selected_parse_tree G x tau <-> ~ tree_priority_violation G [] EOF tau /\ ~ priority_violation G [tree_root tau] EOF GrammarShift.
+  : selected_parse_tree G x tau <-> (~ tree_priority_violation G [] EOF tau /\ ~ priority_violation G [tree_root tau] EOF GrammarShift).
 Proof.
   obtain CANDIDATES with GOOD TREE by parse_tree_candidates.
   obtain ACCEPT with TREE by parse_tree_accept_candidate.
@@ -1741,7 +1741,7 @@ Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsO
 
 Lemma build_selected_priority_iff (P : PGS.Parser N T) (x : list T) (tau : raw_parse_tree N T)
   (BUILD : PGS.build G = inr P)
-  : selected_parse_tree G x tau <-> parse_tree G x tau /\ ~ tree_priority_violation G [] EOF tau.
+  : selected_parse_tree G x tau <-> (parse_tree G x tau /\ ~ tree_priority_violation G [] EOF tau).
 Proof.
   obtain [GOOD _] with BUILD by PGS.build_inr.
   assert (SOUND : selected_parse_tree G x tau -> parse_tree G x tau).
@@ -1761,14 +1761,14 @@ Qed.
 
 Corollary build_run_priority_iff (P : PGS.Parser N T) (TERMINATES : PGS.termination_condition P) (x : list T) (tau : raw_parse_tree N T)
   (BUILD : PGS.build G = inr P)
-  : PGS.run_with_termination P TERMINATES x = inr tau <-> parse_tree G x tau /\ ~ tree_priority_violation G [] EOF tau.
+  : PGS.run_with_termination P TERMINATES x = inr tau <-> (parse_tree G x tau /\ ~ tree_priority_violation G [] EOF tau).
 Proof.
   rewrite build_run_selected_iff by exact BUILD. exact (build_selected_priority_iff P x tau BUILD).
 Qed.
 
 Theorem build_prepared_priority_iff (prepared : PGS.PreparedParser N T) (x : list T) (tau : raw_parse_tree N T)
   (BUILT : PGS.build_prepared G = inr prepared)
-  : PGS.run prepared x = inr tau <-> parse_tree G x tau /\ ~ tree_priority_violation G [] EOF tau.
+  : PGS.run prepared x = inr tau <-> (parse_tree G x tau /\ ~ tree_priority_violation G [] EOF tau).
 Proof.
   obtain BUILD with BUILT by PGS.build_prepared_table.
   rewrite build_prepared_selected_iff by exact BUILT. exact (build_selected_priority_iff _ x tau BUILD).
@@ -1809,7 +1809,7 @@ Qed.
 
 Theorem build_prepared_language_loss_iff (prepared : PGS.PreparedParser N T) (x : list T)
   (BUILT : PGS.build_prepared G = inr prepared)
-  : x \in exact_priority_language /\ (exists error, PGS.run prepared x = inl error) <-> exists tau, parse_tree G x tau /\ ~ exact_tree_priority_violation G [] EOF tau /\ tree_merge_violation G [] EOF tau.
+  : x \in exact_priority_language /\ (exists error, PGS.run prepared x = inl error) <-> (exists tau, parse_tree G x tau /\ ~ exact_tree_priority_violation G [] EOF tau /\ tree_merge_violation G [] EOF tau).
 Proof.
   split.
   - intros ([tau TREE SAFE] & ERROR). exists tau. splits; [exact TREE | exact SAFE | ].
@@ -1822,7 +1822,7 @@ Qed.
 Theorem build_prepared_exact_priority_iff (prepared : PGS.PreparedParser N T) (x : list T) (tau : raw_parse_tree N T)
   (BUILT : PGS.build_prepared G = inr prepared)
   (PRESERVE : merge_preserves_winners G)
-  : PGS.run prepared x = inr tau <-> parse_tree G x tau /\ ~ exact_tree_priority_violation G [] EOF tau.
+  : PGS.run prepared x = inr tau <-> (parse_tree G x tau /\ ~ exact_tree_priority_violation G [] EOF tau).
 Proof.
   obtain [GOOD _] with BUILT by PGS.build_prepared_grammar.
   rewrite build_prepared_priority_iff with (BUILT := BUILT). split; intros (TREE & SAFE); split; try exact TREE.
@@ -1845,7 +1845,7 @@ Qed.
 
 Theorem build_prepared_priority_failure_iff (prepared : PGS.PreparedParser N T) (x : list T)
   (BUILT : PGS.build_prepared G = inr prepared)
-  : (exists error, PGS.run prepared x = inl error) <-> forall tau, parse_tree G x tau -> tree_priority_violation G [] EOF tau.
+  : (exists error, PGS.run prepared x = inl error) <-> (forall tau, parse_tree G x tau -> tree_priority_violation G [] EOF tau).
 Proof.
   obtain [GOOD PRODUCTIVE] with BUILT by PGS.build_prepared_grammar. split.
   - intros (error & FAILURE) tau TREE.
@@ -1879,7 +1879,7 @@ Qed.
 
 Theorem build_prepared_priority_coverage_iff (prepared : PGS.PreparedParser N T)
   (BUILT : PGS.build_prepared G = inr prepared)
-  : priority_coverage <-> forall x, (exists tau, PGS.run prepared x = inr tau) <-> x \in language G.
+  : priority_coverage <-> (forall x, (exists tau, PGS.run prepared x = inr tau) <-> x \in language G).
 Proof.
   unfold priority_coverage. split.
   - intros COVER x. rewrite build_prepared_priority_language_iff with (BUILT := BUILT). split; [ | apply COVER].
@@ -2724,7 +2724,7 @@ Definition certificate_states : list nat :=
   0 :: L.seq 0 (length P.(action_rows)) ++ L.seq 0 (length P.(goto_rows)) ++ L.concat (L.map (L.map snd) P.(goto_rows)).
 
 Lemma generation_goto_requests_spec (request : summary_request)
-  : L.In request (generation_goto_requests P) <-> exists q, exists row, exists A, exists q', L.nth_error P.(goto_rows) q = Some row /\ L.In (A, q') row /\ request = CheckChain q q'.
+  : L.In request (generation_goto_requests P) <-> (exists q, exists row, exists A, exists q', L.nth_error P.(goto_rows) q = Some row /\ L.In (A, q') row /\ request = CheckChain q q').
 Proof.
   unfold generation_goto_requests, B.dollar. rewrite L.in_concat. split.
   - intros (requests & ROW & MEMBER). rewrite mapi_from_spec in ROW.
@@ -2944,7 +2944,7 @@ Proof.
 Qed.
 
 Lemma request_seen_add (seen : fset (BinNums.N + BinNums.N * BinNums.N)) (request : summary_request) (request' : summary_request)
-  : FS.mem (summary_request_key request') (FS.add (summary_request_key request) seen) = true <-> request = request' \/ FS.mem (summary_request_key request') seen = true.
+  : FS.mem (summary_request_key request') (FS.add (summary_request_key request) seen) = true <-> (request = request' \/ FS.mem (summary_request_key request') seen = true).
 Proof.
   rewrite !FS.mem_eq_spec, FS.in_add_eq_iff. split.
   - intros [EQ | MEMBER].
@@ -3323,7 +3323,7 @@ Proof.
 Qed.
 
 Theorem generate_termination_plan_complete_iff
-  : (exists plan, generate_termination_plan P = Some plan) <-> exists plan, check_parser_termination P plan = true.
+  : (exists plan, generate_termination_plan P = Some plan) <-> (exists plan, check_parser_termination P plan = true).
 Proof.
   split.
   - intros (plan & GENERATED). exists plan. eapply generate_termination_plan_checks. exact GENERATED.
@@ -3581,7 +3581,7 @@ Context {N_isPoset : isPoset N} {T_isPoset : isPoset T} {HsOrd_N : HsOrd N} {HsO
 
 Theorem build_prepared_totality_iff (P : Parser N T)
   (BUILD : build G = inr P)
-  : (exists prepared, build_prepared G = inr prepared) <-> forall x, SN.sn (SN.step_relation (run_step P)) (run_initial P x).
+  : (exists prepared, build_prepared G = inr prepared) <-> (forall x, SN.sn (SN.step_relation (run_step P)) (run_initial P x)).
 Proof.
   change ((exists prepared, build_prepared G = inr prepared) <-> initial_termination P).
   rewrite <- prepare_initial_iff. unfold build_prepared, prepare_built. rewrite BUILD. simpl.
@@ -3592,7 +3592,7 @@ Qed.
 
 Theorem build_prepared_divergence_iff (P : Parser N T)
   (BUILD : build G = inr P)
-  : build_prepared G = inl UncertifiedTermination <-> exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x).
+  : build_prepared G = inl UncertifiedTermination <-> (exists x, SN.forever (SN.step_relation (run_step P)) (run_initial P x)).
 Proof.
   rewrite <- prepare_failure_iff. unfold build_prepared, prepare_built. rewrite BUILD. simpl.
   destruct (prepare P); simpl; split; congruence.
@@ -3600,7 +3600,7 @@ Qed.
 
 Theorem build_prepared_not_sn_iff (P : Parser N T)
   (BUILD : build G = inr P)
-  : build_prepared G = inl UncertifiedTermination <-> exists x, ~ SN.sn (SN.step_relation (run_step P)) (run_initial P x).
+  : build_prepared G = inl UncertifiedTermination <-> (exists x, ~ SN.sn (SN.step_relation (run_step P)) (run_initial P x)).
 Proof.
   rewrite <- prepare_failure_not_sn_iff. unfold build_prepared, prepare_built. rewrite BUILD. simpl.
   destruct (prepare P); simpl; split; congruence.
@@ -3674,7 +3674,7 @@ Qed.
 Theorem lr1_selected_priority_iff (x : list T) (tau : raw_parse_tree N T)
   (GOOD : isCFG G)
   (ACCEPT : exact_wins G [inl (of_N G.(CFG.start_symbol))] EOF GrammarShift)
-  : lr1_selected_parse_tree x tau <-> parse_tree G x tau /\ ~ exact_tree_priority_violation G [] EOF tau.
+  : lr1_selected_parse_tree x tau <-> (parse_tree G x tau /\ ~ exact_tree_priority_violation G [] EOF tau).
 Proof.
   split.
   - intros [REPLAY WIN]. obtain (VALID & YIELD & FOREST) with GOOD REPLAY by exact_replay_forest.
@@ -3698,7 +3698,7 @@ Context {N : Type} {T : Type} {N_hasEqDec : hasEqDec N} {T_hasEqDec : hasEqDec T
 #[local] Abbreviation configuration := (raw_parse_forest N T * list T)%type.
 Context (G : CFG.t N T) (P : PGS.Parser N T) (state : list Sigma -> nat).
 Context (START : P.(PGS.start_state) = state []).
-Context (TABLE : forall gamma, forall t, forall a, exact_wins G gamma t a <-> exists a', PGS.action_at P (state gamma) t = Some a' /\ erase_action a' = a).
+Context (TABLE : forall gamma, forall t, forall a, exact_wins G gamma t a <-> (exists a', PGS.action_at P (state gamma) t = Some a' /\ erase_action a' = a)).
 Context (SHIFT : forall gamma, forall t, forall q, PGS.action_at P (state gamma) t = Some (PGS.Shift q) -> q = state (gamma ++ [inr t])).
 Context (GOTO : forall alpha, forall t, forall A, forall omega, lr1_reduction G (alpha ++ omega) t A omega -> PGS.goto_at P (state alpha) A = state (alpha ++ [inl A]) /\ PGS.goto_at P (state alpha) A ≠ 0).
 
@@ -3918,7 +3918,7 @@ Qed.
 Lemma exact_wins_correspondence (gamma : list Sigma) (q : nat) (t : T_aug T)
   (SOUND : forall a, PGS.candidate G M q t a -> exact_candidate G gamma t (erase_action a))
   (COMPLETE : forall a, exact_candidate G gamma t a -> exists a', PGS.candidate G M q t a' /\ erase_action a' = a)
-  : forall a, exact_wins G gamma t a <-> exists a', PGS.wins G t (PGS.candidates G M q t) a' /\ erase_action a' = a.
+  : forall a, exact_wins G gamma t a <-> (exists a', PGS.wins G t (PGS.candidates G M q t) a' /\ erase_action a' = a).
 Proof.
   intros a. rewrite <- policy_correspondence with (C := exact_candidate G gamma t) by assumption.
   split; intros [IN DOM]; now econs.
@@ -3933,7 +3933,7 @@ Proof.
 Qed.
 
 Lemma LR1_selection_table (gamma : list Sigma) (t : T_aug T) (a : grammar_action N T)
-  : exact_wins G gamma t a <-> exists a', PGS.action_at P (LR1.state G gamma) t = Some a' /\ erase_action a' = a.
+  : exact_wins G gamma t a <-> (exists a', PGS.action_at P (LR1.state G gamma) t = Some a' /\ erase_action a' = a).
 Proof.
   obtain (GOOD & PRODUCTIVE & _) with BUILD by build_LR1_inr.
   assert (SOUND : forall a', PGS.candidate G M (LR1.state G gamma) t a' -> exact_candidate G gamma t (erase_action a')).
